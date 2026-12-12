@@ -28,6 +28,7 @@ from mtgtool.gui.analysis import Cards, Mana, Overview
 from mtgtool.gui.dialogs import FirstRun, ImportDialog, Settings
 from mtgtool.gui.simulation import Drain, Simulation
 from mtgtool.gui.theme import apply_theme
+from mtgtool.gui.versions import Versions
 from mtgtool.gui.widgets import button, eur, row
 from mtgtool.gui.workers import Jobs
 from mtgtool.services import decks, desktop, sync
@@ -102,7 +103,14 @@ class MainWindow(QMainWindow):
         QTimer.singleShot(0, self.startup)
 
     def build_pages(self) -> None:
-        for page in (Overview(self), Cards(self), Mana(self), Simulation(self), Drain(self)):
+        for page in (
+            Overview(self),
+            Cards(self),
+            Mana(self),
+            Simulation(self),
+            Drain(self),
+            Versions(self),
+        ):
             self.add_page(page.title, page)
         self.tabs.currentChanged.connect(self.load_page)
 
