@@ -23,6 +23,21 @@ ottimizzare mazzi Magic: The Gathering formato Commander.
 7. Commenti e identificatori in inglese; documentazione in italiano.
 8. Non modificare i file in `docs/` salvo richiesta esplicita, eccetto `OPEN_QUESTIONS.md`.
 
+## Workflow git (obbligatorio)
+
+- `main` è l'unico branch stabile: contiene sempre tutto il lavoro già approvato.
+- **Un branch per fase** della roadmap, creato SEMPRE dall'ultimo `main`:
+  `git switch main && git pull --ff-only && git switch -c phase-<lettera>-<nome>` (es. `phase-c-edhrec-power`).
+  Hotfix fuori fase: `fix-<nome>`, sempre da `main`.
+- **Vietato** creare un branch a partire da un altro branch di lavoro (niente catene di PR).
+- Dentro il branch: un commit per task, messaggio `<Task>: <descrizione>` (es. `C3: internal and EDHREC synergy`).
+- A fine fase: `git push -u origin <branch>` e **una sola PR** verso `main`, titolo `Fase <X>: <nome>`,
+  descrizione con l'elenco dei task e l'output delle verifiche richieste.
+- La fase successiva parte solo dopo il merge della PR (merge commit), poi:
+  `git switch main && git pull --ff-only && git branch -d <branch> && git push origin --delete <branch>`.
+- Se l'utente chiede di partire prima del merge: chiedere conferma, mai impilare branch di propria iniziativa.
+- Mai committare `data/`, `.venv/`, file `*.sqlite`, segreti (`secrets.env`, token).
+
 ## Mappa dei documenti
 
 | File | Contenuto |
