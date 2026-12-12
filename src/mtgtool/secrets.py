@@ -1,7 +1,7 @@
 """Secrets in the OS credential store (docs/11 §3): Windows Credential Manager via ``keyring``.
 
 The CardTrader token lives under service ``MTGtool``, username ``cardtrader``. It is never written
-to a file; the old WSL ``secrets.env`` is imported once and deleted.
+to a file; a legacy ``secrets.env`` is imported once and deleted.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ def username_for(name: str) -> str:
 
 
 def legacy_file() -> Path:
-    """Old file-based store of the WSL install: ``~/.config/mtgtool/secrets.env``."""
+    """Legacy file-based store of earlier versions: ``~/.config/mtgtool/secrets.env``."""
     base = os.environ.get("XDG_CONFIG_HOME")
     return (Path(base) if base else Path.home() / ".config") / LEGACY_APP_DIR / LEGACY_FILE_NAME
 

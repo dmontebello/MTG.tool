@@ -1,5 +1,2 @@
 # Auto detect text files and perform LF normalization
 * text=auto
-# WSL scripts must keep LF; the Windows shim must keep CRLF
-*.sh text eol=lf
-*.cmd text eol=crlf

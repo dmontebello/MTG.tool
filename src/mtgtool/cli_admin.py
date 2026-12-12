@@ -11,9 +11,9 @@ from typing import Annotated
 import typer
 
 from mtgtool.cli_common import DbOption, JsonOption, emit_json, err, load_cfg, out
-from mtgtool.config import Config, data_dir, db_path
+from mtgtool.config import Config, db_path
 from mtgtool.db.connection import latest_schema_version, open_db
-from mtgtool.platform import to_local_path, windows_documents_dir
+from mtgtool.platform import documents_dir, to_local_path
 from mtgtool.secrets import SecretsError, delete_secret, set_secret
 
 db_app = typer.Typer(help="Database maintenance.", no_args_is_help=True)
@@ -29,9 +29,8 @@ def _db(cfg: Config, db: Path | None) -> Path:
 
 
 def default_backup_path(cfg: Config) -> Path:
-    """``Documents/MTGtool/backup-<stamp>.sqlite`` (Windows side in WSL), else under data dir."""
-    folder = windows_documents_dir()
-    base = folder / "MTGtool" if folder else data_dir(cfg) / "backups"
+    """``Documents/MTGtool/backup-<stamp>.sqlite`` (docs/10 §7 → native Windows)."""
+    base = documents_dir() / "MTGtool"
     return base / f"{BACKUP_PREFIX}{datetime.now().strftime(BACKUP_STAMP)}.sqlite"
 
 
