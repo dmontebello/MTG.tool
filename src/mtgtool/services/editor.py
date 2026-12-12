@@ -1,0 +1,102 @@
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import asdict, dataclass, replace
+
+from mtgtool.db import repo_cards, repo_combos, repo_edhrec, repo_prices
+from mtgtool.decks import versioning
+from mtgtool.decks.data import load_entries
+from mtgtool.decks.pipeline import simulation_deck
+from mtgtool.domain.models import Role
+from mtgtool.metrics.common import commander_identity
+from mtgtool.metrics.report import MetricDelta, sim_deltas
+from mtgtool.services import decks, live, settings
+from mtgtool.services.progress import CancelToken, ProgressFn
+from mtgtool.services.session import Session
+from mtgtool.sim.goldfish import simulate_iter
+
+
+@dataclass(frozen=True, slots=True)
+class Hit:
+    name: str
+    cents: int | None
+    inclusion: float | None
+    synergy: float | None
+
+
+def search(
+    s: Session,
+    deck_name: str,
+    version: int,
+    text: str,
+    role: str,
+    max_cents: int | None,
+    legal: bool,
+) -> list[Hit]:
+    query = repo_cards.fts_query(text)
+    if not query:
+        return []
+    deck = decks.load_deck(s, deck_name, version)
+    colors = "".join(commander_identity(deck.entries))
+    profile = repo_prices.active_profile_name(s.conn, s.cfg)
+    repo_prices.ensure_profile_prices(s.conn, s.cfg, profile)
+    sql = """SELECT c.name, c.oracle_id, p.price_cents FROM card_fts
+        JOIN card c ON c.oracle_id=card_fts.oracle_id
+        LEFT JOIN card_price_profile p ON p.oracle_id=c.oracle_id AND p.profile=?
+        WHERE card_fts MATCH ? AND NOT EXISTS
+        (SELECT 1 FROM json_each(c.color_identity) WHERE instr(?,value)=0)"""
+    args: list[object] = [profile, query, colors]
+    if legal:
+        sql += " AND c.legal_commander=1"
+    if role:
+        sql += " AND EXISTS (SELECT 1 FROM card_role r WHERE r.oracle_id=c.oracle_id AND r.role=?)"
+        args.append(role)
+    if max_cents is not None:
+        sql += " AND p.price_cents<=?"
+        args.append(max_cents)
+    result = s.conn.execute(sql + " ORDER BY bm25(card_fts,10,3,1),c.name LIMIT 50", args)
+    edh = repo_edhrec.card_stats(s.conn, deck.deck["commander_slug"])
+    return [Hit(name, price, *edh.get(oid, (None, None))) for name, oid, price in result]
+
+
+def role_names() -> list[str]:
+    return [str(role) for role in Role]
+
+
+def simulate_edit(
+    s: Session,
+    plan: decks.EditPlan,
+    progress: ProgressFn,
+    cancel: CancelToken,
+    update: Callable[[list[MetricDelta]], None],
+) -> list[MetricDelta]:
+    base = plan.base
+    sample = live.saved_sample(s, base)
+    prefs = settings.user_settings(s.cfg).sim
+    cfg = replace(
+        s.cfg,
+        sim=replace(
+            s.cfg.sim,
+            seed=sample.seed if sample else prefs.seed,
+            n_games=sample.n_games if sample else prefs.n_games_default,
+        ),
+    )
+    edited = load_entries(s.conn, plan.new_cards)
+    slots = versioning.inherit_slots(
+        versioning.load_slots(s.conn,base.deck["deck_id"],base.version), plan.new_cards
+    )
+    streams = []
+    for entries, positions in ((base.entries, base.loaded.slots), (edited, slots)):
+        combos, _ = repo_combos.find_combos(
+            s.conn,
+            [e.card.oracle_id for e in entries if e.board != "maybe"],
+            commander_identity(entries),
+        )
+        deck = simulation_deck(entries, positions, combos, cfg)
+        streams.append(simulate_iter(deck, cfg.sim, prefs.live_batch))
+    for before, after in zip(*streams, strict=True):
+        cancel.check()
+        delta = sim_deltas(asdict(before), asdict(after), cfg)
+        progress("sim", after.n_games, cfg.sim.n_games, f"Confronto · {after.n_games} partite")
+        update(delta)
+    return delta

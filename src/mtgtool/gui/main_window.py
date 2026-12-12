@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 
 from mtgtool.gui.analysis import Cards, Mana, Overview
 from mtgtool.gui.dialogs import FirstRun, ImportDialog, Settings
+from mtgtool.gui.editor import Editor
 from mtgtool.gui.simulation import Drain, Simulation
 from mtgtool.gui.theme import apply_theme
 from mtgtool.gui.versions import Versions
@@ -103,6 +104,7 @@ class MainWindow(QMainWindow):
         QTimer.singleShot(0, self.startup)
 
     def build_pages(self) -> None:
+        self.editor = Editor(self)
         for page in (
             Overview(self),
             Cards(self),
@@ -110,6 +112,7 @@ class MainWindow(QMainWindow):
             Simulation(self),
             Drain(self),
             Versions(self),
+            self.editor,
         ):
             self.add_page(page.title, page)
         self.tabs.currentChanged.connect(self.load_page)
@@ -180,6 +183,10 @@ class MainWindow(QMainWindow):
         page = self.tabs.currentWidget()
         if self.name and page:
             page.load(self.name, self.version)
+
+    def open_editor(self, version: int, moves: list[tuple[str, str]] | None = None) -> None:
+        self.editor.open(self.name, version, moves or [])
+        self.tabs.setCurrentWidget(self.editor)
 
     def import_deck(self) -> None:
         self.show_dialog(ImportDialog(self))
