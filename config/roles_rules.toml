@@ -593,8 +593,10 @@ pattern = '''sacrifice (a|another) (creature|artifact|permanent)[^:]*:'''
 "extra turn" = "EXTRA_TURN"
 "hate-graveyard" = "GRAVEYARD_HATE"
 
-# Veto: un ruolo derivato da otag viene scartato se il testo combacia (i tutor di terre sono ramp,
-# non TUTOR: doc 03 §2.2 definisce TUTOR "non-terra").
-[[otag_veto]]
-role = "TUTOR"
-pattern = '''search(es)? (your|their) library for (up to \w+ |a |an )?(basic )?(\w+ )?lands?( cards?)?'''
+# Guardia TUTOR (doc 03 §2.1b): una carta che cerca SOLO terre (land card, basic land, plains/island/
+# swamp/mountain/forest/gate card...) non è un TUTOR, qualunque sia la sorgente (otag o regex).
+# `search` cattura l'oggetto cercato, `cut` lo termina, `land_object` è un oggetto fatto di sole terre.
+[tutor_guard]
+search = '''search(?:es)? (?:your|their|its controller's|target player's) library for ([^.;]*)'''
+cut = ''',? ?(?:and )?(?:then )?(?:reveal|put|shuffle|exile)\b'''
+land_object = '''(?:(?:an?|one|two|three|four|x|up to \w+|any number of|that many) )?(?:(?:basic|snow|snow-covered|nonbasic|legendary) )*(?:land|plains|island|swamp|mountain|forest|gate|desert|cave|town|locus)(?: cards?)?(?:(?:,| or| and)(?: (?:an?|one))?(?: (?:basic|snow|snow-covered))* (?:land|plains|island|swamp|mountain|forest|gate|desert|cave|town|locus)(?: cards?)?)*(?: with [^,.;]*| named [^,.;]*)?'''

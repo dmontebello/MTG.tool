@@ -362,6 +362,9 @@ class Opt:
     ls_w_pillars: float
     ls_w_changes: float
     ls_epsilon: float
+    ls_time_limit_s: float
+    ls_first_improvement_mult: float
+    w_combo_kept: int
     ls_out_candidates: int
     ls_in_candidates: int
     ls_max_pairs: int

@@ -52,11 +52,12 @@ class Override:
 
 
 @dataclass(frozen=True, slots=True)
-class OtagVeto:
-    """A tag-derived role is dropped when ``pattern`` matches the card text."""
+class TutorGuard:
+    """Patterns that detect a search that only fetches lands (docs/03 §2.1b)."""
 
-    role: str
-    pattern: re.Pattern[str]
+    search: re.Pattern[str]
+    cut: re.Pattern[str]
+    land_object: re.Pattern[str]
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,7 +67,7 @@ class Rules:
     drain_triggers: tuple[TriggerRule, ...]
     finisher_text: tuple[re.Pattern[str], ...]
     otag_to_role: dict[str, str]
-    otag_veto: tuple[OtagVeto, ...] = ()
+    tutor_guard: TutorGuard | None = None
 
 
 def _compile(pattern: str, where: str) -> re.Pattern[str]:
@@ -120,11 +121,17 @@ def load_rules(path: Path) -> Rules:
         for i, f in enumerate(raw.get("finisher_text", []))
     )
     otag_to_role = {str(k): str(v) for k, v in raw.get("otag_to_role", {}).items()}
-    vetoes = tuple(
-        OtagVeto(v["role"], _compile(v["pattern"], f"otag_veto[{i}]"))
-        for i, v in enumerate(raw.get("otag_veto", []))
+    guard_raw = raw.get("tutor_guard")
+    guard = (
+        TutorGuard(
+            _compile(guard_raw["search"], "tutor_guard.search"),
+            _compile(guard_raw["cut"], "tutor_guard.cut"),
+            _compile(guard_raw["land_object"], "tutor_guard.land_object"),
+        )
+        if guard_raw
+        else None
     )
-    return Rules(roles, tuple(mechanics), triggers, finisher, otag_to_role, vetoes)
+    return Rules(roles, tuple(mechanics), triggers, finisher, otag_to_role, guard)
 
 
 def load_overrides(path: Path) -> dict[str, Override]:

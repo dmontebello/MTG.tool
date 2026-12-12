@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 
@@ -20,6 +21,9 @@ from mtgtool.optimize.model import (
     GC_LIMIT_BRACKET_3,
     SCALE,
     Settings,
+    _coefficient,
+    _quota_roles,
+    quota_bounds,
     recommended_minimums,
 )
 
@@ -42,6 +46,7 @@ class SearchResult:
     iterations: int
     start_score: float
     end_score: float
+    timed_out: bool = False
 
 
 def combos_for(
@@ -82,6 +87,11 @@ class Evaluator:
         rules: Sequence[DriverRule],
         pool_complete: Sequence[ComboInfo],
         pool_near: Sequence[ComboInfo],
+        *,
+        active: frozenset[str] = frozenset(),
+        max_changes: int | None = None,
+        keep_combos: Sequence[ComboInfo] = (),
+        allow_break_combo: bool = False,
     ) -> None:
         self.cfg = cfg
         self.pool = pool
@@ -99,6 +109,19 @@ class Evaluator:
         self.base_ids = {c.oracle_id for c in pool.candidates if c.in_base}
         self.base_basics = {b.color: b.in_base for b in pool.basics}
         self.minimums = recommended_minimums(base_entries, base_report)
+        # the constraints of the FINAL model, as relaxed by the CP-SAT phase (docs/06 §5)
+        self.active = active
+        self.max_changes = max_changes
+        self.keep_combos = [
+            [o for o in c.piece_ids if o not in self.commander_ids] for c in keep_combos
+        ]
+        self.allow_break_combo = allow_break_combo
+        self.quotas = quota_bounds(cfg, base_entries)
+        self.coefficients = {
+            key: {c.oracle_id: _coefficient(c.entry, _quota_roles(key)) for c in pool.candidates}
+            for key in self.quotas
+        }
+        self.theme_floor = math.ceil(cfg.opt.theme_keep * base_report.theme.n_on_theme)
         self._cast = base_report.base.castability.by_card
         self._sim = sim_onboard(base_report.sim) if base_report.sim else None
         self._cmc = {c.oracle_id: c.entry.card.cmc for c in pool.candidates}
@@ -180,7 +203,37 @@ class Evaluator:
             )
             if total < SCALE * need:
                 return False
-        return self._bracket_ok(cards, settings)
+        return self._soft_constraints_ok(sel, settings) and self._bracket_ok(cards, settings)
+
+    def _soft_constraints_ok(self, sel: Selection, settings: Settings) -> bool:
+        """(4) max changes, (6) quotas, (7) theme, (10) combo: the ones the model can relax."""
+        cards = set(sel.cards)
+        checks = (
+            ("changes", lambda: self._changes_ok(cards)),
+            ("quotas", lambda: self._quotas_ok(cards)),
+            ("theme", lambda: self._theme_ok(cards, settings)),
+            ("combo", lambda: self._combo_ok(cards)),
+        )
+        return all(check() for name, check in checks if name in self.active)
+
+    def _changes_ok(self, cards: set[str]) -> bool:  # (4)
+        return self.max_changes is None or len(self.base_ids - cards) <= self.max_changes
+
+    def _quotas_ok(self, cards: set[str]) -> bool:  # (6)
+        return all(
+            low <= sum(self.coefficients[key][o] for o in cards) <= high
+            for key, (low, high) in self.quotas.items()
+        )
+
+    def _theme_ok(self, cards: set[str], settings: Settings) -> bool:  # (7)
+        if not (settings.keep_theme and self.base_report.theme.primary):
+            return True
+        return sum(1 for o in cards if self.by_id[o].on_theme) >= self.theme_floor
+
+    def _combo_ok(self, cards: set[str]) -> bool:  # (10)
+        if self.allow_break_combo or not self.keep_combos:
+            return True
+        return any(all(o in cards for o in pieces) for pieces in self.keep_combos)
 
     @staticmethod
     def _bracket_ok(cards: Sequence[DeckEntry], settings: Settings) -> bool:  # (9)
@@ -238,10 +291,16 @@ def local_search(
     settings: Settings,
     progress: Callable[[str], None] | None = None,
 ) -> SearchResult:
-    """Best-swap hill climbing from the CP-SAT solution until no swap improves by ε."""
+    """First-improvement hill climbing from the CP-SAT solution (docs/06 §5).
+
+    Pairs are tried in ``v_c`` order and a swap that improves the objective by ``ε × mult`` is
+    taken at once; if none does, the best swap tried is accepted when it beats ``ε``. Stops at the
+    time limit, keeping the best deck found. Every swap respects the final model's constraints.
+    """
     cfg = evaluator.cfg
     opt = cfg.opt
     say = progress or (lambda _msg: None)
+    started = time.perf_counter()
     best = start
     best_report = evaluator.report(best)
     best_score = objective(best_report, evaluator.changes(best), cfg)
@@ -249,20 +308,18 @@ def local_search(
     locked = {c.oracle_id for c in evaluator.pool.candidates if c.locked}
     ranked = sorted(evaluator.pool.candidates, key=lambda c: (-c.value, c.oracle_id))
     basic_moves = [f"{BASIC_PREFIX}{b.color}" for b in evaluator.pool.basics]
+    jump = opt.ls_epsilon * opt.ls_first_improvement_mult
     iterations = 0
-    while iterations < opt.ls_max_iter:
+    timed_out = False
+    while iterations < opt.ls_max_iter and not timed_out:
         iterations += 1
         outs = [m for m in evaluator.marginals(best, best_report) if m.oracle_id not in locked]
         outs = outs[: opt.ls_out_candidates]  # least useful first (docs/04 §13 order)
         residual = settings.budget_cents - evaluator.cost(best)
-        priciest = max(
-            (
-                evaluator.by_id[m.oracle_id].price_cents
-                for m in outs
-                if m.oracle_id in evaluator.by_id
-            ),
-            default=0,
-        )
+        out_prices = [
+            evaluator.by_id[m.oracle_id].price_cents for m in outs if m.oracle_id in evaluator.by_id
+        ]
+        priciest = max(out_prices, default=0)
         pool_ins = [
             c.oracle_id
             for c in ranked
@@ -270,9 +327,13 @@ def local_search(
         ]
         ins = pool_ins[: max(0, opt.ls_in_candidates - len(basic_moves))] + basic_moves
         champion: tuple[float, Selection, FullReport] | None = None
+        accepted: tuple[float, Selection, FullReport] | None = None
         tried = 0
-        for out in outs:
-            for in_id in ins:
+        for in_id in ins:
+            for out in outs:
+                if time.perf_counter() - started > opt.ls_time_limit_s:
+                    timed_out = True
+                    break
                 move = evaluator.swap(best, out.oracle_id, in_id)
                 if move is None or not evaluator.feasible(move, settings):
                     continue
@@ -283,8 +344,18 @@ def local_search(
                 score = objective(report, evaluator.changes(move), cfg)
                 if champion is None or score > champion[0]:
                     champion = (score, move, report)
-        if champion is None or champion[0] <= best_score + opt.ls_epsilon:
+                if score > best_score + jump:  # first improvement
+                    accepted = (score, move, report)
+                    break
+            if accepted is not None or timed_out or tried > opt.ls_max_pairs:
+                break
+        choice = accepted or (
+            champion if champion and champion[0] > best_score + opt.ls_epsilon else None
+        )
+        if choice is None:
             break
-        best_score, best, best_report = champion
+        best_score, best, best_report = choice
         say(f"local search #{iterations}: objective {best_score:.3f} ({tried} swaps tried)")
-    return SearchResult(best, best_report, iterations, start_score, best_score)
+    if timed_out:
+        say(f"local search stopped at the {opt.ls_time_limit_s:g} s limit")
+    return SearchResult(best, best_report, iterations, start_score, best_score, timed_out)

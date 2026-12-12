@@ -11,7 +11,7 @@ from collections.abc import Collection
 from dataclasses import dataclass, field
 
 from mtgtool.classify import features as feat
-from mtgtool.classify.rules import Override, RoleRule, Rules
+from mtgtool.classify.rules import Override, RoleRule, Rules, TutorGuard
 from mtgtool.config import Classify
 from mtgtool.domain.models import Card, Role
 
@@ -94,9 +94,9 @@ SPECIFIC_RAMP_TAGS = frozenset({"mana rock", "mana dork", "land ramp", "ritual"}
 def roles_from_otags(card: Card, text: str, otags: Collection[str], rules: Rules) -> set[str]:
     """Roles implied by the Scryfall otags of a card (docs/03 §2.2). Lands only get ``LAND``.
 
-    Refinements (docs/OPEN_QUESTIONS.md): generic ``ramp`` is refined by type only when no
-    specific ramp tag is present; a tag-derived role is dropped when its ``otag_veto`` pattern
-    matches the text (land tutors are not TUTOR); a board wipe is not also spot removal.
+    Refinements (docs/03 §2.1b, docs/OPEN_QUESTIONS.md): generic ``ramp`` is refined by type only
+    when no specific ramp tag is present; a board wipe is not also spot removal. The land-only
+    TUTOR guard and the regex-exclusion check run in :func:`assign_roles`.
     """
     if card.is_land:
         return set()
@@ -118,12 +118,30 @@ def roles_from_otags(card: Card, text: str, otags: Collection[str], rules: Rules
             else:
                 role = str(Role.RAMP_LAND)
         roles.add(role)
-    for veto in rules.otag_veto:
-        if veto.role in roles and veto.pattern.search(text):
-            roles.discard(veto.role)
     if str(Role.BOARD_WIPE) in roles:
         roles.discard(str(Role.REMOVAL))
     return roles
+
+
+def searches_only_lands(text: str, guard: TutorGuard | None) -> bool:
+    """True if the card searches its library and every searched object is made of lands only."""
+    if guard is None:
+        return False
+    objects = [
+        guard.cut.split(m.group(1), maxsplit=1)[0].strip() for m in guard.search.finditer(text)
+    ]
+    return bool(objects) and all(guard.land_object.fullmatch(o) for o in objects)
+
+
+def excluded_by_rules(role: str, text: str, type_line: str, rules: Rules) -> bool:
+    """A regex rule of ``role`` matches only in the form its own ``exclude_match`` rules out."""
+    for rule in rules.roles:
+        if rule.role != role or rule.exclude_match is None or not _rule_applies(rule, type_line):
+            continue
+        for match in rule.pattern.finditer(text):
+            if rule.exclude_match.search(match.group(0)):
+                return True
+    return False
 
 
 def assign_roles(
@@ -141,6 +159,13 @@ def assign_roles(
     """
     result = RoleResult()
     found = _matches(rules, text, card.type_line)
+    # docs/03 §2.1b: a tag-derived role stays only if it does not contradict an explicit exclusion
+    # of the regex rules (e.g. a TUTOR whose search is the excluded "land card" one)
+    otag_roles = {
+        role
+        for role in otag_roles
+        if role in found or not excluded_by_rules(role, text, card.type_line, rules)
+    }
     tapped = feat.enters_tapped(text)
     produced = feat.mana_produced(text, cfg.mana_words)
     instant = feat.is_instant_speed(card)
@@ -221,6 +246,11 @@ def assign_roles(
             )
         else:
             put(role, max(b for b, _ in pairs), source)
+
+    if str(Role.TUTOR) in result.roles and searches_only_lands(text, rules.tutor_guard):
+        del result.roles[str(Role.TUTOR)]  # fetching only lands is ramp, not a tutor
+        result.features.pop("tutor_scope", None)
+        result.features.pop("tutor_dest", None)
 
     # ---- plain numeric features (stored only when non-zero)
     numeric: dict[str, float] = {

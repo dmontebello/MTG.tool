@@ -57,9 +57,17 @@ def _render_proposal(name: str, result: OptimizeResult) -> None:
     out.print(table)
     relaxed = ", ".join(result.relaxed) if result.relaxed else "nessuno"
     out.print(f"Vincoli rilassati: {relaxed}")
+    out.print(f"Cambi: {result.cards_out} carte uscite (massimo {result.max_changes_used})")
+    if result.combos_kept:
+        out.print(f"Combo mantenute: {escape('; '.join(result.combos_kept))}", highlight=False)
+    if result.combos_lost:
+        out.print(f"Combo perse: {escape('; '.join(result.combos_lost))}", highlight=False)
+    if not (result.combos_kept or result.combos_lost):
+        out.print("Combo mantenute: il mazzo di partenza non ha combo complete fino a 3 carte")
     out.print(
         f"[dim]solver CP-SAT {result.solver_seconds:.1f} s · ricerca locale "
-        f"{result.search_seconds:.1f} s ({result.iterations} iterazioni, obiettivo "
+        f"{result.search_seconds:.1f} s{' (limite di tempo)' if result.ls_timed_out else ''} "
+        f"({result.iterations} iterazioni, obiettivo "
         f"{result.start_score:.2f} → {result.end_score:.2f}) · "
         f"max cambi {result.max_changes_used}[/dim]"
     )
@@ -84,6 +92,13 @@ def register(app: typer.Typer, deck_app: typer.Typer) -> None:
         max_bracket: Annotated[
             int | None, typer.Option("--max-bracket", help="Do not exceed this bracket.")
         ] = None,
+        allow_break_combo: Annotated[
+            bool,
+            typer.Option(
+                "--allow-break-combo",
+                help="Allow losing every small combo of the deck (bonus only).",
+            ),
+        ] = False,
         apply: Annotated[
             bool, typer.Option("--apply", help="Save the proposal as a version.")
         ] = False,
@@ -99,6 +114,7 @@ def register(app: typer.Typer, deck_app: typer.Typer) -> None:
             max_changes=max_changes if max_changes is not None else cfg.opt.max_changes_default,
             keep_theme=keep_theme,
             max_bracket=max_bracket,
+            allow_break_combo=allow_break_combo,
         )
 
         def progress(message: str) -> None:

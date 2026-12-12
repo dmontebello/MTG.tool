@@ -8,10 +8,12 @@ from __future__ import annotations
 
 import math
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 from mtgtool.config import Config
+from mtgtool.db.repo_combos import ComboInfo
 from mtgtool.domain.models import DeckEntry, Role
 from mtgtool.domain.parsing import parse_mana_cost
 from mtgtool.metrics.assemble import FullReport
@@ -26,7 +28,8 @@ MAX_RECOMMENDED_PIPS = 3
 GC_LIMIT_BRACKET_3 = 3
 RAMP_GROUP = (Role.RAMP_ROCK, Role.RAMP_DORK, Role.RAMP_LAND, Role.RAMP_RITUAL)
 # Relaxation order of docs/06 §4: theme (7), role quotas (6), colour sources (8), max changes (4).
-RELAXATIONS = ("theme", "quotas", "sources", "changes")
+RELAXATIONS = ("theme", "quotas", "sources", "changes", "combo")
+SMALL_COMBO_PIECES = 3  # docs/06 §4 (10): K0 = complete combos of V0 with n_cards <= 3
 CHANGES_STEP = 10
 
 
@@ -40,6 +43,7 @@ class Settings:
     max_changes: int
     keep_theme: bool = True
     max_bracket: int | None = None
+    allow_break_combo: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,6 +55,7 @@ class Solution:
     relaxed: tuple[str, ...]  # human readable list of relaxed constraints
     max_changes_used: int
     solve_seconds: float
+    active: frozenset[str] = frozenset()  # constraint groups still enforced (after relaxation)
 
 
 def _quota_roles(key: str) -> tuple[Role | str, ...]:
@@ -97,6 +102,7 @@ def _build_and_solve(
     active: frozenset[str],
     max_changes: int,
     *,
+    combos: Sequence[ComboInfo] = (),
     cost_only: bool = False,
 ) -> tuple[str, Solution | None, int]:
     """Solve once. ``active`` lists the optional constraint groups still enforced."""
@@ -164,6 +170,9 @@ def _build_and_solve(
                 )
                 <= 1
             )
+    kept = _combo_terms(model, x, combos, entries) if not cost_only else []
+    if kept and "combo" in active and not settings.allow_break_combo:  # (10)
+        model.Add(sum(kept) >= 1)
     value = {c.oracle_id: round(VALUE_SCALE * c.value) for c in pool.candidates}
     if cost_only:
         model.Minimize(
@@ -174,6 +183,7 @@ def _build_and_solve(
         model.Maximize(
             sum(value[o] * v for o, v in x.items())
             - opt.change_penalty * sum(1 - x[o] for o in base_ids)
+            + opt.w_combo_kept * sum(kept)
         )
     solver = cp_model.CpSolver()
     # Deterministic search: same input and seed give the same proposal (docs/06 §7).
@@ -213,7 +223,30 @@ RELAX_LABELS = {
     "quotas": "quote per ruolo (6)",
     "sources": "fonti di colore (8)",
     "changes": "numero massimo di cambi (4)",
+    "combo": "mantenimento combo (10)",
 }
+
+
+def small_combos(combos: Sequence[ComboInfo]) -> list[ComboInfo]:
+    """K0 of docs/06 §4 (10): complete combos of V0 with at most three pieces."""
+    return [c for c in combos if c.n_cards <= SMALL_COMBO_PIECES]
+
+
+def _combo_terms(
+    model: Any, x: Mapping[str, Any], combos: Sequence[ComboInfo], entries: Sequence[DeckEntry]
+) -> list[Any]:
+    """``z_k`` variables: 1 only if every non-commander piece of combo ``k`` is in the deck."""
+    commanders = {e.card.oracle_id for e in entries if e.board == "commander"}
+    terms: list[Any] = []
+    for index, combo in enumerate(combos):
+        pieces = [o for o in combo.piece_ids if o not in commanders]
+        if any(o not in x for o in pieces):
+            continue  # a piece is not in the pool (banned/unpriced): the combo cannot be kept
+        z = model.NewBoolVar(f"z_{index}")
+        for oid in pieces:
+            model.AddImplication(z, x[oid])
+        terms.append(z)
+    return terms
 
 
 def solve(
@@ -222,16 +255,20 @@ def solve(
     report: FullReport,
     cfg: Config,
     settings: Settings,
+    combos: Sequence[ComboInfo] = (),
 ) -> Solution:
-    """Optimal 99-card list; relaxes (7) → (6) → (8) → (4) when infeasible and reports it."""
-    active = {"theme", "quotas", "sources", "changes"}
+    """Optimal 99-card list; relaxes (7)→(6)→(8)→(4)→(10) when infeasible, and says which."""
+    combos = small_combos(combos)
+    active = {"theme", "quotas", "sources", "changes", "combo"}
+    if settings.allow_break_combo:
+        active.discard("combo")  # breaking combos is allowed: no constraint, only the bonus
     relaxed: list[str] = []
     max_changes = settings.max_changes
     base_nonbasic = sum(1 for c in pool.candidates if c.in_base)
     total_time = 0.0
     while True:
         _status, solution, _ = _build_and_solve(
-            pool, entries, report, cfg, settings, frozenset(active), max_changes
+            pool, entries, report, cfg, settings, frozenset(active), max_changes, combos=combos
         )
         if solution is not None:
             total_time += solution.solve_seconds
@@ -243,6 +280,7 @@ def solve(
                 tuple(relaxed),
                 max_changes,
                 total_time,
+                frozenset(active),
             )
         if "theme" in active:
             active.discard("theme")
@@ -258,6 +296,9 @@ def solve(
             relaxed.append(
                 f"{RELAX_LABELS['changes']}: {max_changes - CHANGES_STEP} → {max_changes}"
             )
+        elif "combo" in active:
+            active.discard("combo")
+            relaxed.append(RELAX_LABELS["combo"])
         else:
             break
     _status, _none, cheapest = _build_and_solve(
