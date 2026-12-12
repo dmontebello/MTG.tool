@@ -302,6 +302,7 @@ class ReportThresholds:
 
 @dataclass(frozen=True, slots=True)
 class Report:
+    marginal_top: int
     near_combos_top: int
     list_len: int
     thresholds: ReportThresholds
@@ -321,6 +322,21 @@ class Sim:
     keep_min_lands: int
     keep_max_lands: int
     keep_ramp_cmc: int
+    keep_lands_ok: int
+    commander_tax: int
+    engine_draws: int
+    land_drop_turns: int
+    mana_spent_turns: int
+    screw_turn: int
+    screw_max_lands: int
+    flood_turn: int
+    flood_min_lands: int
+    flood_max_hand: int
+    cast_count_turn: int
+    key_finisher_min: float
+    priority_finisher: int
+    priority_combo: int
+    priority_hub: int
 
 
 @dataclass(frozen=True, slots=True)
