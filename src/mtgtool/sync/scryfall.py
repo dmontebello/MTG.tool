@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gzip
 import json
 import sqlite3
 from collections.abc import Callable, Iterable, Iterator
@@ -18,6 +19,7 @@ from mtgtool.domain.parsing import COLORS, front_face_name, normalize_name
 from mtgtool.sync.http import HttpClient
 
 Progress = Callable[[str], None]
+GZIP_MAGIC = b"\x1f\x8b"
 MANA_ORDER = (*COLORS, "C")
 
 CARD_COLUMNS = (
@@ -166,8 +168,20 @@ def printing_row(obj: dict[str, Any]) -> dict[str, Any] | None:
 
 def iter_objects(path: Path) -> Iterator[dict[str, Any]]:
     """Stream the top-level array of a Scryfall bulk file one object at a time."""
-    with path.open("rb") as fh:
-        yield from ijson.items(fh, "item", use_float=True)
+    with path.open("rb") as raw:
+        gzipped = raw.read(2) == GZIP_MAGIC
+    opener = gzip.open if gzipped else open
+    with opener(path, "rb") as fh:  # type: ignore[operator]
+        first = fh.read(1)
+        while first.isspace():
+            first = fh.read(1)
+    with opener(path, "rb") as fh:  # type: ignore[operator]
+        if first == b"[":  # classic JSON array
+            yield from ijson.items(fh, "item", use_float=True)
+        else:  # JSON Lines (current Scryfall bulk format)
+            for line in fh:
+                if line.strip():
+                    yield json.loads(line)
 
 
 def _batched(rows: Iterable[dict[str, Any]], size: int) -> Iterator[list[dict[str, Any]]]:
@@ -261,7 +275,10 @@ def bulk_download_uri(listing: dict[str, Any], bulk_type: str) -> str:
     """``download_uri`` of the bulk-data entry with the given ``type``."""
     for entry in listing.get("data", []):
         if entry.get("type") == bulk_type:
-            return str(entry["download_uri"])
+            # Current API serves gzipped JSON Lines under `jsonl_download_uri`.
+            uri = entry.get("jsonl_download_uri") or entry.get("download_uri")
+            if uri:
+                return str(uri)
     raise KeyError(f"bulk type {bulk_type!r} not found in Scryfall bulk-data listing")
 
 
