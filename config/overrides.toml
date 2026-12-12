@@ -1,0 +1,8 @@
+# Override manuali per carta (docs/03-classification.md §6). Chiave = nome carta (array di tabelle).
+# Gli override sostituiscono completamente il ruolo/feature/direzione indicati; l'intensità 0 rimuove il ruolo.
+# `drain_trigger` accetta uno dei codici di [drain.trigger_rate] in config/default.toml.
+#
+# [["Esempio Carta"]]
+# roles = { DRAIN = 1.0 }
+# features = { drain_trigger = "UPKEEP" }
+# mechanics = { consume = ["LIFELOSS_OPP"], produce = ["LIFEGAIN"] }

@@ -1,0 +1,550 @@
+# Regole di classificazione (docs/03-classification.md §2.3, §4, §5).
+# Le regex si applicano a clean_text (minuscolo, senza reminder text) con IGNORECASE|MULTILINE.
+# Le type_line si confrontano con `types_any`/`types_none` (substring, case-sensitive).
+# I pattern sono stringhe TOML letterali ('''...''') — niente escape da raddoppiare.
+
+[[rule]]
+role = "DRAW"
+pattern = '''draws? (a|one) card'''
+intensity = 0.3
+types_any = []
+types_none = []
+
+[[rule]]
+role = "DRAW"
+pattern = '''draws? (two|three|four|five|six|seven|x|\d+) cards'''
+intensity = 0.6
+types_any = []
+types_none = []
+
+[[rule]]
+role = "DRAW"
+pattern = '''(whenever|at the beginning of)[^.]*draws? (a|one|two|x|\d+) cards?'''
+intensity = 0.9
+types_any = []
+types_none = []
+
+[[rule]]
+role = "TUTOR"
+pattern = '''search(es)? (your|their) library for (a|an|up to one|one) (card|[a-z ]*?(creature|artifact|enchantment|instant|sorcery|planeswalker|permanent) card)'''
+intensity = 0.8
+types_any = []
+types_none = []
+exclude_match = '''basic land|land card'''   # il match viene scartato se contiene questo pattern
+
+[[rule]]
+role = "RAMP_LAND"
+pattern = '''search(es)? your library for (up to (two|three|x) |a |an )?(basic )?lands? cards?[^.]*onto the battlefield'''
+intensity = 0.7
+types_any = []
+types_none = []
+
+[[rule]]
+role = "RAMP_LAND"
+pattern = '''you may play an additional land'''
+intensity = 0.6
+types_any = []
+types_none = []
+
+[[rule]]
+role = "RAMP_ROCK"
+pattern = '''\{t\}[^:]*: add '''
+intensity = 0.7
+types_any = ["Artifact"]
+types_none = ["Land", "Creature"]
+
+[[rule]]
+role = "RAMP_DORK"
+pattern = '''\{t\}[^:]*: add '''
+intensity = 0.7
+types_any = ["Creature"]
+types_none = []
+
+[[rule]]
+role = "RAMP_RITUAL"
+pattern = '''^add \{|add (\{[wubrgc]\}){2,}'''
+intensity = 0.4
+types_any = ["Instant", "Sorcery"]
+types_none = []
+
+[[rule]]
+role = "COST_REDUCER"
+pattern = '''cost(s)? \{\d\} less to cast'''
+intensity = 0.6
+types_any = []
+types_none = []
+
+[[rule]]
+role = "REMOVAL"
+pattern = '''(destroy|exile) target (creature|artifact|enchantment|planeswalker|permanent|nonland permanent)'''
+intensity = 0.7
+types_any = []
+types_none = []
+
+[[rule]]
+role = "REMOVAL"
+pattern = '''deals? (\d+|x) damage to (any target|target creature|target planeswalker)'''
+intensity = 0.5
+types_any = []
+types_none = []
+
+[[rule]]
+role = "REMOVAL"
+pattern = '''target (player|opponent) sacrifices a (creature|permanent)'''
+intensity = 0.5
+types_any = []
+types_none = []
+
+[[rule]]
+role = "REMOVAL"
+pattern = '''return target (creature|nonland permanent)[^.]* to its owner's hand'''
+intensity = 0.4
+types_any = []
+types_none = []
+
+[[rule]]
+role = "BOARD_WIPE"
+pattern = '''(destroy|exile) (all|each) (other )?(creatures|nonland permanents|permanents|artifacts|enchantments)'''
+intensity = 0.9
+types_any = []
+types_none = []
+
+[[rule]]
+role = "BOARD_WIPE"
+pattern = '''all creatures get -(\d+|x)/-(\d+|x)'''
+intensity = 0.8
+types_any = []
+types_none = []
+
+[[rule]]
+role = "BOARD_WIPE"
+pattern = '''each (player|opponent) sacrifices (all|two|three|x|\d+)'''
+intensity = 0.6
+types_any = []
+types_none = []
+
+[[rule]]
+role = "COUNTER"
+pattern = '''counter target (spell|creature spell|noncreature spell|activated)'''
+intensity = 0.8
+types_any = []
+types_none = []
+
+[[rule]]
+role = "PROTECTION"
+pattern = '''(creatures|permanents) you control (gain|have) (hexproof|indestructible|protection|shroud)'''
+intensity = 0.8
+types_any = []
+types_none = []
+
+[[rule]]
+role = "PROTECTION"
+pattern = '''target (creature|permanent) you control (gains|has) (hexproof|indestructible|protection)'''
+intensity = 0.5
+types_any = []
+types_none = []
+
+[[rule]]
+role = "RECURSION"
+pattern = '''return (target|up to \w+ target|a|all)[^.]* from (your|a) graveyard to (the battlefield|your hand)'''
+intensity = 0.6
+types_any = []
+types_none = []
+
+[[rule]]
+role = "GRAVEYARD_HATE"
+pattern = '''exile (all cards from )?(target player's|each opponent's|all) graveyards?'''
+intensity = 0.7
+types_any = []
+types_none = []
+
+[[rule]]
+role = "LIFEGAIN"
+pattern = '''(you )?gains? (\d+|x|that much) life'''
+intensity = 0.5
+types_any = []
+types_none = []
+
+[[rule]]
+role = "LIFEGAIN"
+pattern = '''\blifelink\b'''
+intensity = 0.4
+types_any = []
+types_none = []
+
+[[rule]]
+role = "DRAIN"
+pattern = '''(each opponent|target opponent|target player|each player) loses (\d+|x|that much) life'''
+intensity = 0.7
+types_any = []
+types_none = []
+
+[[rule]]
+role = "SAC_OUTLET"
+pattern = '''sacrifice (a|another) (creature|artifact|permanent)[^:]*:'''
+intensity = 0.8
+types_any = []
+types_none = []
+
+[[rule]]
+role = "TOKEN_MAKER"
+pattern = '''create[s]? (a|an|one|two|three|x|\d+|that many)[^.]*tokens?'''
+intensity = 0.6
+types_any = []
+types_none = []
+
+[[rule]]
+role = "STAX"
+pattern = '''(spells|abilities)[^.]* cost \{\d\} more'''
+intensity = 0.7
+types_any = []
+types_none = []
+
+[[rule]]
+role = "STAX"
+pattern = '''(players|opponents) can't (cast|search|draw more|untap)'''
+intensity = 0.8
+types_any = []
+types_none = []
+
+[[rule]]
+role = "MASS_LAND_DENIAL"
+pattern = '''(destroy|exile) all lands'''
+intensity = 1.0
+types_any = []
+types_none = []
+
+[[rule]]
+role = "MASS_LAND_DENIAL"
+pattern = '''lands don't untap|players can't untap more than'''
+intensity = 0.9
+types_any = []
+types_none = []
+
+[[rule]]
+role = "EXTRA_TURN"
+pattern = '''take an extra turn'''
+intensity = 1.0
+types_any = []
+types_none = []
+
+# ---- FINISHER (doc 03 §2.4): pattern testuali (intensità: classify.finisher.text_intensity)
+
+[[finisher_text]]
+pattern = '''you win the game'''
+
+[[finisher_text]]
+pattern = '''each opponent loses (\d+|x|half)'''
+
+[[finisher_text]]
+pattern = '''creatures you control get \+\d+/\+\d+ and gain (trample|flying)'''
+
+# ---- Meccaniche produce/consume (doc 03 §4). Ogni voce usa UNO tra pattern (testo), type_pattern
+# (type_line, regex) o role (ruolo già assegnato). `weight` default 1.0, `min_power` solo con type_pattern.
+# TYPAL:<type> è generato dal codice (classify/mechanics.py).
+
+[[mechanic]]
+mechanic = "LIFEGAIN"
+direction = "produce"
+pattern = '''gains? (\d+|x|that much) life'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "LIFEGAIN"
+direction = "produce"
+pattern = '''lifelink'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "LIFEGAIN"
+direction = "consume"
+pattern = '''whenever you gain life'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "LIFEGAIN"
+direction = "consume"
+pattern = '''if you (would )?gain(ed)? life'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "LIFELOSS_OPP"
+direction = "produce"
+pattern = '''(each opponent|target opponent|each player) loses'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "LIFELOSS_OPP"
+direction = "consume"
+pattern = '''whenever an opponent loses life'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "PAY_LIFE"
+direction = "produce"
+pattern = '''pay (\d+|x) life'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "PAY_LIFE"
+direction = "consume"
+pattern = '''whenever you (pay|lose) life'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "CREATURE_DIES"
+direction = "produce"
+pattern = '''sacrifice (a|another) creature'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "CREATURE_DIES"
+direction = "produce"
+pattern = '''destroy (target|all) creature'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "CREATURE_DIES"
+direction = "produce"
+pattern = '''(target player|each opponent) sacrifices a creature'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "CREATURE_DIES"
+direction = "consume"
+pattern = '''whenever (a|another|a nontoken)? ?creature (you control )?dies'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "CREATURE_DIES"
+direction = "consume"
+pattern = '''whenever a creature an opponent controls dies'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "SACRIFICE"
+direction = "produce"
+pattern = '''create[^.]*tokens?'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "SACRIFICE"
+direction = "consume"
+pattern = '''sacrifice (a|another) (creature|permanent)[^:]*:'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "TOKENS"
+direction = "produce"
+pattern = '''create[^.]*tokens?'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "TOKENS"
+direction = "consume"
+pattern = '''(for each|whenever a) (creature )?token'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "TOKENS"
+direction = "consume"
+pattern = '''tokens you control get'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "ETB"
+direction = "produce"
+type_pattern = '''Creature'''
+weight = 0.3
+
+[[mechanic]]
+mechanic = "ETB"
+direction = "consume"
+pattern = '''whenever (a|another) (creature|nontoken creature)[^.]* enters'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "GRAVEYARD_FILL"
+direction = "produce"
+pattern = '''\bmill'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "GRAVEYARD_FILL"
+direction = "produce"
+pattern = '''\bdiscard'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "GRAVEYARD_FILL"
+direction = "produce"
+pattern = '''\bsurveil'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "GRAVEYARD_FILL"
+direction = "consume"
+pattern = '''from your graveyard'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "GRAVEYARD_FILL"
+direction = "consume"
+pattern = '''cards? in your graveyard'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "COUNTERS_P1"
+direction = "produce"
+pattern = '''\+1/\+1 counter'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "COUNTERS_P1"
+direction = "consume"
+pattern = '''(for each|with) a? ?\+1/\+1 counter'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "COUNTERS_P1"
+direction = "consume"
+pattern = '''whenever one or more \+1/\+1 counters'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "SPELLCAST"
+direction = "produce"
+type_pattern = '''Instant|Sorcery'''
+weight = 0.3
+
+[[mechanic]]
+mechanic = "SPELLCAST"
+direction = "consume"
+pattern = '''whenever you cast (an instant|a sorcery|a noncreature|your second)'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "ARTIFACTS"
+direction = "produce"
+type_pattern = '''Artifact'''
+weight = 0.3
+
+[[mechanic]]
+mechanic = "ARTIFACTS"
+direction = "produce"
+pattern = '''create[^.]*(treasure|clue|food) token'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "ARTIFACTS"
+direction = "consume"
+pattern = '''whenever (an|another) artifact'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "ARTIFACTS"
+direction = "consume"
+pattern = '''for each artifact you control'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "ARTIFACTS"
+direction = "consume"
+pattern = '''affinity for artifacts'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "ENCHANTMENTS"
+direction = "produce"
+type_pattern = '''Enchantment'''
+weight = 0.3
+
+[[mechanic]]
+mechanic = "ENCHANTMENTS"
+direction = "consume"
+pattern = '''whenever (an|another) enchantment'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "ENCHANTMENTS"
+direction = "consume"
+pattern = '''constellation'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "ENCHANTMENTS"
+direction = "consume"
+pattern = '''for each enchantment you control'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "LANDFALL"
+direction = "produce"
+role = "RAMP_LAND"
+weight = 1.0
+
+[[mechanic]]
+mechanic = "LANDFALL"
+direction = "consume"
+pattern = '''landfall'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "LANDFALL"
+direction = "consume"
+pattern = '''whenever a land enters'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "ATTACK"
+direction = "produce"
+type_pattern = '''Creature'''
+min_power = 2
+weight = 0.2
+
+[[mechanic]]
+mechanic = "ATTACK"
+direction = "consume"
+pattern = '''whenever[^.]* attacks'''
+weight = 1.0
+
+[[mechanic]]
+mechanic = "ATTACK"
+direction = "consume"
+pattern = '''combat damage to a player'''
+weight = 1.0
+
+# ---- Trigger di drain (doc 03 §5), valutati in ordine; il primo che combacia vince.
+# Nessun match su carta non ripetibile → ONESHOT. Le frequenze sono in default.toml [drain.trigger_rate].
+
+[[drain_trigger]]
+code = "UPKEEP"
+pattern = '''at the beginning of (your|each) (upkeep|end step)'''
+
+[[drain_trigger]]
+code = "OWN_CREATURE_DIES"
+pattern = '''whenever a creature you control dies'''
+
+[[drain_trigger]]
+code = "CREATURE_DIES"
+pattern = '''whenever (a|another) creature[^.]*dies'''
+
+[[drain_trigger]]
+code = "LIFEGAIN"
+pattern = '''whenever you gain life'''
+
+[[drain_trigger]]
+code = "CREATURE_ETB"
+pattern = '''whenever (a|another) creature[^.]* enters'''
+
+[[drain_trigger]]
+code = "SPELLCAST"
+pattern = '''whenever (you|a player) cast'''
+
+[[drain_trigger]]
+code = "ATTACK"
+pattern = '''whenever[^.]* attacks'''
+
+[[drain_trigger]]
+code = "ACTIVATED"
+pattern = '''sacrifice (a|another) (creature|artifact|permanent)[^:]*:'''
