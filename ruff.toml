@@ -12,3 +12,5 @@ select = [
     "C4",           # comprehensions
     "RUF",          # ruff-specific
 ]
+ignore = ["RUF001", "RUF002", "RUF003"]  # math symbols (×, ≥, ⊆) are intentional
+

@@ -139,3 +139,22 @@ class ClassifiedCard:
     mechanics: dict[tuple[str, str], float] = field(
         default_factory=dict
     )  # (mechanic, direction) -> weight
+
+
+@dataclass(frozen=True, slots=True)
+class DeckEntry:
+    """A deck row joined with its card and classification (input of the metrics)."""
+
+    card: Card
+    qty: int
+    board: Literal["commander", "main", "maybe"]
+    locked: bool
+    roles: dict[str, float]  # role -> intensity
+    features: dict[str, float]
+    mechanics: dict[tuple[str, str], float]  # (mechanic, direction) -> weight
+
+    def intensity(self, role: Role | str) -> float:
+        return self.roles.get(str(role), 0.0)
+
+    def feature(self, name: str) -> float:
+        return self.features.get(name, 0.0)
