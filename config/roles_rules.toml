@@ -174,7 +174,7 @@ types_none = []
 
 [[rule]]
 role = "DRAIN"
-pattern = '''(each opponent|target opponent|target player|each player) loses (\d+|x|that much) life'''
+pattern = '''(each opponent|target opponent|target player|each player|that player|they) loses? (\d+|x|that much) life'''
 intensity = 0.7
 types_any = []
 types_none = []
@@ -223,7 +223,7 @@ types_none = []
 
 [[rule]]
 role = "EXTRA_TURN"
-pattern = '''take an extra turn'''
+pattern = '''takes? an extra turn'''
 intensity = 1.0
 types_any = []
 types_none = []
@@ -270,7 +270,7 @@ weight = 1.0
 [[mechanic]]
 mechanic = "LIFELOSS_OPP"
 direction = "produce"
-pattern = '''(each opponent|target opponent|each player) loses'''
+pattern = '''(each opponent|target opponent|target player|each player|that player|they) loses?'''
 weight = 1.0
 
 [[mechanic]]
@@ -312,7 +312,7 @@ weight = 1.0
 [[mechanic]]
 mechanic = "CREATURE_DIES"
 direction = "consume"
-pattern = '''whenever (a|another|a nontoken)? ?creature (you control )?dies'''
+pattern = '''whenever (cardname or )?(a|another|a nontoken)? ?creature (you control )?dies'''
 weight = 1.0
 
 [[mechanic]]
@@ -523,11 +523,11 @@ pattern = '''at the beginning of (your|each) (upkeep|end step)'''
 
 [[drain_trigger]]
 code = "OWN_CREATURE_DIES"
-pattern = '''whenever a creature you control dies'''
+pattern = '''whenever (cardname or )?(a|another) creature you control dies'''
 
 [[drain_trigger]]
 code = "CREATURE_DIES"
-pattern = '''whenever (a|another) creature[^.]*dies'''
+pattern = '''whenever (cardname or )?(a|another) creature[^.]*dies'''
 
 [[drain_trigger]]
 code = "LIFEGAIN"
@@ -539,7 +539,7 @@ pattern = '''whenever (a|another) creature[^.]* enters'''
 
 [[drain_trigger]]
 code = "SPELLCAST"
-pattern = '''whenever (you|a player) cast'''
+pattern = '''whenever (you|a player|an opponent) casts?'''
 
 [[drain_trigger]]
 code = "ATTACK"

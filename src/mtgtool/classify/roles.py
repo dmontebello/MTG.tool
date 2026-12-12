@@ -69,7 +69,7 @@ def tutor_scope_key(match_text: str) -> str:
 def tutor_dest_key(sentence: str) -> str:
     if "onto the battlefield" in sentence:
         return "battlefield"
-    if "top of your library" in sentence:
+    if "top of your library" in sentence or "on top" in sentence:
         return "top"
     return "hand"
 

@@ -7,6 +7,10 @@ import re
 from mtgtool.domain.models import Card
 
 CARDNAME = "cardname"
+_SELF_REF_RE = re.compile(
+    r"\bthis (?:creature|artifact|enchantment|land|planeswalker|permanent|spell|card|battle"
+    r"|vehicle)\b"
+)
 _REMINDER_RE = re.compile(r"\([^)]*\)")
 _HSPACE_RE = re.compile(r"[^\S\n]+")
 
@@ -29,6 +33,7 @@ def clean_text(card: Card) -> str:
     text = card.oracle_text.lower()
     for name in _name_variants(card):
         text = re.sub(rf"\b{re.escape(name)}\b", CARDNAME, text)
+    text = _SELF_REF_RE.sub(CARDNAME, text)
     text = _REMINDER_RE.sub("", text)
     lines = (_HSPACE_RE.sub(" ", line).strip() for line in text.split("\n"))
     return "\n".join(line for line in lines if line)
