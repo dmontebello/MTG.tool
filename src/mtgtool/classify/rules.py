@@ -52,11 +52,21 @@ class Override:
 
 
 @dataclass(frozen=True, slots=True)
+class OtagVeto:
+    """A tag-derived role is dropped when ``pattern`` matches the card text."""
+
+    role: str
+    pattern: re.Pattern[str]
+
+
+@dataclass(frozen=True, slots=True)
 class Rules:
     roles: tuple[RoleRule, ...]
     mechanics: tuple[MechanicRule, ...]
     drain_triggers: tuple[TriggerRule, ...]
     finisher_text: tuple[re.Pattern[str], ...]
+    otag_to_role: dict[str, str]
+    otag_veto: tuple[OtagVeto, ...] = ()
 
 
 def _compile(pattern: str, where: str) -> re.Pattern[str]:
@@ -109,7 +119,12 @@ def load_rules(path: Path) -> Rules:
         _compile(f["pattern"], f"finisher_text[{i}]")
         for i, f in enumerate(raw.get("finisher_text", []))
     )
-    return Rules(roles, tuple(mechanics), triggers, finisher)
+    otag_to_role = {str(k): str(v) for k, v in raw.get("otag_to_role", {}).items()}
+    vetoes = tuple(
+        OtagVeto(v["role"], _compile(v["pattern"], f"otag_veto[{i}]"))
+        for i, v in enumerate(raw.get("otag_veto", []))
+    )
+    return Rules(roles, tuple(mechanics), triggers, finisher, otag_to_role, vetoes)
 
 
 def load_overrides(path: Path) -> dict[str, Override]:

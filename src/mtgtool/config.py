@@ -57,6 +57,7 @@ class Sync:
 class Scryfall:
     bulk_url: str
     oracle_type: str
+    tags_type: str
     default_type: str
     excluded_layouts: tuple[str, ...]
     excluded_set_types: tuple[str, ...]
@@ -66,6 +67,7 @@ class Scryfall:
 @dataclass(frozen=True, slots=True)
 class Tags:
     otags: tuple[str, ...]
+    exclude: dict[str, tuple[str, ...]]
 
 
 @dataclass(frozen=True, slots=True)

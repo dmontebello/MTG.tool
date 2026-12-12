@@ -30,6 +30,7 @@ from mtgtool.sync.edhrec import sync_edhrec
 from mtgtool.sync.http import HttpClient, HttpError
 from mtgtool.sync.prices import consolidate, refresh_scryfall_quotes
 from mtgtool.sync.scryfall import load_game_changers, sync_cards
+from mtgtool.sync.scryfall_tags import sync_tags
 from mtgtool.sync.spellbook import deck_request_body, sync_deck_online, sync_spellbook
 
 app = typer.Typer(
@@ -38,9 +39,6 @@ app = typer.Typer(
     no_args_is_help=True,
     add_completion=False,
 )
-NOT_YET = {
-    "tags": "E6",
-}
 
 
 def _version_callback(value: bool) -> None:
@@ -122,7 +120,9 @@ def sync(
     cards: Annotated[
         bool, typer.Option("--cards", help="Scryfall bulk data → card/printing.")
     ] = False,
-    tags: Annotated[bool, typer.Option("--tags", help="Scryfall Tagger otags (task E6).")] = False,
+    tags: Annotated[
+        bool, typer.Option("--tags", help="Scryfall Tagger otags (bulk oracle_tags).")
+    ] = False,
     edhrec: Annotated[
         str | None,
         typer.Option("--edhrec", help="EDHREC commander slug (or deck name): commander + themes."),
@@ -147,20 +147,24 @@ def sync(
 ) -> None:
     """Download data (the only command that uses the network) and rebuild derived tables."""
     cfg = load_cfg()
-    for name, wanted in {"tags": tags}.items():
-        if wanted and name in NOT_YET:
-            err.print(
-                f"[yellow]sync --{name} is not implemented yet "
-                f"(roadmap task {NOT_YET[name]}).[/yellow]"
-            )
     do_cards = cards or all_
+    do_tags = tags or all_
     do_combos = combos or all_
     do_prices = prices or all_
-    if not (do_cards or edhrec is not None or do_combos or do_prices or combos_deck is not None):
-        err.print("Nothing to do: pass --cards, --edhrec SLUG, --combos or --all.")
+    if not (
+        do_cards
+        or do_tags
+        or edhrec is not None
+        or do_combos
+        or do_prices
+        or combos_deck is not None
+    ):
+        err.print(
+            "Nothing to do: pass --cards, --tags, --edhrec SLUG, --combos, --prices or --all."
+        )
         raise typer.Exit(code=2)
     if all_:
-        err.print("[dim]--all runs: cards → classify → edhrec (saved decks) → combos.[/dim]")
+        err.print("[dim]--all runs: cards → tags → classify → edhrec → combos → prices.[/dim]")
 
     conn = open_conn(cfg, db)
     http = HttpClient(cfg.sync, cache_path(cfg), offline=reparse)
@@ -179,6 +183,12 @@ def sync(
                 printing=summary.printings,
                 skipped_printings=summary.skipped_printings,
             )
+        if do_tags:
+            ts = sync_tags(conn, http, cfg, progress)
+            rows["otags"] = f"{ts.rows} card-tag rows from {len(ts.per_tag)} tags"
+            if ts.missing:
+                err.print(f"[yellow]otags not in the bulk file: {', '.join(ts.missing)}[/yellow]")
+        if do_cards or do_tags:  # classification uses the otags, so it runs after both
             rows["classified"] = classify_all(conn, cfg)
         for slug in _edhrec_slugs(conn, edhrec, all_decks=all_):
             es = sync_edhrec(conn, http, cfg, slug, progress)

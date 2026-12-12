@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Iterable, Sequence
+from collections import defaultdict
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 
 from mtgtool.classify.mechanics import TypalMatcher, assign_mechanics, creature_subtypes
-from mtgtool.classify.roles import RoleResult, apply_override, assign_roles
+from mtgtool.classify.roles import RoleResult, apply_override, assign_roles, roles_from_otags
 from mtgtool.classify.rules import Override, Rules, load_overrides, load_rules
 from mtgtool.classify.text import clean_text
 from mtgtool.config import Config, resolve_path
@@ -30,10 +31,11 @@ class Classifier:
         """``[drain.trigger_rate]`` order defines the numeric ``drain_trigger`` code (1-based)."""
         return tuple(self.cfg.drain.trigger_rate)
 
-    def classify(self, card: Card) -> ClassifiedCard:
+    def classify(self, card: Card, otags: Collection[str] = ()) -> ClassifiedCard:
         text = clean_text(card)
+        otag_roles = roles_from_otags(card, text, otags, self.rules)
         result: RoleResult = assign_roles(
-            card, text, self.cfg.classify, self.rules, self.trigger_codes
+            card, text, self.cfg.classify, self.rules, self.trigger_codes, otag_roles
         )
         override = self.overrides.get(normalize_name(card.name)) or self.overrides.get(
             normalize_name(front_face_name(card.name))
@@ -57,6 +59,14 @@ def build_classifier(cfg: Config, subtypes: Iterable[str]) -> Classifier:
     rules = load_rules(resolve_path(cfg.paths.roles_rules))
     overrides = load_overrides(resolve_path(cfg.paths.overrides))
     return Classifier(cfg, rules, overrides, TypalMatcher(subtypes))
+
+
+def load_otags(conn: sqlite3.Connection) -> dict[str, set[str]]:
+    """``oracle_id -> {otag}`` from ``card_otag`` (empty until ``sync --tags`` has run)."""
+    tags: dict[str, set[str]] = defaultdict(set)
+    for oracle_id, tag in conn.execute("SELECT oracle_id, tag FROM card_otag"):
+        tags[oracle_id].add(tag)
+    return tags
 
 
 def all_subtypes(conn: sqlite3.Connection) -> set[str]:
@@ -97,7 +107,8 @@ def store(conn: sqlite3.Connection, items: Sequence[ClassifiedCard], *, replace_
 def classify_all(conn: sqlite3.Connection, cfg: Config) -> int:
     """Re-classify every card in the DB. Returns the number of cards processed."""
     classifier = build_classifier(cfg, all_subtypes(conn))
-    items = [classifier.classify(card) for card in iter_cards(conn)]
+    otags = load_otags(conn)
+    items = [classifier.classify(card, otags.get(card.oracle_id, ())) for card in iter_cards(conn)]
     store(conn, items, replace_all=True)
     return len(items)
 
@@ -105,6 +116,6 @@ def classify_all(conn: sqlite3.Connection, cfg: Config) -> int:
 def classify_one(conn: sqlite3.Connection, cfg: Config, card: Card) -> ClassifiedCard:
     """Re-classify and persist a single card."""
     classifier = build_classifier(cfg, all_subtypes(conn))
-    item = classifier.classify(card)
+    item = classifier.classify(card, load_otags(conn).get(card.oracle_id, ()))
     store(conn, [item], replace_all=False)
     return item

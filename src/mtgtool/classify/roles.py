@@ -1,11 +1,13 @@
 """Role assignment: regex rules + modifiers + overrides (docs/03 §2-3, §6).
 
-Scryfall otag priority is added in task E6; combo-based FINISHER in task C4.
+Scryfall otags (task E6) raise a role to at least ``classify.otag_base``; the combo-based
+FINISHER is applied at deck level (docs/OPEN_QUESTIONS.md).
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Collection
 from dataclasses import dataclass, field
 
 from mtgtool.classify import features as feat
@@ -85,10 +87,58 @@ def removal_scope_key(match_text: str) -> str:
     return "permanent"
 
 
+GENERIC_RAMP_TAG = "ramp"  # refined by card type (docs/03 §2.2, §3.1)
+SPECIFIC_RAMP_TAGS = frozenset({"mana rock", "mana dork", "land ramp", "ritual"})
+
+
+def roles_from_otags(card: Card, text: str, otags: Collection[str], rules: Rules) -> set[str]:
+    """Roles implied by the Scryfall otags of a card (docs/03 §2.2). Lands only get ``LAND``.
+
+    Refinements (docs/OPEN_QUESTIONS.md): generic ``ramp`` is refined by type only when no
+    specific ramp tag is present; a tag-derived role is dropped when its ``otag_veto`` pattern
+    matches the text (land tutors are not TUTOR); a board wipe is not also spot removal.
+    """
+    if card.is_land:
+        return set()
+    mapping = rules.otag_to_role
+    roles: set[str] = set()
+    for tag in otags:
+        role = mapping.get(tag)
+        if role is None:
+            continue
+        if tag == GENERIC_RAMP_TAG:
+            if SPECIFIC_RAMP_TAGS & set(otags):
+                continue
+            if "Artifact" in card.type_line:
+                role = str(Role.RAMP_ROCK)
+            elif "Creature" in card.type_line:
+                role = str(Role.RAMP_DORK)
+            elif "Instant" in card.type_line or "Sorcery" in card.type_line:
+                role = str(Role.RAMP_RITUAL)
+            else:
+                role = str(Role.RAMP_LAND)
+        roles.add(role)
+    for veto in rules.otag_veto:
+        if veto.role in roles and veto.pattern.search(text):
+            roles.discard(veto.role)
+    if str(Role.BOARD_WIPE) in roles:
+        roles.discard(str(Role.REMOVAL))
+    return roles
+
+
 def assign_roles(
-    card: Card, text: str, cfg: Classify, rules: Rules, trigger_codes: tuple[str, ...]
+    card: Card,
+    text: str,
+    cfg: Classify,
+    rules: Rules,
+    trigger_codes: tuple[str, ...],
+    otag_roles: Collection[str] = (),
 ) -> RoleResult:
-    """Roles (with intensity) and numeric features for one card, before overrides."""
+    """Roles (with intensity) and numeric features for one card, before overrides.
+
+    ``otag_roles`` come from Scryfall tags: their base intensity is ``classify.otag_base``; when a
+    regex also matches, the larger of the two is used and the source is ``otag`` (docs/03 §2.1).
+    """
     result = RoleResult()
     found = _matches(rules, text, card.type_line)
     tapped = feat.enters_tapped(text)
@@ -106,58 +156,71 @@ def assign_roles(
     if card.is_land:
         put(Role.LAND, cfg.land_intensity)
 
-    for role, hits in found.items():
+    for role in sorted(set(found) | set(otag_roles)):
+        from_otag = role in otag_roles
+        floor = cfg.otag_base if from_otag else 0.0
+        pairs: list[tuple[float, re.Match[str] | None]] = [
+            (max(rule.intensity, floor), m) for rule, m in found.get(role, [])
+        ] or [(floor, None)]
+        source = "otag" if from_otag else "regex"
         if role == Role.TUTOR:
             best, best_scope, best_dest = 0.0, 1.0, 1.0
-            for rule, m in hits:
-                scope = cfg.tutor_scope[tutor_scope_key(m.group(0))]
-                dest = cfg.tutor_dest[tutor_dest_key(_sentence(text, m.start(), m.end()))]
-                value = rule.intensity * scope * dest
-                if value > best:
-                    best, best_scope, best_dest = value, scope, dest
+            for base, m in pairs:
+                scope = cfg.tutor_scope[tutor_scope_key(m.group(0)) if m else "card"]
+                dest = cfg.tutor_dest[
+                    tutor_dest_key(_sentence(text, m.start(), m.end())) if m else "hand"
+                ]
+                if base * scope * dest > best:
+                    best, best_scope, best_dest = base * scope * dest, scope, dest
             if cmc <= cfg.tutor_cmc_low:
                 best *= cfg.tutor_cheap_mult
-            put(role, best)
+            put(role, best, source)
             result.features["tutor_scope"] = best_scope
             result.features["tutor_dest"] = best_dest
         elif role == Role.REMOVAL:
             best, best_scope, best_text = 0.0, 1.0, ""
-            for rule, m in hits:
-                scope = cfg.removal_scope[removal_scope_key(m.group(0))]
-                if rule.intensity * scope > best:
-                    best, best_scope, best_text = rule.intensity * scope, scope, m.group(0)
+            for base, m in pairs:
+                scope = cfg.removal_scope[removal_scope_key(m.group(0)) if m else "permanent"]
+                if base * scope > best:
+                    best, best_scope, best_text = base * scope, scope, m.group(0) if m else ""
             if instant:
                 best *= cfg.removal_instant_mult
             if cmc <= cfg.removal_cheap_cmc:
                 best *= cfg.removal_cheap_mult
             if "exile" in best_text:
                 best *= cfg.removal_exile_mult
-            put(role, best)
+            put(role, best, source)
             result.features["removal_scope"] = best_scope
         elif role == Role.BOARD_WIPE:
-            best = max(rule.intensity for rule, _ in hits)
+            best = max(base for base, _ in pairs)
             if _ONE_SIDED_RE.search(text):
                 best *= cfg.wipe_onesided_mult
-            put(role, best)
+            put(role, best, source)
         elif role == Role.DRAW:
             amount_cards = max(
-                feat.draw_amount(m.group(0), cfg.number_words, cfg.draw_x_amount) for _, m in hits
+                (
+                    feat.draw_amount(m.group(0), cfg.number_words, cfg.draw_x_amount)
+                    for _, m in pairs
+                    if m
+                ),
+                default=1,
             )
-            base = max(rule.intensity for rule, _ in hits)
+            base = max(b for b, _ in pairs)
             if repeatable:
                 value = max(base, cfg.draw_repeatable_min)
             else:
                 value = min(1.0, cfg.draw_per_card * amount_cards + cfg.draw_base)
-            put(role, value)
+            put(role, value, source)
             result.features["draw_amount"] = float(amount_cards)
         elif role in (Role.RAMP_ROCK, Role.RAMP_DORK):
-            base = max(rule.intensity for rule, _ in hits)
+            base = max(b for b, _ in pairs)
             put(
                 role,
                 base * _clamp(produced / cfg.ramp_mana_div, cfg.ramp_mult_min, cfg.ramp_mult_max),
+                source,
             )
         else:
-            put(role, max(rule.intensity for rule, _ in hits))
+            put(role, max(b for b, _ in pairs), source)
 
     # ---- plain numeric features (stored only when non-zero)
     numeric: dict[str, float] = {

@@ -564,3 +564,37 @@ pattern = '''whenever[^.]* attacks'''
 [[drain_trigger]]
 code = "ACTIVATED"
 pattern = '''sacrifice (a|another) (creature|artifact|permanent)[^:]*:'''
+
+# ---- Mappa otag Scryfall → ruolo (doc 03 §2.2), con le etichette reali del bulk `oracle_tags`.
+# Ogni tag include i suoi discendenti (gerarchia di Tagger). "ramp" è raffinato per tipo di carta
+# (ROCK/DORK/RITUAL/LAND). Nel bulk NON esistono: board-wipe (→ sweeper), fast-mana, stax,
+# token-generator, graveyard-hate (→ hate-graveyard), hexproof/indestructible-granter.
+[otag_to_role]
+"ramp" = "RAMP_ROCK"
+"mana rock" = "RAMP_ROCK"
+"mana dork" = "RAMP_DORK"
+"land ramp" = "RAMP_LAND"
+"ritual" = "RAMP_RITUAL"
+"cost reducer" = "COST_REDUCER"
+"draw" = "DRAW"
+"card advantage" = "DRAW"
+"tutor" = "TUTOR"
+"removal" = "REMOVAL"
+"sweeper" = "BOARD_WIPE"
+"counterspell" = "COUNTER"
+"protection" = "PROTECTION"
+"recursion" = "RECURSION"
+"reanimate-creature" = "RECURSION"
+"lifegain" = "LIFEGAIN"
+"drain life" = "DRAIN"
+"sacrifice outlet" = "SAC_OUTLET"
+"tax" = "STAX"
+"mass land denial" = "MASS_LAND_DENIAL"
+"extra turn" = "EXTRA_TURN"
+"hate-graveyard" = "GRAVEYARD_HATE"
+
+# Veto: un ruolo derivato da otag viene scartato se il testo combacia (i tutor di terre sono ramp,
+# non TUTOR: doc 03 §2.2 definisce TUTOR "non-terra").
+[[otag_veto]]
+role = "TUTOR"
+pattern = '''search(es)? (your|their) library for (up to \w+ |a |an )?(basic )?(\w+ )?lands?( cards?)?'''
