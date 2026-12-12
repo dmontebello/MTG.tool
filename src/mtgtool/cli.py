@@ -2,23 +2,21 @@
 
 from __future__ import annotations
 
-import json
 import sqlite3
 import sys
 import time
 from dataclasses import asdict
-from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated
 
 import typer
-from rich.console import Console
 from rich.table import Table
 
 from mtgtool import __version__
 from mtgtool.classify.pipeline import classify_all, classify_one
-from mtgtool.config import Config, ConfigError, load_config, resolve_path
+from mtgtool.cli_common import DbOption, JsonOption, emit_json, err, load_cfg, open_conn, out
+from mtgtool.cli_deck import deck_app
+from mtgtool.config import resolve_path
 from mtgtool.db import repo_cards
-from mtgtool.db.connection import open_db
 from mtgtool.domain.models import Card
 from mtgtool.sync.http import HttpClient, HttpError
 from mtgtool.sync.scryfall import load_game_changers, sync_cards
@@ -29,12 +27,6 @@ app = typer.Typer(
     no_args_is_help=True,
     add_completion=False,
 )
-out = Console()
-err = Console(stderr=True)
-
-DbOption = Annotated[Path | None, typer.Option("--db", help="SQLite database path.")]
-JsonOption = Annotated[bool, typer.Option("--json", help="Machine-readable JSON output.")]
-
 NOT_YET = {
     "tags": "E6",
     "edhrec": "C1",
@@ -49,6 +41,9 @@ def _version_callback(value: bool) -> None:
         raise typer.Exit()
 
 
+app.add_typer(deck_app, name="deck")
+
+
 @app.callback()
 def main(
     version: Annotated[
@@ -61,27 +56,6 @@ def main(
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
-
-
-def _load_cfg() -> Config:
-    try:
-        return load_config()
-    except ConfigError as exc:
-        err.print(f"[red]config error:[/red] {exc}")
-        raise typer.Exit(code=2) from exc
-
-
-def _open(cfg: Config, db: Path | None, *, create: bool = True) -> sqlite3.Connection:
-    path = db if db is not None else resolve_path(cfg.paths.db)
-    try:
-        return open_db(path, create=create)
-    except FileNotFoundError as exc:
-        err.print(f"[red]{exc}[/red] — run `mtgtool sync --cards` first.")
-        raise typer.Exit(code=1) from exc
-
-
-def _emit_json(data: Any) -> None:
-    typer.echo(json.dumps(data, ensure_ascii=False, indent=2, default=str))
 
 
 # ------------------------------------------------------------------------ sync
@@ -106,7 +80,7 @@ def sync(
     json_: JsonOption = False,
 ) -> None:
     """Download data (the only command that uses the network) and rebuild derived tables."""
-    cfg = _load_cfg()
+    cfg = load_cfg()
     requested = {"tags": tags, "edhrec": edhrec is not None, "combos": combos, "prices": prices}
     pending = [name for name, wanted in requested.items() if wanted]
     for name in pending:
@@ -123,7 +97,7 @@ def sync(
             "[dim]--all currently runs: cards → classify (more sources in later tasks).[/dim]"
         )
 
-    conn = _open(cfg, db)
+    conn = open_conn(cfg, db)
     cache_dir = resolve_path(cfg.paths.cache_dir)
     http = HttpClient(cfg.sync, cache_dir, offline=reparse)
     started = time.monotonic()
@@ -143,7 +117,7 @@ def sync(
     elapsed = time.monotonic() - started
     result = {**asdict(summary), "classified": classified, "seconds": round(elapsed, 1)}
     if json_:
-        _emit_json(result)
+        emit_json(result)
         return
     table = Table(title="sync summary")
     table.add_column("table")
@@ -167,12 +141,12 @@ def classify(
     json_: JsonOption = False,
 ) -> None:
     """Recompute roles, features and mechanics (deterministic, idempotent)."""
-    cfg = _load_cfg()
-    conn = _open(cfg, db, create=False)
+    cfg = load_cfg()
+    conn = open_conn(cfg, db, create=False)
     if card is None:
         count = classify_all(conn, cfg)
         if json_:
-            _emit_json({"classified": count})
+            emit_json({"classified": count})
         else:
             out.print(f"classified {count} cards")
         return
@@ -189,8 +163,8 @@ def card(
     json_: JsonOption = False,
 ) -> None:
     """Card sheet: roles, intensities, features, mechanics, price."""
-    cfg = _load_cfg()
-    conn = _open(cfg, db, create=False)
+    cfg = load_cfg()
+    conn = open_conn(cfg, db, create=False)
     _show_card(conn, _find_or_exit(conn, name), json_)
 
 
@@ -211,7 +185,7 @@ def _show_card(conn: sqlite3.Connection, c: Card, json_: bool) -> None:
     mechanics = repo_cards.card_mechanics(conn, c.oracle_id)
     price = repo_cards.cheapest_printing_cents(conn, c.oracle_id)
     if json_:
-        _emit_json(
+        emit_json(
             {
                 "card": asdict(c),
                 "roles": [dict(r) for r in roles],

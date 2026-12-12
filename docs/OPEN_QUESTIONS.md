@@ -22,3 +22,11 @@ Formato: `- [ ] (doc §) domanda — stato / decisione`.
 - [ ] (10 §3) Versione minima di WSL che supporta `wsl --install --name`; testare il fallback export/import.
 - [ ] (03 §2.4, A9) La regex FINISHER `each opponent loses (\d+|x|half)` assegna 0.8 a qualunque drain "each opponent loses 1 life" (es. Zulaport Cutthroat, FINISHER 0.8 > 0.6 del drain ripetibile): applicata alla lettera; valutare di limitarla a perdite grandi/`half`.
 - [ ] (03 §2.3, A9) Enlightened Tutor: `tutor_scope` 0.6 ("artifact or enchantment card") ⇒ intensità 0.44 (0.8·0.6·0.8·1.15): coerente con le formule ma bassa per un tutor a cmc 1; da rivedere in taratura.
+- [ ] (07 §2) Import senza commander marcato: se il primo blocco della lista (fino alla prima riga vuota) ha 1–2 righe ed è seguito da altro, viene usato come commander (è il formato del nostro export e di Moxfield "copy"); l'import avvisa. Da confermare con un export reale di Moxfield.
+- [ ] (07 §1.5, B1) Validazione partner semplificata: ammessi `Partner`, `Partner with`, `Friends forever` e `Choose a Background` + Background; non gestiti Doctor's companion e simili.
+- [ ] (05 §6 / 07 §4, B2) `deck_version_card.slot` è un solo intero: per le righe `main` con qty > 1 (basi) si usano `qty` slot consecutivi a partire da `slot`; l'ereditarietà vale per righe con stessa qty, altrimenti si assegna la prima serie libera.
+- [ ] (07 §4, B2) Il calcolo e il salvataggio di Stats/SimStats in `deck_version_stats` al salvataggio di una versione sono rinviati a C7 (le statistiche complete non esistono ancora).
+- [ ] (04 §5, B4) `instant_ratio` letta alla lettera (istantanee tra TUTTE le NL / carte di interazione) può superare 1: implementato come istantanee *tra le carte di interazione* / carte di interazione.
+- [ ] (04 §2, B4) `L_rec = 31.42 + 3.13·avg_mv − 0.28·cheap_ramp_draw` dà 38.8 terre per un mazzo con avg_mv 3.25 (formula applicata alla lettera, tarabile in `[metrics]`): verificare che i coefficienti siano quelli intesi.
+- [ ] (07 §6, B3) `deck history`: la sparkline del power arriva con la fase C; per ora mostra la tendenza del prezzo.
+- [ ] (07 §6, B3) `deck diff` mostra i delta delle sole metriche di fase B (avg_mv, terre, castabilità, ramp, tutor, interazione, prezzo).
