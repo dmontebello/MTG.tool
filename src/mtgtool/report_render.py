@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from dataclasses import asdict
 from typing import Any
 
 from rich.console import Console
@@ -10,10 +11,10 @@ from rich.markup import escape
 from rich.table import Table
 
 from mtgtool.config import Config
-from mtgtool.domain.models import DeckEntry, Driver
+from mtgtool.domain.models import DeckEntry, Driver, SimStats
 from mtgtool.metrics.assemble import FullReport
 from mtgtool.metrics.pillars import PILLAR_NAMES
-from mtgtool.metrics.report import recommended_quota
+from mtgtool.metrics.report import recommended_quota, sim_deltas
 
 NA = "n/d"
 BAR_WIDTH = 20
@@ -102,6 +103,64 @@ def render_drivers(console: Console, drivers: Sequence[Driver]) -> None:
                 f"    {d.applied_delta:+.2f} [{d.severity}] {escape(d.label_it)}{limit}{cards}",
                 highlight=False,
             )
+
+
+def render_sim_deltas(
+    console: Console,
+    previous: Mapping[str, Any] | None,
+    current: Mapping[str, Any] | None,
+    cfg: Config,
+    label: str,
+) -> None:
+    """Simulation metric changes against another version (same seed, same shuffles)."""
+    deltas = [d for d in sim_deltas(previous, current, cfg) if d.arrow != "="]
+    if not deltas:
+        return
+    console.print(f"  vs {label}:")
+    for d in deltas:
+        color = "green" if d.good else "red"
+        console.print(
+            f"    {d.name:<20} {d.old:.3f} → {d.new:.3f} "
+            f"[{color}]{d.arrow} {d.delta:+.3f}[/{color}]"
+        )
+
+
+def render_sim(
+    console: Console,
+    sim: SimStats | None,
+    seconds: float | None,
+    previous: Mapping[str, Any] | None,
+    cfg: Config,
+    previous_label: str = "",
+) -> None:
+    """Section 4 of the report (docs/07 §7): how the deck plays on its own."""
+    if sim is None:
+        console.print(f"\n[bold]Come gira (sim)[/bold]: {NA} (--no-sim)")
+        return
+    took = f", {seconds:.2f} s" if seconds is not None else ""
+    console.print(f"\n[bold]Come gira (sim)[/bold] — {sim.n_games} partite, seed {sim.seed}{took}")
+    console.print(
+        f"  mano da 7 tenuta subito {sim.keep7_rate:.0%} · mulligan medi {sim.avg_mulligans:.2f}"
+    )
+    drops = " ".join(f"T{t} {p:.0%}" for t, p in sim.p_land_drops.items())
+    console.print(f"  terre in curva (≥ t terre al turno t): {drops}")
+    avail = " ".join(f"T{t} {v:.1f}" for t, v in list(sim.mana_available.items())[:8])
+    console.print(f"  mana disponibile: {avail} · speso {sim.mana_spent_ratio:.0%}")
+    cmdr = sim.commander_cast_turn
+    by = cmdr["p_by_turn"]
+    mean = f"{cmdr['mean']:.1f}" if cmdr["mean"] is not None else NA
+    median = f"{cmdr['median']:g}" if cmdr["median"] is not None else NA
+    console.print(
+        f"  commander: turno medio {mean} (mediana {median}) · entro T4 {by.get(4, 0):.0%}, "
+        f"T6 {by.get(6, 0):.0%} · mai {cmdr['never']:.0%}"
+    )
+    console.print(
+        f"  pezzo chiave: entro T4 {sim.p_key_by_turn.get(4, 0):.0%}, "
+        f"T6 {sim.p_key_by_turn.get(6, 0):.0%} · carte lanciate entro T6 {sim.cards_cast_by_t6:.1f}"
+    )
+    console.print(f"  screw {sim.screw_rate:.0%} · flood {sim.flood_rate:.0%}")
+    if previous and previous_label:
+        render_sim_deltas(console, previous, asdict(sim), cfg, previous_label)
 
 
 def render_mana(console: Console, report: FullReport) -> None:
@@ -245,14 +304,15 @@ def render_report(
     cfg: Config,
     previous: Mapping[str, Any] | None = None,
     *,
-    simulated: bool = False,
+    sim_seconds: float | None = None,
+    previous_label: str = "",
 ) -> None:
     """Every section of docs/07 §7, in order."""
     render_header(console, name, version, note, report, report.base.price_total_cents)
     render_pillars(console, report, previous, cfg)
     render_drivers(console, report.drivers)
-    sim = "simulazione eseguita" if simulated else f"{NA} (simulazione: fase D)"
-    console.print(f"\n[bold]Come gira (sim)[/bold]: {sim}")
+    prev_sim = (previous or {}).get("sim")
+    render_sim(console, report.sim, sim_seconds, prev_sim, cfg, previous_label)
     render_mana(console, report)
     render_curve(console, report)
     render_roles(console, report, cfg)

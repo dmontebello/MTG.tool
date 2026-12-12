@@ -18,13 +18,13 @@ from mtgtool.decks import io_text, versioning
 from mtgtool.decks.analysis import theme_for_deck
 from mtgtool.decks.data import load_entries
 from mtgtool.decks.diff import diff_versions
-from mtgtool.decks.pipeline import analyze, ensure_stats, save_stats, to_stats
+from mtgtool.decks.pipeline import analyze, ensure_stats, save_stats, stats_payload, to_stats
 from mtgtool.domain.models import DeckEntry, Role
 from mtgtool.domain.slugs import commander_slug
-from mtgtool.metrics.report import BaseStats, compute_base_stats, metric_deltas
+from mtgtool.metrics.report import BaseStats, compute_base_stats, metric_deltas, sim_deltas
 from mtgtool.platform import ClipboardError, copy_to_clipboard, to_local_path
 from mtgtool.report_render import arrow as _arrow
-from mtgtool.report_render import render_report
+from mtgtool.report_render import render_report, render_sim_deltas
 
 deck_app = typer.Typer(help="Decks: import, versions, statistics.", no_args_is_help=True)
 
@@ -307,6 +307,9 @@ def diff_cmd(
                 "diff": asdict(diff),
                 "power": [old_stats["power"], new_stats["power"]],
                 "pillars": [old_stats["pillars"], new_stats["pillars"]],
+                "sim": [
+                    asdict(d) for d in sim_deltas(old_stats.get("sim"), new_stats.get("sim"), cfg)
+                ],
                 "metrics": [asdict(d) for d in deltas],
             }
         )
@@ -335,6 +338,9 @@ def diff_cmd(
             f"  {pillar:<12} {before:5.1f} → {after:5.1f} {_arrow(after - before, limits.pillar)}"
             f" ({after - before:+.1f})"
         )
+    render_sim_deltas(
+        out, old_stats.get("sim"), new_stats.get("sim"), cfg, f"v{v1} (simulation, same seed)"
+    )
     table = Table(title="metric deltas")
     for col in ("metric", "v" + str(v1), "v" + str(v2), "delta", ""):
         table.add_column(col, justify="left" if col == "metric" else "right")
@@ -442,20 +448,34 @@ def stats_cmd(
     db: DbOption = None,
     json_: JsonOption = False,
 ) -> None:
-    """Full deck report: pillars, power, drivers, theme, mana, roles, drain, synergy, combos."""
+    """Full deck report: pillars, power, drivers, theme, how it plays, mana, roles, combos."""
     cfg = load_cfg()
     conn = open_conn(cfg, db, create=False)
     deck, loaded, entries = _load(conn, name, version)
-    rows, report, prices = analyze(conn, cfg, deck, loaded, entries)
-    stats = to_stats(report, rows)
-    save_stats(conn, deck["deck_id"], loaded.meta.version, stats)
+    result = analyze(conn, cfg, deck, loaded, entries, simulate_games=not no_sim)
+    stats = to_stats(result.report, result.entries)
+    save_stats(conn, deck["deck_id"], loaded.meta.version, stats, result.report.sim)
     if json_:
-        emit_json({"deck": name, "version": loaded.meta.version, "stats": asdict(stats)})
+        emit_json(
+            {
+                "deck": name,
+                "version": loaded.meta.version,
+                "stats": stats_payload(stats, result.report.sim),
+            }
+        )
         return
-    if not no_sim:
-        err.print("[dim]simulation arrives in phase D: showing the --no-sim report[/dim]")
     parent = loaded.meta.parent_version
-    previous = ensure_stats(conn, cfg, deck, parent) if parent else None
+    previous = ensure_stats(conn, cfg, deck, parent, simulated=not no_sim) if parent else None
     render_report(
-        out, name, loaded.meta.version, loaded.meta.note, rows, report, prices, cfg, previous
+        out,
+        name,
+        loaded.meta.version,
+        loaded.meta.note,
+        result.entries,
+        result.report,
+        result.prices,
+        cfg,
+        previous,
+        sim_seconds=result.sim_seconds,
+        previous_label=f"v{parent}" if parent else "",
     )
