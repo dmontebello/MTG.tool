@@ -422,9 +422,11 @@ def theme_cmd(
     out.print(f"secondary: {', '.join(result.secondary) or '-'}")
     table = Table(title="theme scores")
     table.add_column("theme")
+    table.add_column("S*", justify="right")
     table.add_column("S", justify="right")
+    raw = dict(result.raw_scores)
     for theme, score in result.scores[:10]:
-        table.add_row(theme, f"{score:.3f}")
+        table.add_row(theme, f"{score:.3f}", f"{raw.get(theme, score):.3f}")
     out.print(table)
     names = {e.card.oracle_id: e.card.name for e in entries}
     out.print(f"on theme: {result.n_on_theme} cards")

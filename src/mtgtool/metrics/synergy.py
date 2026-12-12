@@ -24,6 +24,7 @@ ORPHAN_EXEMPT_ROLES = (
     Role.BOARD_WIPE,
     Role.COUNTER,
     Role.PROTECTION,
+    Role.RECURSION,
 )
 
 

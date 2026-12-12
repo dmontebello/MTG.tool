@@ -156,6 +156,7 @@ top_k = 60
 min_mechanic_score = 0.15
 on_theme_min_inclusion = 0.10
 secondary_ratio = 0.6
+popularity_exp = 0.3         # S* = S × (decks(T)/max decks)^exp
 
 [theme.to_mechanic]
 "Lifegain" = "LIFEGAIN"
@@ -293,6 +294,7 @@ mid = 3
 low = 2
 
 [report]
+near_combos_top = 10         # combo a una carta mostrate nel report
 list_len = 5                 # righe mostrate nelle liste del report (combo, hub, ...)
 
 [report.thresholds]

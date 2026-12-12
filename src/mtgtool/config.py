@@ -140,6 +140,7 @@ class Theme:
     min_mechanic_score: float
     on_theme_min_inclusion: float
     secondary_ratio: float
+    popularity_exp: float
     to_mechanic: dict[str, str]
 
 
@@ -301,6 +302,7 @@ class ReportThresholds:
 
 @dataclass(frozen=True, slots=True)
 class Report:
+    near_combos_top: int
     list_len: int
     thresholds: ReportThresholds
 

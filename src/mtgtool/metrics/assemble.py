@@ -73,12 +73,13 @@ def compute_full_report(
     rules: Sequence[DriverRule],
     spellbook_tag: str | None = None,
     onboard: Onboard | None = None,
+    piece_prices: Mapping[str, int | None] | None = None,
 ) -> FullReport:
     """Pillars, power, drivers, bracket, drain, synergy and combos for one deck."""
     entries = apply_combo_finishers(entries, complete)
     base = compute_base_stats(entries, prices, cfg)
     syn = compute_synergy(entries, edhrec, cfg.metrics)
-    combos = compute_combos(complete, near, base.tutors.tutor_eff, cfg)
+    combos = compute_combos(complete, near, base.tutors.tutor_eff, cfg, piece_prices)
     drain = compute_drain(entries, base.castability.by_card, cfg, onboard)
     pillars = compute_pillars(
         PillarInputs(

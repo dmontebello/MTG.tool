@@ -18,15 +18,28 @@ class ComboInfo:
     bracket_tag: str | None
     popularity: int
     n_cards: int
+    identity: str = ""
     missing_ids: tuple[str, ...] = ()  # pieces not in the deck (near combos)
     missing_names: tuple[str, ...] = ()
 
 
+def _colors(identity: str) -> set[str]:
+    return set(identity) - {"C"}  # "C" marks a colourless identity
+
+
 def find_combos(
-    conn: sqlite3.Connection, oracle_ids: Collection[str]
+    conn: sqlite3.Connection,
+    oracle_ids: Collection[str],
+    identity: Collection[str] | None = None,
 ) -> tuple[list[ComboInfo], list[ComboInfo]]:
-    """``(complete, near)``: variants fully in the deck, or missing exactly one piece."""
+    """``(complete, near)``: variants fully in the deck, or missing exactly one piece.
+
+    With ``identity`` (the commander's colours) variants and missing pieces outside it, and
+    missing pieces not legal in Commander, are dropped. Near combos are deduplicated by the
+    missing piece, keeping the most popular variant (docs/04 §8).
+    """
     ids = sorted(set(oracle_ids))
+    allowed = set(identity) if identity is not None else None
     if not ids:
         return [], []
     marks = ",".join("?" * len(ids))
@@ -49,16 +62,24 @@ def find_combos(
         chunk = variant_ids[start : start + 500]
         vmarks = ",".join("?" * len(chunk))
         pieces: dict[str, list[tuple[str, str, float]]] = {}
+        outside: set[str] = set()  # pieces that are off-colour or illegal in Commander
         for r in conn.execute(
-            "SELECT cc.variant_id AS v, card.oracle_id AS oid, card.name AS name, card.cmc AS cmc "
+            "SELECT cc.variant_id AS v, card.oracle_id AS oid, card.name AS name, card.cmc AS cmc, "
+            "card.color_identity AS ci, card.legal_commander AS legal "
             "FROM combo_card cc JOIN card ON card.oracle_id = cc.oracle_id "
             f"WHERE cc.variant_id IN ({vmarks})",
             chunk,
         ):
             pieces.setdefault(r["v"], []).append((r["oid"], r["name"], r["cmc"]))
+            if allowed is not None and (not r["legal"] or not set(json.loads(r["ci"])) <= allowed):
+                outside.add(r["oid"])
         for r in conn.execute(f"SELECT * FROM combo WHERE variant_id IN ({vmarks})", chunk):
             parts = sorted(pieces[r["variant_id"]], key=lambda p: p[1])
             miss = [p for p in parts if p[0] not in have]
+            if allowed is not None and (
+                not _colors(r["identity"]) <= allowed or any(p[0] in outside for p in miss)
+            ):
+                continue
             info = ComboInfo(
                 variant_id=r["variant_id"],
                 piece_ids=tuple(p[0] for p in parts),
@@ -68,10 +89,14 @@ def find_combos(
                 bracket_tag=r["bracket_tag"],
                 popularity=r["popularity"] or 0,
                 n_cards=r["n_cards"],
+                identity=r["identity"],
                 missing_ids=tuple(p[0] for p in miss),
                 missing_names=tuple(p[1] for p in miss),
             )
             (near if miss else complete).append(info)
     complete.sort(key=lambda c: (-c.popularity, c.variant_id))
     near.sort(key=lambda c: (-c.popularity, c.variant_id))
-    return complete, near
+    unique: dict[tuple[str, ...], ComboInfo] = {}
+    for combo in near:  # popularity order: the first variant per missing piece wins
+        unique.setdefault(combo.missing_ids, combo)
+    return complete, list(unique.values())

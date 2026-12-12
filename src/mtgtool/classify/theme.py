@@ -16,10 +16,11 @@ class ThemeResult:
     source: str  # "edhrec" | "mechanics" | "forced" | "none"
     primary: str | None
     secondary: tuple[str, ...]
-    scores: tuple[tuple[str, float], ...]  # best first
+    scores: tuple[tuple[str, float], ...]  # S* (popularity-corrected), best first
     mechanic: str | None  # main mechanic linked to the primary theme
     n_on_theme: int
     on_theme: tuple[str, ...]  # oracle_ids on theme
+    raw_scores: tuple[tuple[str, float], ...] = ()  # S before the popularity correction
 
 
 def profile_weight(inclusion: float, synergy: float) -> float:
@@ -38,6 +39,16 @@ def edhrec_scores(
         best = sum(sorted(weights.values(), reverse=True)[:top_k])
         scores[theme] = sum(w for oid, w in weights.items() if oid in ids) / best if best else 0.0
     return scores
+
+
+def popularity_corrected(
+    raw: Mapping[str, float], tag_counts: Mapping[str, int], exponent: float
+) -> dict[str, float]:
+    """``S*(T) = S(T) × (decks(T) / max decks)^exp``: niche themes must not beat main ones."""
+    top = max((tag_counts.get(t, 0) for t in raw), default=0)
+    if top <= 0:
+        return dict(raw)
+    return {t: s * (tag_counts.get(t, 0) / top) ** exponent for t, s in raw.items()}
 
 
 def mechanic_scores(entries: Sequence[DeckEntry], min_score: float) -> dict[str, float]:
@@ -94,16 +105,19 @@ def compute_theme(
     candidates = candidate_themes(tag_counts or {}, profiles or {}, cfg)
     if candidates:
         raw = edhrec_scores(main_ids, candidates, cfg.theme.top_k)
+        ranked = popularity_corrected(raw, tag_counts or {}, cfg.theme.popularity_exp)
         source = "edhrec"
     else:
         raw = mechanic_scores(entries, cfg.theme.min_mechanic_score)
+        ranked = raw
         source = "mechanics"
-    scores = tuple(sorted(raw.items(), key=lambda kv: (-kv[1], kv[0])))
+    scores = tuple(sorted(ranked.items(), key=lambda kv: (-kv[1], kv[0])))
+    raw_scores = tuple(sorted(raw.items(), key=lambda kv: (-ranked[kv[0]], kv[0])))
     primary: str | None = scores[0][0] if scores else None
     if forced:
         primary, source = forced, "forced"
     if primary is None:
-        return ThemeResult("none", None, (), scores, None, 0, ())
+        return ThemeResult("none", None, (), scores, None, 0, (), raw_scores)
     top = dict(scores).get(primary, 0.0)
     secondary = tuple(
         t for t, s in scores if t != primary and top > 0 and s >= cfg.theme.secondary_ratio * top
@@ -116,4 +130,4 @@ def compute_theme(
         if is_on_theme(e, primary, profile, mechanic, cfg.theme.on_theme_min_inclusion)
     )
     n_on = sum(e.qty for e in entries if e.card.oracle_id in set(on))
-    return ThemeResult(source, primary, secondary, scores, mechanic, n_on, on)
+    return ThemeResult(source, primary, secondary, scores, mechanic, n_on, on, raw_scores)

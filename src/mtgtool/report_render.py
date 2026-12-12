@@ -206,8 +206,8 @@ def render_combos(console: Console, report: FullReport, prices: Mapping[str, int
     c = report.combos
     console.print(
         f"\n[bold]Combo[/bold] — {c.combos_complete} complete ({c.two_card_combos} a 2 carte, "
-        f"{c.early_two_card} veloci), {c.combos_near} a una carta · score {c.combo_score:.2f}, "
-        f"accesso {c.combo_access:.2f}"
+        f"{c.early_two_card} veloci), {c.combos_near} a una carta (per pezzo mancante, nei tuoi "
+        f"colori) · score {c.combo_score:.2f}, accesso {c.combo_access:.2f}"
     )
     for combo in c.top_complete:
         result = escape(", ".join(combo.produces[:2]))

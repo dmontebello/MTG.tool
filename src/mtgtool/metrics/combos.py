@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 
 from mtgtool.config import Config, Metrics
@@ -47,10 +47,19 @@ def compute_combos(
     near: Sequence[ComboInfo],
     tutor_eff: float,
     cfg: Config,
+    piece_prices: Mapping[str, int | None] | None = None,
 ) -> CombosStats:
     """Counts, combo score and tutor-weighted access (docs/04 §8)."""
     m = cfg.metrics
     two = [c for c in complete if c.n_cards == 2]
+    prices = piece_prices or {}
+    no_price = 10**9  # unknown prices sort last
+
+    def near_key(c: ComboInfo) -> tuple[int, int, str]:
+        cost = sum(prices.get(oid) or no_price for oid in c.missing_ids)
+        return (-c.popularity, cost, c.variant_id)
+
+    ranked_near = sorted(near, key=near_key)
     score = combo_score(complete, near, m)
     access = score * (m.combo_access_base + m.combo_access_tutor * sat(tutor_eff, m.combo_tutor_k))
     return CombosStats(
@@ -61,7 +70,7 @@ def compute_combos(
         combo_score=score,
         combo_access=access,
         top_complete=tuple(complete[: cfg.report.list_len]),
-        top_near=tuple(near[: cfg.report.list_len]),
+        top_near=tuple(ranked_near[: cfg.report.near_combos_top]),
         two_card_pieces=tuple(sorted({p for c in two for p in c.pieces})),
     )
 

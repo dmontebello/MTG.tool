@@ -15,6 +15,7 @@ from mtgtool.decks.analysis import theme_for_deck
 from mtgtool.decks.data import load_entries
 from mtgtool.domain.models import DeckEntry, Stats
 from mtgtool.metrics.assemble import ALGO_VERSION, FullReport, compute_full_report
+from mtgtool.metrics.common import commander_identity
 from mtgtool.metrics.drivers import load_drivers
 from mtgtool.sync.spellbook import cached_bracket_tag
 
@@ -30,7 +31,12 @@ def analyze(
     rows = list(entries) if entries is not None else load_entries(conn, loaded.meta.cards)
     prices = repo_prices.reference_prices(conn, cfg, [e.card.oracle_id for e in rows])
     complete, near = repo_combos.find_combos(
-        conn, [e.card.oracle_id for e in rows if e.board != "maybe"]
+        conn,
+        [e.card.oracle_id for e in rows if e.board != "maybe"],
+        commander_identity(rows),
+    )
+    piece_prices = repo_prices.reference_prices(
+        conn, cfg, [oid for combo in near for oid in combo.missing_ids]
     )
     report = compute_full_report(
         rows,
@@ -42,9 +48,9 @@ def analyze(
         theme=theme_for_deck(conn, cfg, deck, rows),
         rules=load_drivers(resolve_path(cfg.paths.drivers)),
         spellbook_tag=cached_bracket_tag(conn, versioning.list_hash(loaded.meta.cards)),
+        piece_prices=piece_prices,
     )
-    missing = [oid for combo in report.combos.top_near for oid in combo.missing_ids]
-    prices.update(repo_prices.reference_prices(conn, cfg, missing))
+    prices.update(piece_prices)
     return rows, report, prices
 
 
