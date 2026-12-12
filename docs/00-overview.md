@@ -35,11 +35,18 @@ Vincoli: calcolo 100% offline e deterministico; la rete si usa solo nel comando 
 
 `pyproject.toml`: nome pacchetto `mtgtool`, entry point `mtgtool = "mtgtool.cli:app"`.
 
+### 2.1 Piattaforma
+
+Windows: il tool gira dentro WSL2 (distro Ubuntu 24.04 dedicata `MTGtool`), installata da
+`install/install.ps1` se manca; il comando `mtgtool` su Windows è uno shim verso WSL (doc 10).
+Linux e macOS: nativo. Dati in `~/.local/share/mtgtool/` (non nel repo) salvo sviluppo.
+
 ## 3. Layout del repository
 
 ```
 MTG.tool/
   AGENTS.md  CLAUDE.md  README.md  pyproject.toml
+  install/                  # install.ps1, provision.sh, mtgtool.cmd (doc 10)
   config/
     default.toml            # tutte le costanti (vedi sezioni "Config")
     roles_rules.toml        # regole regex per ruoli e meccaniche (doc 03)

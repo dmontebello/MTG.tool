@@ -10,6 +10,8 @@ Scrive `card_role`, `card_feature`, `card_mechanic`. È deterministica e idempot
 1. `oracle_text` in minuscolo.
 2. Sostituire il nome della carta (e il nome di ogni faccia, e la parte prima della virgola
    per leggendari tipo "Liesa, Shroud of Dusk" → "liesa") con `cardname`.
+   Sostituire con `cardname` anche gli auto-riferimenti del nuovo oracle text Scryfall:
+   `this (creature|artifact|enchantment|land|planeswalker|permanent|spell|card|battle|vehicle)`.
 3. Rimuovere il reminder text: regex `\([^)]*\)` → `""`.
 4. Normalizzare spazi multipli in uno.
 
@@ -129,14 +131,14 @@ Regole iniziali (copiare così):
 | GRAVEYARD_HATE | `exile (all cards from )?(target player's\|each opponent's\|all) graveyards?` | 0.7 | |
 | LIFEGAIN | `(you )?gains? (\d+\|x\|that much) life` | 0.5 | |
 | LIFEGAIN | `\blifelink\b` | 0.4 | |
-| DRAIN | `(each opponent\|target opponent\|target player\|each player) loses (\d+\|x\|that much) life` | 0.7 | |
+| DRAIN | `(each opponent\|target opponent\|target player\|each player\|that player\|they) loses? (\d+\|x\|that much) life` | 0.7 | |
 | SAC_OUTLET | `sacrifice (a\|another) (creature\|artifact\|permanent)[^:]*:` | 0.8 | |
 | TOKEN_MAKER | `create[s]? (a\|an\|one\|two\|three\|x\|\d+\|that many)[^.]*tokens?` | 0.6 | |
 | STAX | `(spells\|abilities)[^.]* cost \{\d\} more` | 0.7 | |
 | STAX | `(players\|opponents) can't (cast\|search\|draw more\|untap)` | 0.8 | |
 | MASS_LAND_DENIAL | `(destroy\|exile) all lands` | 1.0 | |
 | MASS_LAND_DENIAL | `lands don't untap\|players can't untap more than` | 0.9 | |
-| EXTRA_TURN | `take an extra turn` | 1.0 | |
+| EXTRA_TURN | `takes? an extra turn` | 1.0 | |
 
 `LAND` si assegna da `card.is_land` con intensità 1.0 (non da regex).
 
@@ -167,7 +169,7 @@ Feature in `card_feature` (tutte con default 0 se non trovate):
 | `drain_trigger` | codice trigger (§5) |
 | `lifegain_amount` | numero in `gains? (\d+\|x\|that much) life` (x/that much = 2) |
 | `tutor_scope` | 1.0 "card"; 0.7 creature; 0.6 artifact/enchantment/instant/sorcery; 0.5 altro |
-| `tutor_dest` | 1.0 hand; 0.8 top of library; 1.1 battlefield |
+| `tutor_dest` | 1.0 hand; 0.8 top of library (anche "on top"); 1.1 battlefield |
 | `removal_scope` | 1.0 permanent/nonland permanent; 0.8 creature/planeswalker; 0.6 artifact/enchantment; 0.5 damage-based |
 | `enters_tapped` | 1 se `enters the battlefield tapped` o `enters tapped` (rilevante per terre) |
 | `land_colors` | numero di colori in `produced_mana` esclusa C (solo terre) |
@@ -193,9 +195,9 @@ Regex in `config/roles_rules.toml` sezione `[[mechanic]]` con `mechanic`, `direc
 | mechanic | produce (pattern) | consume (pattern) |
 |---|---|---|
 | `LIFEGAIN` | `gains? (\d+\|x\|that much) life`, `lifelink` | `whenever you gain life`, `if you (would )?gain(ed)? life` |
-| `LIFELOSS_OPP` | `(each opponent\|target opponent\|each player) loses` | `whenever an opponent loses life` |
+| `LIFELOSS_OPP` | `(each opponent\|target opponent\|target player\|each player\|that player\|they) loses?` | `whenever an opponent loses life` |
 | `PAY_LIFE` | `pay (\d+\|x) life` | `whenever you (pay\|lose) life` |
-| `CREATURE_DIES` | `sacrifice (a\|another) creature`, `destroy (target\|all) creature`, `(target player\|each opponent) sacrifices a creature` | `whenever (a\|another\|a nontoken)? ?creature (you control )?dies`, `whenever a creature an opponent controls dies` |
+| `CREATURE_DIES` | `sacrifice (a\|another) creature`, `destroy (target\|all) creature`, `(target player\|each opponent) sacrifices a creature` | `whenever (cardname or )?(a\|another\|a nontoken)? ?creature (you control )?dies`, `whenever a creature an opponent controls dies` |
 | `SACRIFICE` | `create[^.]*tokens?` (fodder) | `sacrifice (a\|another) (creature\|permanent)[^:]*:` |
 | `TOKENS` | `create[^.]*tokens?` | `(for each\|whenever a) (creature )?token`, `tokens you control get` |
 | `ETB` | type_line contiene "Creature" (peso 0.3) | `whenever (a\|another) (creature\|nontoken creature)[^.]* enters` |
@@ -219,11 +221,11 @@ nominati nel testo del commander e delle carte del mazzo (doc 04 §6).
 |---|---|---|
 | `ONESHOT` | nessun "whenever"/"at the beginning" (istantaneo/stregoneria o ETB) | 0 (contato a parte una volta) |
 | `UPKEEP` | `at the beginning of (your\|each) (upkeep\|end step)` | 1.0 |
-| `CREATURE_DIES` | `whenever (a\|another) creature[^.]*dies` | 1.5 |
-| `OWN_CREATURE_DIES` | `whenever a creature you control dies` | 0.8 |
+| `CREATURE_DIES` | `whenever (cardname or )?(a\|another) creature[^.]*dies` | 1.5 |
+| `OWN_CREATURE_DIES` | `whenever (cardname or )?(a\|another) creature you control dies` | 0.8 |
 | `LIFEGAIN` | `whenever you gain life` | eventi = numero atteso di fonti LIFEGAIN attive (doc 04 §7) |
 | `CREATURE_ETB` | `whenever (a\|another) creature[^.]* enters` | 1.2 |
-| `SPELLCAST` | `whenever (you\|a player) cast` | 1.5 |
+| `SPELLCAST` | `whenever (you\|a player\|an opponent) casts?` | 1.5 |
 | `ATTACK` | `whenever[^.]* attacks` | 0.7 |
 | `ACTIVATED` | abilità attivata con costo (es. `sacrifice a creature:`) | min(numero SAC_OUTLET fodder stimato, 2) |
 
@@ -234,7 +236,7 @@ Valori iniziali, tarabili.
 ```toml
 [["Exquisite Blood"]]           # chiave = nome carta
 roles = { DRAIN = 1.0 }
-features = { drain_trigger = "LIFELOSS_OPP" }
+# Exquisite Blood non fa perdere vita da sola: è il pezzo che chiude il loop con Sanguine Bond/Vito
 mechanics = { consume = ["LIFELOSS_OPP"], produce = ["LIFEGAIN"] }
 ```
 

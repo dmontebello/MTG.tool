@@ -28,11 +28,13 @@ uno script `tools/make_fixture.py` dal bulk), che includono almeno:
 **classify**
 - Sol Ring: RAMP_ROCK, FAST_MANA (mana_produced=2, mana_net_first_turn=1).
 - Arcane Signet: RAMP_ROCK, NON FAST_MANA.
-- Swords to Plowshares: REMOVAL con intensità ≥ 0.8 (istantaneo, cmc 1, exile).
+- Swords to Plowshares: REMOVAL con intensità ≥ 0.7 (istantaneo, cmc 1, exile; scope creatura 0.8).
 - Wrath of God: BOARD_WIPE.
 - Demonic Tutor: TUTOR intensità ≥ 0.9; Diabolic Intent: TUTOR; Enlightened Tutor: TUTOR con dest top (0.8).
-- Exquisite Blood: DRAIN, consume LIFELOSS_OPP, produce LIFEGAIN; Sanguine Bond: DRAIN, consume LIFEGAIN.
-- Blood Artist: DRAIN con trigger CREATURE_DIES; Viscera Seer: SAC_OUTLET.
+- Exquisite Blood: DRAIN 1.0 (da override), consume LIFELOSS_OPP, produce LIFEGAIN; Sanguine Bond: DRAIN, consume LIFEGAIN.
+- Liesa, Shroud of Dusk: DRAIN ("they lose 2 life", trigger SPELLCAST); Kambal: DRAIN ("that player loses").
+- Time Warp: EXTRA_TURN ("takes an extra turn").
+- Blood Artist e Zulaport Cutthroat: DRAIN con trigger CREATURE_DIES/OWN_CREATURE_DIES, consume CREATURE_DIES, produce LIFELOSS_OPP (testo "this creature or another creature dies"); Viscera Seer: SAC_OUTLET.
 - Scoured Barrens: LAND, enters_tapped=1, land_colors=2; Command Tower: produce tutti i colori.
 - Armageddon: MASS_LAND_DENIAL; Time Warp: EXTRA_TURN.
 - Idempotenza: due esecuzioni → stesse righe.

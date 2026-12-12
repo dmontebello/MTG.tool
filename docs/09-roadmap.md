@@ -15,12 +15,26 @@ funzioni pure in `metrics/`, seed fissi, nessuna costante hardcoded (così i tes
 7. **A7** `config/roles_rules.toml` + `classify/roles.py` (solo regex + override + modificatori) + feature + `classify/mechanics.py` (doc 03 §1–6).
 8. **A8** CLI: `sync --cards`, `classify`, `card NAME`.
 
+## Hotfix A9 (prima di B1)
+- **A9** Allineare `config/roles_rules.toml`, `config/overrides.toml` e `classify/` alle correzioni di doc 03 (2026-12-12):
+  auto-riferimenti `this creature/…` → `cardname`; DRAIN/LIFELOSS_OPP con `they lose`/`that player loses`/`target player loses`;
+  EXTRA_TURN `takes? an extra turn`; CREATURE_DIES con `cardname or another creature`; trigger di drain aggiornati;
+  `tutor_dest` 0.8 anche per "on top"; override di Exquisite Blood (DRAIN 1.0, consume LIFELOSS_OPP, produce LIFEGAIN).
+  Poi `mtgtool classify` e verifica a mano con `mtgtool card` sulle carte elencate in doc 08 §2 (classify).
+
 ## Fase B — Mazzi e prime statistiche (risultato: `mtgtool deck stats liesa --no-sim`)
 9. **B1** `decks/io_text.py` import/export + validazioni (doc 07 §1–3).
 10. **B2** `decks/versioning.py`, `decks/diff.py`, slot (doc 07 §4–5).
 11. **B3** CLI `deck import/list/show/export/diff/history`.
 12. **B4** `metrics/curve.py`, `lands.py`, `castability.py`, `tutors.py`, interazione (doc 04 §1–5).
 13. **B5** `metrics/report.py` versione base + `deck stats --no-sim`.
+
+## Fase I — Installazione Windows/WSL2 (risultato: `mtgtool card "Sol Ring"` da PowerShell via WSL)
+14a. **I1** `config.py`: `[paths] data_dir` automatico + `MTGTOOL_DATA_DIR`; secrets in `~/.config/mtgtool/secrets.env`; `to_local_path()` e appunti WSL (doc 10 §4–5).
+14b. **I2** `install/provision.sh` (doc 10 §4).
+14c. **I3** `install/install.ps1` + template `mtgtool.cmd` (doc 10 §2–3, §5–6), con `-Update`, `-Uninstall`, `-Resume`, `-DistroName`.
+14d. **I4** comandi `mtgtool db migrate`, `backup`, `restore`, `config set-token` (doc 10 §6–7).
+14e. **I5** prova reale sul PC Windows ARM: installazione da zero con `-DistroName MTGtoolTest`, poi `-Update`, poi `-Uninstall`.
 
 ## Fase C — EDHREC, tema, sinergia, combo (risultato: pilastri e power level)
 14. **C1** `sync/edhrec.py` commander + temi (doc 01 §3).

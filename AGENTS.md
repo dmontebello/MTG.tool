@@ -36,5 +36,6 @@ ottimizzare mazzi Magic: The Gathering formato Commander.
 | `docs/06-optimizer.md` | Ricostruzione a budget (CP-SAT + ricerca locale) |
 | `docs/07-decks-io-cli.md` | Import/export, versioning, diff, comandi CLI |
 | `docs/08-testing.md` | Strategia di test, fixture, casi obbligatori |
-| `docs/09-roadmap.md` | Milestone e task in ordine |
+| `docs/09-roadmap.md` | Ordine di sviluppo (fasi A→G) |
+| `docs/10-install.md` | Installazione Windows/WSL2, shim, percorsi dati, backup |
 | `docs/OPEN_QUESTIONS.md` | Dubbi aperti da verificare |
