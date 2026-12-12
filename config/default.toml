@@ -295,6 +295,7 @@ low = 2
 
 [report]
 sim_turns = [4, 6, 8]         # turni riportati per pezzo chiave / combo assemblata
+suggest_top = 15             # righe di `deck suggest`
 marginal_top = 15            # righe di `deck marginal`
 near_combos_top = 10         # combo a una carta mostrate nel report
 list_len = 5                 # righe mostrate nelle liste del report (combo, hub, ...)

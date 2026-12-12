@@ -17,8 +17,14 @@ from mtgtool.cli_deck import (
     _render_comparison,
     _store_stats,
 )
-from mtgtool.config import Config
+from mtgtool.config import Config, resolve_path
+from mtgtool.db import repo_combos, repo_edhrec
 from mtgtool.decks import versioning
+from mtgtool.decks.pipeline import analyze
+from mtgtool.domain.models import Role
+from mtgtool.metrics.power import power_base
+from mtgtool.optimize.candidates import Pool, build_pool, load_user_exclude
+from mtgtool.optimize.local_search import Evaluator, Selection
 from mtgtool.optimize.model import OptimizerError, Settings
 from mtgtool.optimize.proposal import load_proposal, proposal_cards, set_status
 from mtgtool.optimize.run import OptimizeResult, optimize_deck
@@ -126,6 +132,24 @@ def register(app: typer.Typer, deck_app: typer.Typer) -> None:
         if apply:
             _accept(conn, cfg, name, result.proposal_id, f"optimize --budget {budget:g}")
 
+    @deck_app.command("suggest")
+    def suggest_cmd(
+        name: Annotated[str, typer.Argument(help="Deck name.")],
+        role: Annotated[
+            str | None, typer.Option("--role", help="Only cards with this role.")
+        ] = None,
+        max_price: Annotated[
+            float | None, typer.Option("--max-price", help="Maximum price in EUR.")
+        ] = None,
+        version: Annotated[int | None, typer.Option("--version")] = None,
+        top: Annotated[int | None, typer.Option("--top", help="Rows to show.")] = None,
+        db: DbOption = None,
+        json_: JsonOption = False,
+    ) -> None:
+        """Best cards not in the deck (by v_c) with the estimated delta (docs/07 §6)."""
+        cfg = load_cfg()
+        _suggest(open_conn(cfg, db, create=False), cfg, name, role, max_price, version, top, json_)
+
     @deck_app.command("accept")
     def accept_cmd(
         name: Annotated[str, typer.Argument(help="Deck name.")],
@@ -137,6 +161,115 @@ def register(app: typer.Typer, deck_app: typer.Typer) -> None:
         cfg = load_cfg()
         conn = open_conn(cfg, db, create=False)
         _accept(conn, cfg, name, proposal_id, note or f"proposal #{proposal_id}")
+
+
+def _suggest(
+    conn: sqlite3.Connection,
+    cfg: Config,
+    name: str,
+    role: str | None,
+    max_price: float | None,
+    version: int | None,
+    top: int | None,
+    json_: bool,
+) -> None:
+    deck, loaded, _entries = _load(conn, name, version)
+    roles = None
+    if role is not None:
+        if role.upper() not in {str(r) for r in Role}:
+            err.print(f"[red]Unknown role {escape(role)}.[/red] Valid: {', '.join(Role)}")
+            raise typer.Exit(code=1)
+        roles = [role.upper()]
+    base = analyze(conn, cfg, deck, loaded)
+    pool = build_pool(
+        conn, cfg, deck, loaded.meta.cards, base.entries, base.report,
+        base.report.base.price_total_cents, load_user_exclude(resolve_path(cfg.paths.user_exclude)),
+        include_roles=roles,
+    )  # fmt: skip
+    ids = [c.oracle_id for c in pool.candidates] + [
+        e.card.oracle_id for e in base.entries if e.board == "commander"
+    ]
+    pool_complete, pool_near = repo_combos.find_combos(conn, ids, pool.identity)
+    prices: dict[str, int | None] = {c.oracle_id: c.price_cents for c in pool.candidates}
+    prices.update({b.entry.card.oracle_id: b.price_cents for b in pool.basics})
+    evaluator = Evaluator(
+        cfg, pool, base.entries, base.report, prices,
+        repo_edhrec.card_stats(conn, deck["commander_slug"]), base.context.rules,
+        pool_complete, pool_near,
+    )  # fmt: skip
+    current = Selection(
+        frozenset(c.oracle_id for c in pool.candidates if c.in_base),
+        {b.color: b.in_base for b in pool.basics},
+    )
+    current_report = evaluator.report(current)
+    cut = [
+        m for m in evaluator.marginals(current, current_report) if not _locked(pool, m.oracle_id)
+    ]
+    limit = round(max_price * 100) if max_price is not None else None
+    options = sorted(
+        (c for c in pool.candidates if not c.in_base and (limit is None or c.price_cents <= limit)),
+        key=lambda c: (-c.value, c.oracle_id),
+    )[: top if top is not None else cfg.report.suggest_top]
+    rows = []
+    for cand in options:
+        swap_out = next(
+            (m for m in cut if evaluator.by_id.get(m.oracle_id) is not None
+             and evaluator.by_id[m.oracle_id].entry.card.is_land == cand.entry.card.is_land),
+            None,
+        )  # fmt: skip
+        delta_power = delta_base = None
+        if swap_out is not None:
+            move = evaluator.swap(current, swap_out.oracle_id, cand.oracle_id)
+            if move is not None:
+                report = evaluator.report(move)
+                delta_power = report.power_exact - current_report.power_exact
+                delta_base = power_base(report.pillars, cfg) - power_base(
+                    current_report.pillars, cfg
+                )
+        rows.append((cand, swap_out, delta_power, delta_base))
+    if json_:
+        emit_json(
+            [
+                {
+                    "card": c.entry.card.name,
+                    "price_cents": c.price_cents,
+                    "value": c.value,
+                    "swap_out": s.name if s else None,
+                    "delta_power": dp,
+                    "delta_base": db,
+                }
+                for c, s, dp, db in rows
+            ]
+        )
+        return
+    title = f"Suggerimenti per {name} v{loaded.meta.version}" + (
+        f" — ruolo {roles[0]}" if roles else ""
+    )
+    table = Table(title=title)
+    for col in ("carta", "prezzo", "v_c", "ruoli", "al posto di", "Δ base", "Δ power"):
+        table.add_column(
+            col, justify="left" if col in ("carta", "ruoli", "al posto di") else "right"
+        )
+    for cand, swap_out, delta_power, delta_base in rows:
+        top_roles = sorted(cand.entry.roles.items(), key=lambda kv: -kv[1])[:3]
+        table.add_row(
+            cand.entry.card.name,
+            _eur(cand.price_cents),
+            f"{cand.value:.2f}",
+            ", ".join(r.lower() for r, _ in top_roles if r != "LAND") or "-",
+            swap_out.name if swap_out else "-",
+            "-" if delta_base is None else f"{delta_base:+.3f}",
+            "-" if delta_power is None else f"{delta_power:+.2f}",
+        )
+    out.print(table)
+    out.print(
+        "Δ stimato = valore(D − carta meno utile + suggerita) − valore(D), con la simulazione di D "
+        "riusata (pool: doc 06 §2, ordinato per v_c)."
+    )
+
+
+def _locked(pool: Pool, oracle_id: str) -> bool:
+    return any(c.oracle_id == oracle_id and c.locked for c in pool.candidates)
 
 
 def _accept(conn: sqlite3.Connection, cfg: Config, name: str, proposal_id: int, note: str) -> None:

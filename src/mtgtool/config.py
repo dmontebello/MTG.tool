@@ -302,6 +302,7 @@ class ReportThresholds:
 
 @dataclass(frozen=True, slots=True)
 class Report:
+    suggest_top: int
     sim_turns: tuple[int, ...]
     marginal_top: int
     near_combos_top: int
