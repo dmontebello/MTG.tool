@@ -22,6 +22,7 @@ def simulate_live(
     version: int | None = None,
     *,
     n_games: int | None = None,
+    seed: int | None = None,
     batch: int | None = None,
     progress: ProgressFn = no_progress,
     cancel: CancelToken | None = None,
@@ -41,6 +42,8 @@ def simulate_live(
     )
     sim_deck = simulation_deck(deck.entries, deck.loaded.slots, complete, cfg)
     sim_cfg = replace(cfg.sim, n_games=n_games) if n_games else cfg.sim
+    if seed is not None:
+        sim_cfg = replace(sim_cfg, seed=seed)
     size = batch or user_settings(cfg).sim.live_batch
     for stats in simulate_iter(sim_deck, sim_cfg, size):
         progress("sim", stats.n_games, sim_cfg.n_games, f"{stats.n_games}/{sim_cfg.n_games} games")

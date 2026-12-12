@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
 
 from mtgtool.gui.charts import Chart
 from mtgtool.gui.widgets import Page, Table, eur, row
-from mtgtool.services import card_detail, stats
+from mtgtool.services import card_detail, live, stats
 
 if TYPE_CHECKING:
     from mtgtool.gui.main_window import MainWindow
@@ -40,7 +40,7 @@ class DeckPage(Page):
         self.window.jobs.start(
             self.title,
             self.title,
-            lambda s, p, c: stats.deck_report(s, name, version, simulate=False),
+            lambda s, p, c: live.view_report(s, name, version),
             self.display,
         )
 
