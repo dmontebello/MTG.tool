@@ -12,7 +12,6 @@ WINDOWS_PATH_RE = re.compile(r"^[A-Za-z]:[\\/]")
 CLIP_EXE = "/mnt/c/Windows/System32/clip.exe"
 CMD_EXE = "/mnt/c/Windows/System32/cmd.exe"
 WINDOWS_ROOT = Path("/mnt/c")
-UTF16_BOM = "\ufeff"
 
 
 def in_wsl() -> bool:
@@ -39,8 +38,8 @@ def copy_to_clipboard(text: str) -> None:
         clip = CLIP_EXE if Path(CLIP_EXE).exists() else shutil.which("clip.exe")
         if clip is None:
             raise ClipboardError("clip.exe not found")
-        # [VERIFY] encoding: UTF-16LE with BOM so accents survive (docs/OPEN_QUESTIONS.md).
-        data = (UTF16_BOM + text).encode("utf-16-le")
+        # UTF-16LE *without* BOM: with a BOM clip.exe pastes a stray U+FEFF (verified, E6).
+        data = text.encode("utf-16-le")
         subprocess.run([clip], input=data, check=True)
         return
     try:

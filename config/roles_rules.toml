@@ -564,3 +564,39 @@ pattern = '''whenever[^.]* attacks'''
 [[drain_trigger]]
 code = "ACTIVATED"
 pattern = '''sacrifice (a|another) (creature|artifact|permanent)[^:]*:'''
+
+# ---- Mappa otag Scryfall → ruolo (doc 03 §2.2), con le etichette reali del bulk `oracle_tags`.
+# Ogni tag include i suoi discendenti (gerarchia di Tagger). "ramp" è raffinato per tipo di carta
+# (ROCK/DORK/RITUAL/LAND). Nel bulk NON esistono: board-wipe (→ sweeper), fast-mana, stax,
+# token-generator, graveyard-hate (→ hate-graveyard), hexproof/indestructible-granter.
+[otag_to_role]
+"ramp" = "RAMP_ROCK"
+"mana rock" = "RAMP_ROCK"
+"mana dork" = "RAMP_DORK"
+"land ramp" = "RAMP_LAND"
+"ritual" = "RAMP_RITUAL"
+"cost reducer" = "COST_REDUCER"
+"draw" = "DRAW"
+"card advantage" = "DRAW"
+"tutor" = "TUTOR"
+"removal" = "REMOVAL"
+"sweeper" = "BOARD_WIPE"
+"counterspell" = "COUNTER"
+"protection" = "PROTECTION"
+"recursion" = "RECURSION"
+"reanimate-creature" = "RECURSION"
+"lifegain" = "LIFEGAIN"
+"drain life" = "DRAIN"
+"sacrifice outlet" = "SAC_OUTLET"
+"tax" = "STAX"
+"mass land denial" = "MASS_LAND_DENIAL"
+"extra turn" = "EXTRA_TURN"
+"hate-graveyard" = "GRAVEYARD_HATE"
+
+# Guardia TUTOR (doc 03 §2.1b): una carta che cerca SOLO terre (land card, basic land, plains/island/
+# swamp/mountain/forest/gate card...) non è un TUTOR, qualunque sia la sorgente (otag o regex).
+# `search` cattura l'oggetto cercato, `cut` lo termina, `land_object` è un oggetto fatto di sole terre.
+[tutor_guard]
+search = '''search(?:es)? (?:your|their|its controller's|target player's) library for ([^.;]*)'''
+cut = ''',? ?(?:and )?(?:then )?(?:reveal|put|shuffle|exile)\b'''
+land_object = '''(?:(?:an?|one|two|three|four|x|up to \w+|any number of|that many) )?(?:(?:basic|snow|snow-covered|nonbasic|legendary) )*(?:land|plains|island|swamp|mountain|forest|gate|desert|cave|town|locus)(?: cards?)?(?:(?:,| or| and)(?: (?:an?|one))?(?: (?:basic|snow|snow-covered))* (?:land|plains|island|swamp|mountain|forest|gate|desert|cave|town|locus)(?: cards?)?)*(?: with [^,.;]*| named [^,.;]*)?'''

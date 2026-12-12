@@ -129,3 +129,36 @@ def compute_synergy(
         edhrec_available=bool(edhrec),
         syn_raw=syn_raw,
     )
+
+
+@dataclass(frozen=True, slots=True)
+class SynergyTotals:
+    """Mechanic totals of a deck: lets a card outside the deck be scored against it."""
+
+    produce: dict[str, float]
+    consume: dict[str, float]
+    typal_ok: frozenset[str]
+
+
+def synergy_totals(entries: Sequence[DeckEntry], cfg: Metrics) -> SynergyTotals:
+    """Totals of produce/consume weights (commander weighted ``commander_synergy_mult``)."""
+    typal_ok = allowed_typal(entries)
+    prod_tot: dict[str, float] = defaultdict(float)
+    cons_tot: dict[str, float] = defaultdict(float)
+    for e in entries:
+        if e.board not in ("main", "commander"):
+            continue
+        prod, cons = _vectors(e, typal_ok)
+        mult = cfg.commander_synergy_mult if e.board == "commander" else 1.0
+        for m, w in prod.items():
+            prod_tot[m] += e.qty * mult * w
+        for m, w in cons.items():
+            cons_tot[m] += e.qty * mult * w
+    return SynergyTotals(dict(prod_tot), dict(cons_tot), frozenset(typal_ok))
+
+
+def external_syn_raw(entry: DeckEntry, totals: SynergyTotals) -> float:
+    """``syn_raw`` of a card that is *not* in the deck against the deck's totals (docs/06 §3)."""
+    prod, cons = _vectors(entry, set(totals.typal_ok))
+    raw = sum(w * totals.consume.get(m, 0.0) for m, w in prod.items())
+    return raw + sum(w * totals.produce.get(m, 0.0) for m, w in cons.items())

@@ -57,6 +57,7 @@ class Sync:
 class Scryfall:
     bulk_url: str
     oracle_type: str
+    tags_type: str
     default_type: str
     excluded_layouts: tuple[str, ...]
     excluded_set_types: tuple[str, ...]
@@ -66,6 +67,7 @@ class Scryfall:
 @dataclass(frozen=True, slots=True)
 class Tags:
     otags: tuple[str, ...]
+    exclude: dict[str, tuple[str, ...]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -302,6 +304,7 @@ class ReportThresholds:
 
 @dataclass(frozen=True, slots=True)
 class Report:
+    suggest_top: int
     sim_turns: tuple[int, ...]
     marginal_top: int
     near_combos_top: int
@@ -359,6 +362,9 @@ class Opt:
     ls_w_pillars: float
     ls_w_changes: float
     ls_epsilon: float
+    ls_time_limit_s: float
+    ls_first_improvement_mult: float
+    w_combo_kept: int
     ls_out_candidates: int
     ls_in_candidates: int
     ls_max_pairs: int

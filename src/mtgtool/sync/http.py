@@ -111,10 +111,20 @@ class HttpClient:
         )
 
     # ------------------------------------------------------------------ public
-    def get_json(self, url: str, *, params: Mapping[str, Any] | None = None, ttl_h: float) -> Any:
-        """GET ``url`` and return parsed JSON, using the cache while it is fresh."""
+    def get_json(
+        self,
+        url: str,
+        *,
+        params: Mapping[str, Any] | None = None,
+        ttl_h: float,
+        headers: Mapping[str, str] | None = None,
+    ) -> Any:
+        """GET ``url`` and return parsed JSON, using the cache while it is fresh.
+
+        ``headers`` (e.g. ``Authorization``) are sent but never cached nor part of the cache key.
+        """
         key = cache_key("GET", url, params, None)
-        return self._json_request("GET", url, params, None, key, ttl_h)
+        return self._json_request("GET", url, params, None, key, ttl_h, headers)
 
     def post_json(self, url: str, body: Any, *, ttl_h: float) -> Any:
         """POST a JSON body and return parsed JSON, using the cache while it is fresh."""
@@ -190,6 +200,7 @@ class HttpClient:
         body: Any,
         key: str,
         ttl_h: float,
+        extra_headers: Mapping[str, str] | None = None,
     ) -> Any:
         path, meta_path = self._paths(url, key)
         meta = self._read_meta(meta_path)
@@ -198,7 +209,7 @@ class HttpClient:
             return json.loads(path.read_text(encoding="utf-8"))
         if self._offline:
             raise HttpError(f"offline: no cached copy of {url}")
-        headers: dict[str, str] = {}
+        headers: dict[str, str] = dict(extra_headers or {})
         if have_cache and meta is not None and meta.etag:
             headers["If-None-Match"] = meta.etag
         response = self._send_with_retry(method, url, params, body, headers)

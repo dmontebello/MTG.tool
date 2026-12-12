@@ -43,20 +43,30 @@ cardmarket = 24
 [scryfall]
 bulk_url = "https://api.scryfall.com/bulk-data"
 oracle_type = "oracle_cards"
+tags_type = "oracle_tags"
 default_type = "default_cards"
 excluded_layouts = ["token", "double_faced_token", "emblem", "art_series", "planar", "scheme", "vanguard"]
 excluded_set_types = ["memorabilia"]
 face_separator = "\n//\n"    # unione oracle_text delle facce
 
 [tags]
+# Etichette del bulk `oracle_tags` di Scryfall (verificate 2026-12-12). Ogni tag include i suoi
+# discendenti, come in Tagger. I nomi del doc 01 §2 (es. creature-removal, board-wipe, fast-mana,
+# stax, wincon) NON esistono nel bulk: vedi docs/OPEN_QUESTIONS.md.
 otags = [
-  "removal", "creature-removal", "artifact-removal", "enchantment-removal", "board-wipe", "sweeper",
-  "counterspell", "ramp", "mana-rock", "mana-dork", "land-ramp", "ritual", "cost-reducer",
-  "card-advantage", "draw", "cantrip", "tutor", "recursion", "reanimation",
-  "lifegain", "drain", "life-loss", "sacrifice-outlet", "death-trigger", "token-generator",
-  "protection", "hexproof-granter", "indestructible-granter", "extra-turn", "mass-land-denial",
-  "stax", "tax", "graveyard-hate", "fast-mana", "wincon", "burn",
+  "removal", "sweeper", "counterspell", "ramp", "mana rock", "mana dork", "land ramp",
+  "ritual", "cost reducer", "card advantage", "draw", "cantrip", "tutor", "recursion",
+  "reanimate-creature", "lifegain", "drain life", "sacrifice outlet", "death trigger",
+  "protection", "extra turn", "mass land denial", "tax", "burn", "hatebear",
+  "hate-graveyard", "repeatable creature tokens",
 ]
+
+[tags.exclude]
+# Rami di Tagger che non corrispondono al ruolo mappato (sottoalbero escluso dal tag genitore).
+"tutor" = ["tutor-land"]                                  # i tutor di terre sono ramp, non TUTOR
+"draw" = ["loot", "rummage", "plunder", "wheel", "loot to library", "rummage to library", "loot to exile"]
+"card advantage" = ["draw", "regrowth", "restock"]       # draw è già mappato; regrowth = RECURSION
+"removal" = ["sweeper"]                                   # i sweeper sono BOARD_WIPE
 
 [edhrec]
 max_themes = 8
@@ -295,6 +305,7 @@ low = 2
 
 [report]
 sim_turns = [4, 6, 8]         # turni riportati per pezzo chiave / combo assemblata
+suggest_top = 15             # righe di `deck suggest`
 marginal_top = 15            # righe di `deck marginal`
 near_combos_top = 10         # combo a una carta mostrate nel report
 list_len = 5                 # righe mostrate nelle liste del report (combo, hub, ...)
@@ -356,6 +367,9 @@ ls_max_iter = 200
 ls_w_pillars = 0.02
 ls_w_changes = 0.05
 ls_epsilon = 0.01
+ls_time_limit_s = 15         # tempo massimo totale della ricerca locale
+ls_first_improvement_mult = 5.0  # first-improvement: accetta uno scambio che migliora di eps × mult
+w_combo_kept = 3000          # bonus (scala V_c) per ogni combo piccola di V0 mantenuta
 ls_out_candidates = 15
 ls_in_candidates = 30
 ls_max_pairs = 450

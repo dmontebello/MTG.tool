@@ -37,9 +37,10 @@ Vincoli: calcolo 100% offline e deterministico; la rete si usa solo nel comando 
 
 ### 2.1 Piattaforma
 
-Windows: il tool gira dentro WSL2 (distro Ubuntu 24.04 dedicata `MTGtool`), installata da
-`install/install.ps1` se manca; il comando `mtgtool` su Windows è uno shim verso WSL (doc 10).
-Linux e macOS: nativo. Dati in `~/.local/share/mtgtool/` (non nel repo) salvo sviluppo.
+Rev. 2026-12-12: **app desktop nativa Windows (x64 e ARM64) con installer MSI**, in due versioni che
+condividono il motore: CLI `mtgtool.exe` e GUI `MTGtool.exe` (PySide6). Ottimizzatore con HiGHS.
+Vedi doc 11 (architettura, GUI, MSI) e doc 12 (preferenze d'acquisto CardTrader). WSL (doc 10) è superato.
+Linux e macOS: solo sviluppo, nativo.
 
 ## 3. Layout del repository
 

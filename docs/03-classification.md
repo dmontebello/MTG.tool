@@ -55,6 +55,19 @@ Una carta può avere più ruoli. `intensity ∈ [0,1]`.
 Se un ruolo è trovato da otag E da regex: `intensity = max(otag_base, regex_value)` poi si
 applicano i modificatori §3. Source = `otag`.
 
+### 2.1b Guardie sugli otag (rev. 2026-12-12)
+
+L'otag `tutor` di Scryfall include anche le carte che cercano solo terre (es. The Birth of Meletis,
+Clay-Fired Bricks): contarle come TUTOR gonfia Consistency e fa proporre all'ottimizzatore
+"tutor" da 0,12 € al posto di Demonic Tutor. Regola: dopo aver applicato gli otag,
+- se la carta ha TUTOR ma la frase di ricerca (`search(es)? (your|their) library for ...`) nomina solo
+  terre (`land card`, `basic land`, `plains|island|swamp|mountain|forest card`, `gate card`) → togliere
+  TUTOR; se la terra va sul campo → `RAMP_LAND` (intensità regex), altrimenti nessun ruolo;
+- stessa logica per gli otag che mappano su ruoli diversi dal testo reale: un ruolo da otag resta solo se
+  non contraddice un'esclusione esplicita delle regole regex (colonna "vincoli" di §2.3).
+Test manuali: The Birth of Meletis, Clay-Fired Bricks, Land Tax, Knight of the White Orchid NON TUTOR;
+Demonic Tutor, Vampiric Tutor, Enlightened Tutor TUTOR.
+
 ### 2.2 Mappa otag → ruolo
 
 ```toml
