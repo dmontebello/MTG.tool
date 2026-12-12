@@ -70,6 +70,12 @@ Vincoli:
 (8) Fonti colore: per ogni colore col ∈ I:
         Σ_{c land/rock con col} round(10·w_src(c)) x_c + Σ_{b di col} 10·y_b ≥ 10 × src_min(col)
     con src_min(col) = fonti consigliate (doc 04 §3) per il massimo numero di pips di col nel mazzo V0
+(10) Combo (rev. 2026-12-12): sia K0 l'insieme delle combo complete di V0 con n_cards ≤ 3.
+        Per ogni k ∈ K0 una variabile z_k ∈ {0,1} con z_k ≤ x_c per ogni pezzo c di k
+        (il commander conta come sempre presente). Se K0 non è vuoto: Σ_k z_k ≥ 1.
+        Nell'obiettivo: + ⟨opt.w_combo_kept=3000⟩ × Σ_k z_k.
+        Rilassabile (ultimo, dopo (4)); con `--allow-break-combo` il vincolo Σ z_k ≥ 1 non si applica
+        (resta il bonus). Il report deve dire esplicitamente "combo mantenute: …" o "combo perse: …".
 (9) Bracket (opzionale --max-bracket K): se K ≤ 3: Σ_{GC} x_c ≤ 3; x_c = 0 per MASS_LAND_DENIAL;
         se K ≤ 2: Σ_{GC} x_c = 0, Σ EXTRA_TURN x_c ≤ 1
 ```
@@ -82,7 +88,7 @@ maximize  Σ V_c x_c − ⟨opt.change_penalty=200⟩ × Σ_{c ∈ V0} (1 − x_
 
 Solver: `solver.parameters.max_time_in_seconds = ⟨opt.time_limit_s=20⟩`,
 `num_search_workers = 8`, `random_seed = sim.seed`. Se `INFEASIBLE`: rilassare in ordine
-(7) → (6) → (8) → (4) aumentando max_changes di 10, riprovare, e riportare all'utente quale
+(7) → (6) → (8) → (4) aumentando max_changes di 10 → (10), riprovare, e riportare all'utente quale
 vincolo è stato rilassato. Se ancora infeasible: errore "Budget insufficiente: minimo stimato X €"
 calcolato come costo minimo con solo vincoli (1)(3)(5)(8).
 
@@ -97,7 +103,9 @@ repeat until no improvement or ⟨opt.ls_max_iter=200⟩ iterations:
                      prezzo ≤ budget_residuo + prezzo(out)
     per ogni coppia (out, in) [max 450]:
         S' = best − out + in
-        if violates hard constraints (1)(2)(3)(5)(8)(9): skip
+        if violates ANY constraint of the final CP-SAT model, nella forma effettivamente usata
+           (dopo gli eventuali rilassamenti): (1)(2)(3)(4)(5)(6)(7)(8)(9)(10): skip
+        # (4) max_changes incluso: rev. 2026-12-12, prima mancava e la proposta faceva 31 cambi con limite 20
         score' = objective(S')
     prendi la coppia con score' più alto; se score' > best_score + ε: accetta
 objective(S) = power(S) (doc 04, senza ri-simulazione: riusa SimStats di V0)
@@ -106,6 +114,10 @@ objective(S) = power(S) (doc 04, senza ri-simulazione: riusa SimStats di V0)
 ε = 0.01
 ```
 Alla fine: simulazione completa (doc 05) della proposta con lo stesso seed di V0.
+
+Limite di tempo della ricerca locale: ⟨opt.ls_time_limit_s=15⟩ secondi totali (oltre si ferma e
+tiene il migliore trovato). Ogni iterazione valuta le coppie in ordine di v_c e si interrompe alla
+prima coppia che migliora l'obiettivo di almeno ε×5 (first-improvement), invece di provarle tutte.
 
 ## 6. Output della proposta
 

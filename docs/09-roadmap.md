@@ -59,6 +59,7 @@ funzioni pure in `metrics/`, seed fissi, nessuna costante hardcoded (così i tes
 27. **E3** `optimize/model.py` CP-SAT + rilassamenti (doc 06 §4).
 28. **E4** `optimize/local_search.py` + proposta + `optimize`/`accept` (doc 06 §5–6).
 29. **E5** `deck suggest`.
+30b. **E7** fix dopo review: guardia otag TUTOR sulle carte che cercano solo terre (doc 03 §2.1b); ricerca locale che rispetta tutti i vincoli incluso max_changes (doc 06 §5); vincolo e bonus di mantenimento combo (doc 06 §4 (10)); limite di tempo e first-improvement nella ricerca locale (doc 06 §5).
 30. **E6** `sync/scryfall_tags.py` (otag) + priorità otag nella classificazione + `sync --all` completo; risolvere tutte le voci [VERIFY] e aggiornare OPEN_QUESTIONS.
 
 ## Fase F — Test e consolidamento (obbligatoria prima di considerare il tool "stabile")
