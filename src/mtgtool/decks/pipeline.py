@@ -24,7 +24,7 @@ from mtgtool.metrics.common import commander_identity
 from mtgtool.metrics.curve import compute_curve
 from mtgtool.metrics.drivers import DriverRule, load_drivers
 from mtgtool.metrics.lands import compute_lands
-from mtgtool.sim.deck import build_sim_deck
+from mtgtool.sim.deck import SimDeck, build_sim_deck
 from mtgtool.sim.goldfish import simulate
 from mtgtool.sync.spellbook import cached_bracket_tag
 
@@ -53,17 +53,17 @@ class Analysis:
     price_info: Mapping[str, PriceInfo]  # price + source of every card (active profile)
 
 
-def run_simulation(
+def simulation_deck(
     entries: Sequence[DeckEntry],
     slots: Mapping[tuple[str, str], int],
     complete: Sequence[ComboInfo],
     cfg: Config,
-) -> SimStats:
-    """Simulate a deck (docs/05). Key pieces: small complete combos and combo finishers."""
+) -> SimDeck:
+    """The deck as the simulator plays it. Key pieces: small complete combos and finishers."""
     flagged = apply_combo_finishers(entries, complete)
     curve = compute_curve(flagged, cfg.metrics)
     lands = compute_lands(flagged, curve.avg_mv, cfg.metrics)
-    deck = build_sim_deck(
+    return build_sim_deck(
         flagged,
         slots,
         lands.sources,
@@ -71,7 +71,16 @@ def run_simulation(
         [combo.piece_ids for combo in complete],
         cfg,
     )
-    return simulate(deck, cfg.sim)
+
+
+def run_simulation(
+    entries: Sequence[DeckEntry],
+    slots: Mapping[tuple[str, str], int],
+    complete: Sequence[ComboInfo],
+    cfg: Config,
+) -> SimStats:
+    """Simulate a deck (docs/05)."""
+    return simulate(simulation_deck(entries, slots, complete, cfg), cfg.sim)
 
 
 def analyze_cards(

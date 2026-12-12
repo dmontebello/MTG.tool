@@ -2,79 +2,37 @@
 
 from __future__ import annotations
 
-import sqlite3
 import sys
-from datetime import datetime
 from pathlib import Path
 from typing import Annotated
 
 import typer
 
-from mtgtool.cli_common import DbOption, JsonOption, emit_json, err, load_cfg, out
-from mtgtool.config import Config, db_path
-from mtgtool.db.connection import latest_schema_version, open_db
-from mtgtool.platform import documents_dir, to_local_path
-from mtgtool.secrets import SecretsError, delete_secret, set_secret
+from mtgtool.cli_common import DbOption, JsonOption, emit_json, err, handled, load_cfg, out
+from mtgtool.services import maintenance
+from mtgtool.services import settings as settings_service
+from mtgtool.services.settings import DEFAULT_TOKEN_NAME
 
 db_app = typer.Typer(help="Database maintenance.", no_args_is_help=True)
 config_app = typer.Typer(help="Local configuration and secrets.", no_args_is_help=True)
 
-BACKUP_PREFIX = "backup-"
-BACKUP_STAMP = "%Y%m%d-%H%M"
-DEFAULT_TOKEN_NAME = "CARDTRADER_TOKEN"
-
-
-def _db(cfg: Config, db: Path | None) -> Path:
-    return db if db is not None else db_path(cfg)
-
-
-def default_backup_path(cfg: Config) -> Path:
-    """``Documents/MTGtool/backup-<stamp>.sqlite`` (docs/10 §7 → native Windows)."""
-    base = documents_dir() / "MTGtool"
-    return base / f"{BACKUP_PREFIX}{datetime.now().strftime(BACKUP_STAMP)}.sqlite"
-
-
-def _read_version(path: Path) -> int:
-    if not path.exists():
-        return 0
-    conn = sqlite3.connect(str(path))
-    try:
-        return int(conn.execute("PRAGMA user_version").fetchone()[0])
-    finally:
-        conn.close()
-
 
 @db_app.command("migrate")
+@handled
 def migrate_cmd(db: DbOption = None, json_: JsonOption = False) -> None:
     """Create the schema or apply pending migrations (data is never touched)."""
-    cfg = load_cfg()
-    path = _db(cfg, db)
-    before = _read_version(path)
-    conn = open_db(path)
-    after = int(conn.execute("PRAGMA user_version").fetchone()[0])
-    conn.close()
+    result = maintenance.migrate(load_cfg(), db)
     if json_:
-        emit_json({"path": str(path), "from": before, "to": after})
+        emit_json({"path": str(result.path), "from": result.before, "to": result.after})
     else:
         out.print(
-            f"database {path}: schema v{before} → v{after} (latest v{latest_schema_version()})"
+            f"database {result.path}: schema v{result.before} → v{result.after} "
+            f"(latest v{result.latest})"
         )
 
 
-def backup_database(source: Path, dest: Path) -> Path:
-    """Consistent copy of a SQLite DB using the online backup API."""
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    src = sqlite3.connect(str(source))
-    dst = sqlite3.connect(str(dest))
-    try:
-        src.backup(dst)
-    finally:
-        dst.close()
-        src.close()
-    return dest
-
-
 @db_app.command("backup")
+@handled
 def backup_cmd(
     dest: Annotated[
         str | None, typer.Argument(help="Destination file (default: see docs/10 §7).")
@@ -82,32 +40,12 @@ def backup_cmd(
     db: DbOption = None,
 ) -> None:
     """Copy the database to ``DEST`` (consistent, safe while the DB is in use)."""
-    cfg = load_cfg()
-    source = _db(cfg, db)
-    if not source.exists():
-        err.print(f"[red]database not found:[/red] {source}")
-        raise typer.Exit(code=1)
-    target = to_local_path(dest) if dest else default_backup_path(cfg)
-    backup_database(source, target)
+    target = maintenance.backup(load_cfg(), db, dest)
     out.print(f"backup written: {target}", highlight=False)
 
 
-def restore_database(backup: Path, target: Path) -> Path | None:
-    """Replace ``target`` with ``backup``; the previous DB is kept as ``*.pre-restore-*``."""
-    safety: Path | None = None
-    if target.exists():
-        safety = target.with_name(
-            f"{target.name}.pre-restore-{datetime.now().strftime(BACKUP_STAMP)}"
-        )
-        backup_database(target, safety)
-        for suffix in ("", "-wal", "-shm"):
-            target.with_name(target.name + suffix).unlink(missing_ok=True)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    backup_database(backup, target)
-    return safety
-
-
 @db_app.command("restore")
+@handled
 def restore_cmd(
     file: Annotated[str, typer.Argument(help="Backup file to restore.")],
     yes: Annotated[bool, typer.Option("--yes", help="Do not ask for confirmation.")] = False,
@@ -115,34 +53,18 @@ def restore_cmd(
 ) -> None:
     """Replace the database with a backup (asks for confirmation)."""
     cfg = load_cfg()
-    source = to_local_path(file)
-    target = _db(cfg, db)
-    if not source.exists():
-        err.print(f"[red]file not found:[/red] {source}")
-        raise typer.Exit(code=1)
-    check = sqlite3.connect(str(source))
-    try:
-        ok = check.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
-        version = int(check.execute("PRAGMA user_version").fetchone()[0])
-    except sqlite3.DatabaseError as exc:
-        err.print(f"[red]not a SQLite database:[/red] {exc}")
-        raise typer.Exit(code=1) from exc
-    finally:
-        check.close()
-    if not ok or version > latest_schema_version():
-        err.print(f"[red]unusable backup[/red] (integrity ok={ok}, schema v{version})")
-        raise typer.Exit(code=1)
+    source = maintenance.check_backup(file)
+    target: Path = maintenance.database_path(cfg, db)
     if not yes and not typer.confirm(f"Replace {target} with {source}?"):
         raise typer.Exit(code=1)
-    safety = restore_database(source, target)
-    conn = open_db(target)
-    conn.close()
-    out.print(f"restored {source} → {target}", highlight=False)
-    if safety:
-        out.print(f"previous database kept at {safety}", highlight=False)
+    result = maintenance.restore(cfg, db, source)
+    out.print(f"restored {result.source} → {result.target}", highlight=False)
+    if result.previous:
+        out.print(f"previous database kept at {result.previous}", highlight=False)
 
 
 @config_app.command("set-token")
+@handled
 def set_token_cmd(
     name: Annotated[str, typer.Option("--name", help="Secret name.")] = DEFAULT_TOKEN_NAME,
     stdin: Annotated[bool, typer.Option("--stdin", help="Read the value from stdin.")] = False,
@@ -152,24 +74,17 @@ def set_token_cmd(
     if not value:
         err.print("[red]empty value: nothing saved[/red]")
         raise typer.Exit(code=1)
-    try:
-        set_secret(name, value)
-    except SecretsError as exc:
-        err.print(f"[red]{exc}[/red]")
-        raise typer.Exit(code=1) from exc
+    settings_service.store_secret(name, value)
     out.print(f"{name} saved in the credential store (service MTGtool)", highlight=False)
 
 
 @config_app.command("remove-token")
+@handled
 def remove_token_cmd(
     name: Annotated[str, typer.Option("--name", help="Secret name.")] = DEFAULT_TOKEN_NAME,
 ) -> None:
     """Remove a secret from the OS credential store."""
-    try:
-        removed = delete_secret(name)
-    except SecretsError as exc:
-        err.print(f"[red]{exc}[/red]")
-        raise typer.Exit(code=1) from exc
+    removed = settings_service.forget_secret(name)
     out.print(f"{name} removed" if removed else f"{name} was not stored")
 
 
@@ -179,4 +94,4 @@ def register_shortcuts(app: typer.Typer) -> None:
     app.command("restore", help="Alias of `db restore`.")(restore_cmd)
 
 
-__all__ = ["backup_database", "config_app", "db_app", "register_shortcuts", "restore_database"]
+__all__ = ["config_app", "db_app", "register_shortcuts"]

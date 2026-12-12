@@ -2,48 +2,41 @@
 
 from __future__ import annotations
 
-import sqlite3
 from typing import Annotated
 
 import typer
 from rich.markup import escape
 from rich.table import Table
 
-from mtgtool.cli_common import DbOption, JsonOption, emit_json, err, load_cfg, open_conn, out
-from mtgtool.cli_deck import (
-    _comparison_json,
-    _deck_or_exit,
-    _load,
-    _render_comparison,
-    _store_stats,
+from mtgtool.cli_common import (
+    DbOption,
+    JsonOption,
+    emit_json,
+    handled,
+    open_cli_session,
+    out,
+    progress_printer,
 )
-from mtgtool.config import Config, resolve_path
-from mtgtool.db import repo_combos, repo_edhrec
-from mtgtool.decks import versioning
-from mtgtool.decks.pipeline import analyze
-from mtgtool.domain.models import Role
-from mtgtool.metrics.power import power_base
-from mtgtool.optimize.candidates import Pool, build_pool, load_user_exclude
-from mtgtool.optimize.local_search import Evaluator, Selection
-from mtgtool.optimize.model import OptimizerError, Settings
-from mtgtool.optimize.proposal import load_proposal, proposal_cards, set_status
-from mtgtool.optimize.run import OptimizeResult, optimize_deck
-from mtgtool.prices.profile import label
-from mtgtool.settings import active_profile, load_settings
+from mtgtool.cli_deck import render_comparison
+from mtgtool.optimize.run import OptimizeResult
+from mtgtool.services import decks as decks_service
+from mtgtool.services import optimize as optimize_service
+from mtgtool.services.session import Session
+from mtgtool.services.settings import purchase_profile_label
 
 
 def _eur(cents: int) -> str:
     return f"{cents / 100:.2f} €".replace(".", ",")
 
 
-def _render_proposal(name: str, result: OptimizeResult) -> None:
+def _render_proposal(name: str, result: OptimizeResult, profile_label: str) -> None:
     saving = result.base_cost_cents - result.spent_cents
     out.print(
         f'[bold]Proposta #{result.proposal_id}[/bold] per "{escape(name)}" '
         f"(budget {_eur(result.budget_cents)} → spesa {_eur(result.spent_cents)}, "
         f"risparmio {_eur(saving)})"
     )
-    out.print(f"Prezzi: {escape(label(active_profile(load_settings(load_cfg()))))}")
+    out.print(f"Prezzi: {escape(profile_label)}")
     table = Table()
     for col in ("Esce", "", "Entra", "", "Motivo"):
         table.add_column(col, justify="right" if col == "" else "left")
@@ -80,6 +73,7 @@ def register(app: typer.Typer, deck_app: typer.Typer) -> None:
     """Attach ``optimize`` (top level) and ``deck accept``."""
 
     @app.command("optimize")
+    @handled
     def optimize_cmd(
         name: Annotated[str, typer.Argument(help="Deck name.")],
         budget: Annotated[float, typer.Option("--budget", help="Total budget in EUR.")],
@@ -109,37 +103,31 @@ def register(app: typer.Typer, deck_app: typer.Typer) -> None:
         json_: JsonOption = False,
     ) -> None:
         """Rebuild the deck within a budget: a proposal with the deltas (nothing is saved)."""
-        cfg = load_cfg()
-        conn = open_conn(cfg, db, create=False)
-        deck, loaded, _entries = _load(conn, name, from_version)
-        settings = Settings(
-            budget_cents=round(budget * 100),
-            max_changes=max_changes if max_changes is not None else cfg.opt.max_changes_default,
+        session = open_cli_session(db, create=False)
+        outcome = optimize_service.optimize(
+            session,
+            name,
+            budget,
+            max_changes=max_changes,
             keep_theme=keep_theme,
+            from_version=from_version,
             max_bracket=max_bracket,
             allow_break_combo=allow_break_combo,
+            progress=progress_printer,
         )
-
-        def progress(message: str) -> None:
-            err.print(f"[dim]{message}[/dim]", highlight=False)
-
-        try:
-            result = optimize_deck(conn, cfg, deck, loaded, settings, progress)
-        except OptimizerError as exc:
-            err.print(f"[red]{escape(str(exc))}[/red]", highlight=False)
-            raise typer.Exit(code=1) from exc
+        result, cfg = outcome.result, session.cfg
         if json_:
             emit_json(
-                _comparison_json(
+                decks_service.comparison_payload(
                     result.diff, result.old_stats, result.new_stats, result.deltas, cfg
                 )
                 | {"proposal_id": result.proposal_id, "relaxed": list(result.relaxed)}
             )
         else:
-            _render_proposal(name, result)
-            _render_comparison(
-                f"[bold]{name}[/bold] v{loaded.meta.version} → proposta #{result.proposal_id}",
-                f"v{loaded.meta.version}",
+            _render_proposal(name, result, purchase_profile_label(cfg))
+            render_comparison(
+                f"[bold]{name}[/bold] v{outcome.deck.version} → proposta #{result.proposal_id}",
+                f"v{outcome.deck.version}",
                 "proposta",
                 result.diff,
                 result.names,
@@ -149,9 +137,10 @@ def register(app: typer.Typer, deck_app: typer.Typer) -> None:
                 cfg,
             )
         if apply:
-            _accept(conn, cfg, name, result.proposal_id, f"optimize --budget {budget:g}")
+            _accept(session, name, result.proposal_id, f"optimize --budget {budget:g}")
 
     @deck_app.command("suggest")
+    @handled
     def suggest_cmd(
         name: Annotated[str, typer.Argument(help="Deck name.")],
         role: Annotated[
@@ -166,10 +155,14 @@ def register(app: typer.Typer, deck_app: typer.Typer) -> None:
         json_: JsonOption = False,
     ) -> None:
         """Best cards not in the deck (by v_c) with the estimated delta (docs/07 §6)."""
-        cfg = load_cfg()
-        _suggest(open_conn(cfg, db, create=False), cfg, name, role, max_price, version, top, json_)
+        session = open_cli_session(db, create=False)
+        report = optimize_service.suggest(
+            session, name, role=role, max_price_eur=max_price, version=version, top=top
+        )
+        _render_suggestions(name, report, json_)
 
     @deck_app.command("accept")
+    @handled
     def accept_cmd(
         name: Annotated[str, typer.Argument(help="Deck name.")],
         proposal_id: Annotated[int, typer.Argument(help="Proposal id.")],
@@ -177,108 +170,43 @@ def register(app: typer.Typer, deck_app: typer.Typer) -> None:
         db: DbOption = None,
     ) -> None:
         """Save an optimizer proposal as a new version."""
-        cfg = load_cfg()
-        conn = open_conn(cfg, db, create=False)
-        _accept(conn, cfg, name, proposal_id, note or f"proposal #{proposal_id}")
+        session = open_cli_session(db, create=False)
+        _accept(session, name, proposal_id, note or f"proposal #{proposal_id}")
 
 
-def _suggest(
-    conn: sqlite3.Connection,
-    cfg: Config,
-    name: str,
-    role: str | None,
-    max_price: float | None,
-    version: int | None,
-    top: int | None,
-    json_: bool,
-) -> None:
-    deck, loaded, _entries = _load(conn, name, version)
-    roles = None
-    if role is not None:
-        if role.upper() not in {str(r) for r in Role}:
-            err.print(f"[red]Unknown role {escape(role)}.[/red] Valid: {', '.join(Role)}")
-            raise typer.Exit(code=1)
-        roles = [role.upper()]
-    base = analyze(conn, cfg, deck, loaded)
-    pool = build_pool(
-        conn, cfg, deck, loaded.meta.cards, base.entries, base.report,
-        base.report.base.price_total_cents, load_user_exclude(resolve_path(cfg.paths.user_exclude)),
-        include_roles=roles,
-    )  # fmt: skip
-    ids = [c.oracle_id for c in pool.candidates] + [
-        e.card.oracle_id for e in base.entries if e.board == "commander"
-    ]
-    pool_complete, pool_near = repo_combos.find_combos(conn, ids, pool.identity)
-    prices: dict[str, int | None] = {c.oracle_id: c.price_cents for c in pool.candidates}
-    prices.update({b.entry.card.oracle_id: b.price_cents for b in pool.basics})
-    evaluator = Evaluator(
-        cfg, pool, base.entries, base.report, prices,
-        repo_edhrec.card_stats(conn, deck["commander_slug"]), base.context.rules,
-        pool_complete, pool_near,
-    )  # fmt: skip
-    current = Selection(
-        frozenset(c.oracle_id for c in pool.candidates if c.in_base),
-        {b.color: b.in_base for b in pool.basics},
-    )
-    current_report = evaluator.report(current)
-    cut = [
-        m for m in evaluator.marginals(current, current_report) if not _locked(pool, m.oracle_id)
-    ]
-    limit = round(max_price * 100) if max_price is not None else None
-    options = sorted(
-        (c for c in pool.candidates if not c.in_base and (limit is None or c.price_cents <= limit)),
-        key=lambda c: (-c.value, c.oracle_id),
-    )[: top if top is not None else cfg.report.suggest_top]
-    rows = []
-    for cand in options:
-        swap_out = next(
-            (m for m in cut if evaluator.by_id.get(m.oracle_id) is not None
-             and evaluator.by_id[m.oracle_id].entry.card.is_land == cand.entry.card.is_land),
-            None,
-        )  # fmt: skip
-        delta_power = delta_base = None
-        if swap_out is not None:
-            move = evaluator.swap(current, swap_out.oracle_id, cand.oracle_id)
-            if move is not None:
-                report = evaluator.report(move)
-                delta_power = report.power_exact - current_report.power_exact
-                delta_base = power_base(report.pillars, cfg) - power_base(
-                    current_report.pillars, cfg
-                )
-        rows.append((cand, swap_out, delta_power, delta_base))
+def _render_suggestions(name: str, report: optimize_service.SuggestReport, json_: bool) -> None:
     if json_:
         emit_json(
             [
                 {
-                    "card": c.entry.card.name,
-                    "price_cents": c.price_cents,
-                    "value": c.value,
-                    "swap_out": s.name if s else None,
-                    "delta_power": dp,
-                    "delta_base": db,
+                    "card": r.name,
+                    "price_cents": r.price_cents,
+                    "value": r.value,
+                    "swap_out": r.swap_out,
+                    "delta_power": r.delta_power,
+                    "delta_base": r.delta_base,
                 }
-                for c, s, dp, db in rows
+                for r in report.rows
             ]
         )
         return
-    title = f"Suggerimenti per {name} v{loaded.meta.version}" + (
-        f" — ruolo {roles[0]}" if roles else ""
+    title = f"Suggerimenti per {name} v{report.deck.version}" + (
+        f" — ruolo {report.role}" if report.role else ""
     )
     table = Table(title=title)
     for col in ("carta", "prezzo", "v_c", "ruoli", "al posto di", "Δ base", "Δ power"):
         table.add_column(
             col, justify="left" if col in ("carta", "ruoli", "al posto di") else "right"
         )
-    for cand, swap_out, delta_power, delta_base in rows:
-        top_roles = sorted(cand.entry.roles.items(), key=lambda kv: -kv[1])[:3]
+    for r in report.rows:
         table.add_row(
-            cand.entry.card.name,
-            _eur(cand.price_cents),
-            f"{cand.value:.2f}",
-            ", ".join(r.lower() for r, _ in top_roles if r != "LAND") or "-",
-            swap_out.name if swap_out else "-",
-            "-" if delta_base is None else f"{delta_base:+.3f}",
-            "-" if delta_power is None else f"{delta_power:+.2f}",
+            r.name,
+            _eur(r.price_cents),
+            f"{r.value:.2f}",
+            ", ".join(r.roles) or "-",
+            r.swap_out or "-",
+            "-" if r.delta_base is None else f"{r.delta_base:+.3f}",
+            "-" if r.delta_power is None else f"{r.delta_power:+.2f}",
         )
     out.print(table)
     out.print(
@@ -287,31 +215,6 @@ def _suggest(
     )
 
 
-def _locked(pool: Pool, oracle_id: str) -> bool:
-    return any(c.oracle_id == oracle_id and c.locked for c in pool.candidates)
-
-
-def _accept(conn: sqlite3.Connection, cfg: Config, name: str, proposal_id: int, note: str) -> None:
-    deck = _deck_or_exit(conn, name)
-    row = load_proposal(conn, proposal_id)
-    if row is None or row["deck_id"] != deck["deck_id"]:
-        err.print(f"[red]Proposal #{proposal_id} not found for deck {escape(name)}[/red]")
-        raise typer.Exit(code=1)
-    if row["status"] != "open":
-        err.print(f"[red]Proposal #{proposal_id} is {row['status']}[/red]")
-        raise typer.Exit(code=1)
-    try:
-        version = versioning.new_version(
-            conn,
-            deck["deck_id"],
-            proposal_cards(row),
-            note,
-            parent=row["base_version"],
-            budget_cents=row["budget_cents"],
-        )
-    except versioning.VersioningError as exc:
-        err.print(f"[red]{exc}[/red]")
-        raise typer.Exit(code=1) from exc
-    set_status(conn, proposal_id, "accepted")
-    _store_stats(conn, cfg, name, version)
+def _accept(session: Session, name: str, proposal_id: int, note: str) -> None:
+    version = optimize_service.accept_proposal(session, name, proposal_id, note)
     out.print(f"proposal #{proposal_id} saved as [bold]{escape(name)}[/bold] v{version}")

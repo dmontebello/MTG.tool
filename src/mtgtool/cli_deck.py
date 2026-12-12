@@ -1,11 +1,8 @@
-"""``mtgtool deck ...`` commands (docs/07 §6), phase B subset."""
+"""``mtgtool deck ...`` commands (docs/07 §6): argument parsing and rendering over the services."""
 
 from __future__ import annotations
 
-import json
-import sqlite3
 import sys
-import time
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict
 from typing import Annotated, Any
@@ -14,38 +11,26 @@ import typer
 from rich.markup import escape
 from rich.table import Table
 
-from mtgtool.cli_common import DbOption, JsonOption, emit_json, err, load_cfg, open_conn, out
+from mtgtool.cli_common import (
+    DbOption,
+    JsonOption,
+    emit_json,
+    err,
+    fail,
+    handled,
+    open_cli_session,
+    out,
+)
 from mtgtool.config import Config
-from mtgtool.db import repo_cards, repo_decks, repo_prices
-from mtgtool.decks import io_text, versioning
-from mtgtool.decks.analysis import theme_for_deck
-from mtgtool.decks.data import load_entries
-from mtgtool.decks.diff import DeckDiff, diff_versions
-from mtgtool.decks.edit import apply_edit
-from mtgtool.decks.pipeline import (
-    analyze,
-    analyze_cards,
-    ensure_stats,
-    save_stats,
-    stats_payload,
-    to_stats,
-)
-from mtgtool.domain.models import Card, DeckCard, DeckEntry, Role
-from mtgtool.domain.slugs import commander_slug
-from mtgtool.metrics.marginal import efficiency_invariant, marginal_values
+from mtgtool.decks.diff import DeckDiff
 from mtgtool.metrics.pillars import PILLAR_NAMES
-from mtgtool.metrics.report import (
-    BaseStats,
-    MetricDelta,
-    compute_base_stats,
-    metric_deltas,
-    sim_deltas,
-)
+from mtgtool.metrics.report import MetricDelta
 from mtgtool.platform import ClipboardError, copy_to_clipboard, to_local_path
-from mtgtool.prices.profile import label
 from mtgtool.report_render import arrow as _arrow
 from mtgtool.report_render import render_report, render_sim_deltas
-from mtgtool.settings import active_profile, load_settings
+from mtgtool.services import decks as decks_service
+from mtgtool.services import stats as stats_service
+from mtgtool.services.errors import CardNotFound, ServiceError
 
 deck_app = typer.Typer(help="Decks: import, versions, statistics.", no_args_is_help=True)
 
@@ -53,8 +38,6 @@ NAME = Annotated[str, typer.Argument(help="Deck name.")]
 VERSION = Annotated[int | None, typer.Option("--version", help="Version number (default: latest).")]
 SPARK = "▁▂▃▄▅▆▇█"
 NA = "n/d"
-# Display order for the role grouping of `deck show` (first role with intensity wins ties).
-GROUP_ORDER = [str(r) for r in Role]
 
 
 def _read_text(source: str) -> str:
@@ -70,68 +53,24 @@ def _read_text(source: str) -> str:
         raise typer.Exit(code=1) from exc
 
 
-def _deck_or_exit(conn: sqlite3.Connection, name: str) -> sqlite3.Row:
-    deck = repo_decks.get_deck(conn, name)
-    if deck is None:
-        known = ", ".join(r["name"] for r in repo_decks.list_decks(conn)) or "none"
-        err.print(f"[red]Deck not found:[/red] {name} (existing: {known})")
-        raise typer.Exit(code=1)
-    return deck
-
-
-def _load(
-    conn: sqlite3.Connection, name: str, version: int | None
-) -> tuple[sqlite3.Row, versioning.LoadedVersion, list[DeckEntry]]:
-    deck = _deck_or_exit(conn, name)
-    try:
-        loaded = versioning.load_version(conn, deck["deck_id"], version)
-    except versioning.VersioningError as exc:
-        err.print(f"[red]{exc}[/red]")
-        raise typer.Exit(code=1) from exc
-    return deck, loaded, load_entries(conn, loaded.meta.cards)
-
-
-def _stats_for(
-    conn: sqlite3.Connection, cfg: Config, entries: list[DeckEntry]
-) -> tuple[BaseStats, dict[str, int | None]]:
-    prices = repo_prices.reference_prices(conn, cfg, [e.card.oracle_id for e in entries])
-    return compute_base_stats(entries, prices, cfg), prices
-
-
-def _find_card_or_exit(conn: sqlite3.Connection, name: str) -> Card:
-    card = repo_cards.find_card(conn, name)
-    if card is None:
-        hints = repo_cards.suggest_names(conn, name)
-        suffix = f" — did you mean: {', '.join(hints)}" if hints else ""
-        err.print(f"[red]Card not found:[/red] {escape(name)}{escape(suffix)}", highlight=False)
-        raise typer.Exit(code=1)
-    return card
-
-
-def _store_stats(conn: sqlite3.Connection, cfg: Config, name: str, version: int) -> None:
-    """Compute and cache the stats of a freshly saved version (docs/07 §4)."""
-    deck = repo_decks.get_deck(conn, name)
-    if deck is not None:
-        _power_of(conn, cfg, deck, version)
-
-
-def _power_of(
-    conn: sqlite3.Connection, cfg: Config, deck: sqlite3.Row, version: int | None
-) -> float | None:
-    """Power level of a version (cached in ``deck_version_stats``); ``None`` if not computable."""
-    try:
-        return float(ensure_stats(conn, cfg, deck, version)["power"])  # type: ignore[arg-type]
-    except Exception as exc:  # incomplete decks (--allow-invalid) may not be analysable
-        err.print(f"[dim]power of {deck['name']} v{version}: {exc}[/dim]")
-        return None
+def _dim(message: str) -> None:
+    err.print(f"[dim]{message}[/dim]")
 
 
 def _fmt_eur(cents: int | None) -> str:
     return "n/d" if cents is None else f"{cents / 100:.2f} €"
 
 
+def _print_import_messages(errors: Sequence[str], warnings: Sequence[str]) -> None:
+    for line in errors:
+        err.print(f"[red]error:[/red] {escape(line)}", highlight=False)
+    for line in warnings:
+        err.print(f"[yellow]warning:[/yellow] {escape(line)}", highlight=False)
+
+
 # ------------------------------------------------------------------- import/save
 @deck_app.command("import")
+@handled
 def import_cmd(
     name: NAME,
     file: Annotated[str, typer.Argument(help="Text file, or - for stdin.")],
@@ -143,34 +82,31 @@ def import_cmd(
     json_: JsonOption = False,
 ) -> None:
     """Create a deck from a Moxfield-style text list."""
-    cfg = load_cfg()
-    conn = open_conn(cfg, db, create=False)
-    result = io_text.import_text(conn, _read_text(file), cfg, allow_invalid=allow_invalid)
-    for line in (*result.errors, *result.unresolved):
-        err.print(f"[red]error:[/red] {escape(line)}", highlight=False)
-    for line in result.warnings:
-        err.print(f"[yellow]warning:[/yellow] {escape(line)}", highlight=False)
-    if not result.ok:
+    session = open_cli_session(db, create=False)
+    outcome = decks_service.import_deck(
+        session, name, _read_text(file), note, allow_invalid=allow_invalid, on_note=_dim
+    )
+    _print_import_messages(outcome.errors, outcome.warnings)
+    if not outcome.ok:
         err.print("[red]Import aborted: nothing was saved.[/red]")
         raise typer.Exit(code=1)
-    try:
-        deck_id, version = versioning.create_deck(
-            conn, name, result.cards, note, commander_slug(result.commander_names) or None
-        )
-    except versioning.VersioningError as exc:
-        err.print(f"[red]{exc}[/red]")
-        raise typer.Exit(code=1) from exc
-    _store_stats(conn, cfg, name, version)
-    total = sum(c.qty for c in result.cards if c.board != "maybe")
+    if outcome.failure:
+        raise ServiceError(outcome.failure)
     if json_:
         emit_json(
-            {"deck_id": deck_id, "version": version, "cards": total, "warnings": result.warnings}
+            {
+                "deck_id": outcome.deck_id,
+                "version": outcome.version,
+                "cards": outcome.total_cards,
+                "warnings": list(outcome.warnings),
+            }
         )
     else:
-        out.print(f"deck [bold]{name}[/bold] v{version} saved: {total} cards")
+        out.print(f"deck [bold]{name}[/bold] v{outcome.version} saved: {outcome.total_cards} cards")
 
 
 @deck_app.command("save")
+@handled
 def save_cmd(
     name: NAME,
     file: Annotated[str, typer.Argument(help="Complete list, or - for stdin.")],
@@ -179,100 +115,65 @@ def save_cmd(
     db: DbOption = None,
 ) -> None:
     """Save a new version from a complete list."""
-    cfg = load_cfg()
-    conn = open_conn(cfg, db, create=False)
-    deck = _deck_or_exit(conn, name)
-    result = io_text.import_text(conn, _read_text(file), cfg, allow_invalid=allow_invalid)
-    for line in (*result.errors, *result.unresolved):
+    session = open_cli_session(db, create=False)
+    decks_service.require_deck(session, name)
+    outcome = decks_service.save_version(
+        session, name, _read_text(file), note, allow_invalid=allow_invalid, on_note=_dim
+    )
+    for line in outcome.errors:
         err.print(f"[red]error:[/red] {escape(line)}", highlight=False)
-    if not result.ok:
+    if not outcome.ok:
         raise typer.Exit(code=1)
-    try:
-        version = versioning.new_version(conn, deck["deck_id"], result.cards, note)
-    except versioning.VersioningError as exc:
-        err.print(f"[red]{exc}[/red]")
-        raise typer.Exit(code=1) from exc
-    _store_stats(conn, cfg, name, version)
-    out.print(f"deck [bold]{name}[/bold] v{version} saved")
+    if outcome.failure:
+        raise ServiceError(outcome.failure)
+    out.print(f"deck [bold]{name}[/bold] v{outcome.version} saved")
 
 
 # ------------------------------------------------------------------------- list
 @deck_app.command("list")
+@handled
 def list_cmd(db: DbOption = None, json_: JsonOption = False) -> None:
     """Decks with latest version, power and price."""
-    cfg = load_cfg()
-    conn = open_conn(cfg, db, create=False)
-    rows: list[dict[str, Any]] = []
-    for deck in repo_decks.list_decks(conn):
-        version = repo_decks.latest_version(conn, deck["deck_id"])
-        loaded = versioning.load_version(conn, deck["deck_id"], version)
-        prices = repo_prices.reference_prices(conn, cfg, [c.oracle_id for c in loaded.meta.cards])
-        total = sum(
-            c.qty * (prices.get(c.oracle_id) or 0) for c in loaded.meta.cards if c.board != "maybe"
-        )
-        rows.append(
-            {
-                "name": deck["name"],
-                "version": version,
-                "cards": sum(c.qty for c in loaded.meta.cards if c.board != "maybe"),
-                "power": _power_of(conn, cfg, deck, version),
-                "price_cents": total,
-            }
-        )
+    session = open_cli_session(db, create=False)
+    rows = decks_service.list_decks(session, _dim)
     if json_:
-        emit_json(rows)
+        emit_json(
+            [
+                {
+                    "name": r.name,
+                    "version": r.version,
+                    "cards": r.cards,
+                    "power": r.power,
+                    "price_cents": r.price_cents,
+                }
+                for r in rows
+            ]
+        )
         return
     table = Table(title="decks")
     for col in ("name", "version", "cards", "power", "price"):
         table.add_column(col, justify="left" if col == "name" else "right")
     for r in rows:
-        power = NA if r["power"] is None else f"{r['power']:.1f}"
-        table.add_row(
-            r["name"], f"v{r['version']}", str(r["cards"]), power, _fmt_eur(r["price_cents"])
-        )
+        power = NA if r.power is None else f"{r.power:.1f}"
+        table.add_row(r.name, f"v{r.version}", str(r.cards), power, _fmt_eur(r.price_cents))
     out.print(table)
 
 
 # ------------------------------------------------------------------------- show
-def _primary_role(e: DeckEntry) -> str:
-    if not e.roles:
-        return "OTHER"
-    return max(e.roles, key=lambda r: (e.roles[r], -GROUP_ORDER.index(r)))
-
-
 @deck_app.command("show")
+@handled
 def show_cmd(
     name: NAME, version: VERSION = None, db: DbOption = None, json_: JsonOption = False
 ) -> None:
     """Card list grouped by primary role."""
-    cfg = load_cfg()
-    conn = open_conn(cfg, db, create=False)
-    _deck, loaded, entries = _load(conn, name, version)
-    groups: dict[str, list[DeckEntry]] = {}
-    for e in entries:
-        key = (
-            "COMMANDER"
-            if e.board == "commander"
-            else "MAYBE"
-            if e.board == "maybe"
-            else _primary_role(e)
-        )
-        groups.setdefault(key, []).append(e)
-    order = ["COMMANDER", *GROUP_ORDER, "OTHER", "MAYBE"]
+    session = open_cli_session(db, create=False)
+    deck = decks_service.load_deck(session, name, version)
+    groups = decks_service.grouped(deck.entries)
     if json_:
-        emit_json(
-            {
-                k: [{"name": e.card.name, "qty": e.qty} for e in groups[k]]
-                for k in order
-                if k in groups
-            }
-        )
+        emit_json({k: [{"name": e.card.name, "qty": e.qty} for e in v] for k, v in groups.items()})
         return
-    out.print(f"[bold]{name}[/bold] v{loaded.meta.version} — {loaded.meta.note or '(no note)'}")
-    for key in order:
-        if key not in groups:
-            continue
-        cards = groups[key]
+    out.print(f"[bold]{name}[/bold] v{deck.version} — {deck.note or '(no note)'}")
+    for key, cards in groups.items():
         out.print(f"\n[bold]{key}[/bold] ({sum(e.qty for e in cards)})")
         for e in cards:
             out.print(f"  {e.qty} {e.card.name}", highlight=False)
@@ -280,6 +181,7 @@ def show_cmd(
 
 # ----------------------------------------------------------------------- export
 @deck_app.command("export")
+@handled
 def export_cmd(
     name: NAME,
     version: VERSION = None,
@@ -289,14 +191,9 @@ def export_cmd(
     db: DbOption = None,
 ) -> None:
     """Export the list as Moxfield text."""
-    cfg = load_cfg()
-    conn = open_conn(cfg, db, create=False)
-    _deck, loaded, entries = _load(conn, name, version)
-    by_id = {e.card.oracle_id: e.card for e in entries}
-    text = io_text.export_text(
-        [(by_id[c.oracle_id], c) for c in loaded.meta.cards],
-        sections=sections,
-        include_maybe=include_maybe,
+    session = open_cli_session(db, create=False)
+    text = decks_service.export_text(
+        session, name, version, sections=sections, include_maybe=include_maybe
     )
     if clip:
         try:
@@ -313,6 +210,7 @@ def export_cmd(
 
 # ------------------------------------------------------------------ diff/history
 @deck_app.command("diff")
+@handled
 def diff_cmd(
     name: NAME,
     v1: Annotated[int, typer.Argument(help="Older version.")],
@@ -321,43 +219,22 @@ def diff_cmd(
     json_: JsonOption = False,
 ) -> None:
     """Card diff plus metric deltas between two versions."""
-    cfg = load_cfg()
-    conn = open_conn(cfg, db, create=False)
-    _d, old, old_entries = _load(conn, name, v1)
-    _d, new, new_entries = _load(conn, name, v2)
-    diff = diff_versions(old.meta.cards, new.meta.cards)
-    names = {e.card.oracle_id: e.card.name for e in (*old_entries, *new_entries)}
-    deltas = metric_deltas(
-        _stats_for(conn, cfg, old_entries)[0], _stats_for(conn, cfg, new_entries)[0], cfg
-    )
-    deck = _deck_or_exit(conn, name)
-    old_stats, new_stats = ensure_stats(conn, cfg, deck, v1), ensure_stats(conn, cfg, deck, v2)
+    session = open_cli_session(db, create=False)
+    cmp = decks_service.compare_versions(session, name, v1, v2)
     if json_:
-        emit_json(_comparison_json(diff, old_stats, new_stats, deltas, cfg))
+        emit_json(
+            decks_service.comparison_payload(
+                cmp.diff, cmp.old_stats, cmp.new_stats, cmp.deltas, session.cfg
+            )
+        )
         return
-    _render_comparison(
-        f"[bold]{name}[/bold] v{v1} → v{v2}", f"v{v1}", f"v{v2}", diff, names, old_stats,
-        new_stats, deltas, cfg,
+    render_comparison(
+        f"[bold]{name}[/bold] v{v1} → v{v2}", f"v{v1}", f"v{v2}", cmp.diff, cmp.names,
+        cmp.old_stats, cmp.new_stats, cmp.deltas, session.cfg,
     )  # fmt: skip
 
 
-def _comparison_json(
-    diff: DeckDiff,
-    old_stats: Mapping[str, Any],
-    new_stats: Mapping[str, Any],
-    deltas: Sequence[MetricDelta],
-    cfg: Config,
-) -> dict[str, Any]:
-    return {
-        "diff": asdict(diff),
-        "power": [old_stats["power"], new_stats["power"]],
-        "pillars": [old_stats["pillars"], new_stats["pillars"]],
-        "sim": [asdict(d) for d in sim_deltas(old_stats.get("sim"), new_stats.get("sim"), cfg)],
-        "metrics": [asdict(d) for d in deltas],
-    }
-
-
-def _render_comparison(
+def render_comparison(
     title: str,
     old_label: str,
     new_label: str,
@@ -427,41 +304,39 @@ def sparkline(values: list[float]) -> str:
 
 
 @deck_app.command("history")
+@handled
 def history_cmd(name: NAME, db: DbOption = None, json_: JsonOption = False) -> None:
     """Versions with note, power and price, with sparklines."""
-    cfg = load_cfg()
-    conn = open_conn(cfg, db, create=False)
-    deck = _deck_or_exit(conn, name)
-    rows: list[dict[str, Any]] = []
-    for v in repo_decks.list_versions(conn, deck["deck_id"]):
-        loaded = versioning.load_version(conn, deck["deck_id"], v["version"])
-        prices = repo_prices.reference_prices(conn, cfg, [c.oracle_id for c in loaded.meta.cards])
-        total = sum(
-            c.qty * (prices.get(c.oracle_id) or 0) for c in loaded.meta.cards if c.board != "maybe"
-        )
-        rows.append(
-            {"version": v["version"], "created_at": v["created_at"][:16], "note": v["note"],
-             "power": _power_of(conn, cfg, deck, v["version"]), "price_cents": total}
-        )  # fmt: skip
+    session = open_cli_session(db, create=False)
+    rows = decks_service.history(session, name, _dim)
     if json_:
-        emit_json(rows)
+        emit_json(
+            [
+                {
+                    "version": r.version,
+                    "created_at": r.created_at,
+                    "note": r.note,
+                    "power": r.power,
+                    "price_cents": r.price_cents,
+                }
+                for r in rows
+            ]
+        )
         return
     table = Table(title=f"history — {name}")
     for col in ("version", "date", "note", "power", "price"):
         table.add_column(col)
     for r in rows:
-        power = NA if r["power"] is None else f"{r['power']:.1f}"
-        table.add_row(
-            f"v{r['version']}", r["created_at"], r["note"], power, _fmt_eur(r["price_cents"])
-        )
+        power = NA if r.power is None else f"{r.power:.1f}"
+        table.add_row(f"v{r.version}", r.created_at, r.note, power, _fmt_eur(r.price_cents))
     out.print(table)
-    powers = [r["power"] for r in rows if r["power"] is not None]
-    out.print(f"power: {sparkline(powers)}")
-    out.print(f"price: {sparkline([r['price_cents'] / 100 for r in rows])}")
+    out.print(f"power: {sparkline([r.power for r in rows if r.power is not None])}")
+    out.print(f"price: {sparkline([r.price_cents / 100 for r in rows])}")
 
 
 # ------------------------------------------------------------------------ theme
 @deck_app.command("theme")
+@handled
 def theme_cmd(
     name: NAME,
     set_: Annotated[str | None, typer.Option("--set", help="Force this theme.")] = None,
@@ -471,13 +346,8 @@ def theme_cmd(
     json_: JsonOption = False,
 ) -> None:
     """Show (or force) the deck theme: EDHREC profiles, else mechanic fallback."""
-    cfg = load_cfg()
-    conn = open_conn(cfg, db, create=False)
-    deck, _loaded, entries = _load(conn, name, version)
-    if set_ is not None or clear:
-        repo_decks.set_theme_override(conn, deck["deck_id"], None if clear else set_)
-        deck = _deck_or_exit(conn, name)
-    result = theme_for_deck(conn, cfg, deck, entries)
+    session = open_cli_session(db, create=False)
+    deck, result = decks_service.theme(session, name, version, set_=set_, clear=clear)
     if json_:
         emit_json(asdict(result))
         return
@@ -493,13 +363,14 @@ def theme_cmd(
     for theme, score in result.scores[:10]:
         table.add_row(theme, f"{score:.3f}", f"{raw.get(theme, score):.3f}")
     out.print(table)
-    names = {e.card.oracle_id: e.card.name for e in entries}
+    names = {e.card.oracle_id: e.card.name for e in deck.entries}
     out.print(f"on theme: {result.n_on_theme} cards")
     out.print(", ".join(sorted(names[o] for o in result.on_theme)[:30]), highlight=False)
 
 
 # ------------------------------------------------------------------------ stats
 @deck_app.command("stats")
+@handled
 def stats_cmd(
     name: NAME,
     version: VERSION = None,
@@ -508,55 +379,32 @@ def stats_cmd(
     json_: JsonOption = False,
 ) -> None:
     """Full deck report: pillars, power, drivers, theme, how it plays, mana, roles, combos."""
-    cfg = load_cfg()
-    conn = open_conn(cfg, db, create=False)
-    deck, loaded, entries = _load(conn, name, version)
-    result = analyze(conn, cfg, deck, loaded, entries, simulate_games=not no_sim)
-    stats = to_stats(result.report, result.entries)
-    save_stats(conn, deck["deck_id"], loaded.meta.version, stats, result.report.sim)
+    session = open_cli_session(db, create=False)
+    report = stats_service.deck_report(session, name, version, simulate=not no_sim)
     if json_:
-        emit_json(
-            {
-                "deck": name,
-                "version": loaded.meta.version,
-                "stats": stats_payload(stats, result.report.sim),
-            }
-        )
+        emit_json(stats_service.stats_json(report))
         return
-    parent = loaded.meta.parent_version
-    previous = ensure_stats(conn, cfg, deck, parent, simulated=not no_sim) if parent else None
+    result = report.analysis
     render_report(
         out,
         name,
-        loaded.meta.version,
-        loaded.meta.note,
+        report.deck.version,
+        report.deck.note,
         result.entries,
         result.report,
         result.prices,
-        cfg,
-        previous,
+        session.cfg,
+        report.previous,
         sim_seconds=result.sim_seconds,
-        previous_label=f"v{parent}" if parent else "",
+        previous_label=f"v{report.parent_version}" if report.parent_version else "",
         price_info=result.price_info,
-        profile_label=label(active_profile(load_settings(cfg))),
+        profile_label=report.profile_label,
     )
 
 
-# ------------------------------------------------------------------------ marginal
-BASIC_LANDS = {"W": "Plains", "U": "Island", "B": "Swamp", "R": "Mountain", "G": "Forest"}
-
-
-def _load_basics(conn: sqlite3.Connection) -> dict[str, DeckEntry]:
-    """One entry per basic land colour (used as the replacement of a removed land)."""
-    basics: dict[str, DeckEntry] = {}
-    for color, card_name in BASIC_LANDS.items():
-        card = repo_cards.find_card(conn, card_name)
-        if card is not None:
-            basics[color] = load_entries(conn, [DeckCard(card.oracle_id, 1, "main")])[0]
-    return basics
-
-
+# --------------------------------------------------------------------- marginal
 @deck_app.command("marginal")
+@handled
 def marginal_cmd(
     name: NAME,
     top: Annotated[int | None, typer.Option("--top", help="Rows to show.")] = None,
@@ -565,29 +413,14 @@ def marginal_cmd(
     json_: JsonOption = False,
 ) -> None:
     """Marginal value per card: the least useful first (docs/04 §13)."""
-    cfg = load_cfg()
-    conn = open_conn(cfg, db, create=False)
-    deck, loaded, entries = _load(conn, name, version)
-    result = analyze(conn, cfg, deck, loaded, entries)
-    started = time.perf_counter()
-    values = marginal_values(
-        result.entries,
-        result.report,
-        result.prices,
-        cfg,
-        complete=result.context.complete,
-        near=result.context.near,
-        edhrec=result.context.edhrec,
-        rules=result.context.rules,
-        piece_prices=result.context.piece_prices,
-        basics=_load_basics(conn),
-    )
-    seconds = time.perf_counter() - started
-    shown = values[: top if top is not None else cfg.report.marginal_top]
+    session = open_cli_session(db, create=False)
+    report = stats_service.marginal_report(session, name, version)
+    values = report.values
+    shown = values[: top if top is not None else session.cfg.report.marginal_top]
     if json_:
-        emit_json({"seconds": seconds, "marginal": [asdict(m) for m in shown]})
+        emit_json({"seconds": report.seconds, "marginal": [asdict(m) for m in shown]})
         return
-    table = Table(title=f"Valore marginale — {name} v{loaded.meta.version} (meno utili in alto)")
+    table = Table(title=f"Valore marginale — {name} v{report.deck.version} (meno utili in alto)")
     table.add_column("carta")
     table.add_column("Δ base", justify="right")
     table.add_column("Δ power", justify="right")
@@ -603,18 +436,17 @@ def marginal_cmd(
             m.replaced_by or "-",
         )
     out.print(table)
-    violations, checked = efficiency_invariant(result.entries, result.report, values)
-    if violations:
+    if report.violations:
         err.print(
-            f"[red]BUG:[/red] togliere {', '.join(violations)} abbassa Efficiency "
+            f"[red]BUG:[/red] togliere {', '.join(report.violations)} abbassa Efficiency "
             "(viola l'invariante di doc 04 §13)"
         )
     out.print(
         f"Invariante doc 04 §13 (togliere una carta non-ramp con cmc > media non abbassa "
-        f"Efficiency): {checked} carte controllate, {len(violations)} violazioni."
+        f"Efficiency): {report.checked} carte controllate, {len(report.violations)} violazioni."
     )
     out.print(
-        f"{len(values)} carte valutate in {seconds:.2f} s (simulazione di D riusata). "
+        f"{len(values)} carte valutate in {report.seconds:.2f} s (simulazione di D riusata). "
         "Δ = valore(D) − valore(D senza la carta): negativo = senza la carta il punteggio SALE "
         "(candidata al taglio), positivo = la carta aiuta. Ordine: Δ base (power prima di "
         "pavimenti/tetti), poi somma dei Δ pilastri; Δ power è dopo pavimenti/tetti."
@@ -623,6 +455,7 @@ def marginal_cmd(
 
 # --------------------------------------------------------------------------- edit
 @deck_app.command("edit")
+@handled
 def edit_cmd(
     name: NAME,
     add: Annotated[
@@ -643,68 +476,57 @@ def edit_cmd(
     json_: JsonOption = False,
 ) -> None:
     """Edit the list: save a new version, or with --preview only show the deltas."""
-    cfg = load_cfg()
-    conn = open_conn(cfg, db, create=False)
-    deck, loaded, entries = _load(conn, name, from_version)
-    if not add and not remove:
-        err.print("[red]nothing to do:[/red] pass --add and/or --remove")
+    session = open_cli_session(db, create=False)
+    try:
+        plan = decks_service.prepare_edit(
+            session, name, add or [], remove or [], from_version,
+            preview=preview, allow_invalid=allow_invalid,
+        )  # fmt: skip
+    except CardNotFound as exc:
+        hints = f" — did you mean: {', '.join(exc.suggestions)}" if exc.suggestions else ""
+        err.print(f"[red]Card not found:[/red] {escape(exc.name)}{escape(hints)}", highlight=False)
+        raise typer.Exit(code=1) from exc
+    except ServiceError as exc:
+        if str(exc).startswith("nothing to do"):
+            err.print("[red]nothing to do:[/red] pass --add and/or --remove")
+            raise typer.Exit(code=1) from exc
+        fail(exc)
+    for line in plan.problems:
+        err.print(f"[red]error:[/red] {escape(line)}", highlight=False)
+    if plan.problems:
         raise typer.Exit(code=1)
-    adds = [_find_card_or_exit(conn, n) for n in add or []]
-    removes = [_find_card_or_exit(conn, n) for n in remove or []]
-    new_cards, problems = apply_edit(loaded.meta.cards, adds, removes)
-    if problems:
-        for line in problems:
-            err.print(f"[red]error:[/red] {escape(line)}", highlight=False)
-        raise typer.Exit(code=1)
-    new_entries = load_entries(conn, new_cards)
-    by_id = {e.card.oracle_id: e.card for e in new_entries}
-    errors, warnings = io_text.validate_deck([(by_id[c.oracle_id], c) for c in new_cards], cfg)
-    for line in warnings:
+    for line in plan.warnings:
         err.print(f"[yellow]warning:[/yellow] {escape(line)}", highlight=False)
-    for line in errors:
+    for line in plan.errors:
         err.print(f"[red]invalid:[/red] {escape(line)}", highlight=False)
-    if errors and not (preview or allow_invalid):
+    if plan.blocked or plan.comparison is None:
         raise typer.Exit(code=1)
-    slots = versioning.inherit_slots(
-        versioning.load_slots(conn, deck["deck_id"], loaded.meta.version), new_cards
-    )
-    result = analyze_cards(conn, cfg, deck, new_cards, slots, entries=new_entries)
-    old_stats = ensure_stats(conn, cfg, deck, loaded.meta.version)
-    new_stats = json.loads(
-        json.dumps(
-            stats_payload(to_stats(result.report, result.entries), result.report.sim), default=str
-        )
-    )
-    deltas = metric_deltas(_stats_for(conn, cfg, entries)[0], result.report.base, cfg)
-    diff = diff_versions(loaded.meta.cards, new_cards)
-    names = {e.card.oracle_id: e.card.name for e in (*entries, *new_entries)}
+    cmp = plan.comparison
+    base = plan.base
     if json_:
-        emit_json(_comparison_json(diff, old_stats, new_stats, deltas, cfg))
+        emit_json(
+            decks_service.comparison_payload(
+                cmp.diff, cmp.old_stats, cmp.new_stats, cmp.deltas, session.cfg
+            )
+        )
     else:
         label = "anteprima" if preview else "nuova versione"
-        _render_comparison(
-            f"[bold]{name}[/bold] v{loaded.meta.version} → {label}",
-            f"v{loaded.meta.version}",
+        render_comparison(
+            f"[bold]{name}[/bold] v{base.version} → {label}",
+            f"v{base.version}",
             "edit",
-            diff,
-            names,
-            old_stats,
-            new_stats,
-            deltas,
-            cfg,
+            cmp.diff,
+            cmp.names,
+            cmp.old_stats,
+            cmp.new_stats,
+            cmp.deltas,
+            session.cfg,
         )
-        if result.sim_seconds is not None:
-            out.print(f"[dim]simulazione: {result.sim_seconds:.2f} s[/dim]")
+        if plan.sim_seconds is not None:
+            out.print(f"[dim]simulazione: {plan.sim_seconds:.2f} s[/dim]")
     if preview:
         if not json_:
             out.print("[dim]--preview: nothing was saved.[/dim]")
         return
-    try:
-        number = versioning.new_version(
-            conn, deck["deck_id"], new_cards, note or "edit", parent=loaded.meta.version
-        )
-    except versioning.VersioningError as exc:
-        err.print(f"[red]{exc}[/red]")
-        raise typer.Exit(code=1) from exc
-    _store_stats(conn, cfg, name, number)
+    number = decks_service.save_edit(session, plan, note, _dim)
     out.print(f"deck [bold]{name}[/bold] v{number} saved")
