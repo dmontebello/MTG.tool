@@ -7,6 +7,7 @@ except for the swapped card (docs/05 §6).
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from statistics import median
 
 import numpy as np
@@ -281,86 +282,120 @@ class _Game:
                 return
 
 
-def simulate(deck: SimDeck, cfg: Sim) -> SimStats:
-    """Play ``cfg.n_games`` games and aggregate the statistics of docs/05 §5."""
-    n_cards = len(deck.names)
-    turns = range(1, cfg.max_turn + 1)
-    n = cfg.n_games
-    keep7 = mulligans_total = screw = flood = cast_total = 0
-    land_ok = [0] * (cfg.land_drop_turns + 1)
-    avail_sum = [0] * (cfg.max_turn + 1)
-    spent_sum = [0] * (cfg.max_turn + 1)
-    key_by = [0] * (cfg.max_turn + 1)
-    combo_by = [0] * (cfg.max_turn + 1)
-    cmdr_by = [0] * (cfg.max_turn + 1)
-    cmdr_turns: list[int] = []
-    first_counts = [[0] * (cfg.max_turn + 2) for _ in range(n_cards)]
+class _Accumulator:
+    """Running totals of the simulated games; ``stats()`` aggregates the games played so far."""
 
-    for index in range(n):
+    def __init__(self, deck: SimDeck, cfg: Sim) -> None:
+        self.deck = deck
+        self.cfg = cfg
+        self.n = 0
+        self.keep7 = self.mulligans_total = self.screw = self.flood = self.cast_total = 0
+        self.land_ok = [0] * (cfg.land_drop_turns + 1)
+        self.avail_sum = [0] * (cfg.max_turn + 1)
+        self.spent_sum = [0] * (cfg.max_turn + 1)
+        self.key_by = [0] * (cfg.max_turn + 1)
+        self.combo_by = [0] * (cfg.max_turn + 1)
+        self.cmdr_by = [0] * (cfg.max_turn + 1)
+        self.cmdr_turns: list[int] = []
+        self.first_counts = [[0] * (cfg.max_turn + 2) for _ in range(len(deck.names))]
+
+    def play(self, index: int) -> None:
+        """Play game number ``index`` (seeded ``seed + index``: order of play never matters)."""
+        deck, cfg = self.deck, self.cfg
         game = _Game(deck, cfg, np.random.Generator(np.random.PCG64(cfg.seed + index)))
         mulls = game.opening_hand()
-        keep7 += mulls == 0
-        mulligans_total += mulls
+        self.keep7 += mulls == 0
+        self.mulligans_total += mulls
         cast_by_t = 0
         combo_done = not deck.combos
-        for turn in turns:
+        for turn in range(1, cfg.max_turn + 1):
             game.draw((1 if turn > 1 or cfg.draw_on_turn_one else 0) + game.engines)
             game.play_land(turn)
-            avail_sum[turn] += game.start_pool(turn)
+            self.avail_sum[turn] += game.start_pool(turn)
             game.cast_phase(turn)
-            spent_sum[turn] += game.spent
-            key_by[turn] += game.key_seen
+            self.spent_sum[turn] += game.spent
+            self.key_by[turn] += game.key_seen
             combo_done = combo_done or game.combo_assembled()
-            combo_by[turn] += combo_done and bool(deck.combos)
-            cmdr_by[turn] += game.cmdr_turn > 0
+            self.combo_by[turn] += combo_done and bool(deck.combos)
+            self.cmdr_by[turn] += game.cmdr_turn > 0
             if turn == cfg.cast_count_turn:
                 cast_by_t = game.casts
             if turn == cfg.screw_turn:
-                screw += game.lands_on_bf <= cfg.screw_max_lands
+                self.screw += game.lands_on_bf <= cfg.screw_max_lands
             if turn == cfg.flood_turn:
-                flood += (
+                self.flood += (
                     game.lands_on_bf >= cfg.flood_min_lands and len(game.hand) <= cfg.flood_max_hand
                 )
             if turn <= cfg.land_drop_turns:
-                land_ok[turn] += game.lands_played >= turn
-        cast_total += cast_by_t
+                self.land_ok[turn] += game.lands_played >= turn
+        self.cast_total += cast_by_t
         if game.cmdr_turn:
-            cmdr_turns.append(game.cmdr_turn)
+            self.cmdr_turns.append(game.cmdr_turn)
         for card, turn in game.first.items():
-            first_counts[card][turn] += 1
+            self.first_counts[card][turn] += 1
+        self.n += 1
 
-    onboard: dict[str, dict[int, float]] = {}
-    for card in range(n_cards):
-        if card in deck.commanders:
-            continue
-        running = 0
-        series: dict[int, float] = {}
-        for turn in turns:
-            running += first_counts[card][turn]
-            series[turn] = running / n
-        onboard[deck.oracle_ids[card]] = series
-    spent_turns = range(1, cfg.mana_spent_turns + 1)
-    available = sum(avail_sum[t] for t in spent_turns)
-    p_drops = {t: land_ok[t] / n for t in range(1, cfg.land_drop_turns + 1)}
-    return SimStats(
-        n_games=n,
-        seed=cfg.seed,
-        keep7_rate=keep7 / n,
-        avg_mulligans=mulligans_total / n,
-        p_land_drops=p_drops,
-        p_land_drops_t4=p_drops.get(4, 0.0),
-        mana_available={t: avail_sum[t] / n for t in turns},
-        mana_spent_ratio=sum(spent_sum[t] for t in spent_turns) / available if available else 0.0,
-        commander_cast_turn={
-            "mean": sum(cmdr_turns) / len(cmdr_turns) if cmdr_turns else None,
-            "median": float(median(cmdr_turns)) if cmdr_turns else None,
-            "p_by_turn": {t: cmdr_by[t] / n for t in turns},
-            "never": 1.0 - len(cmdr_turns) / n,
-        },
-        p_key_by_turn={t: key_by[t] / n for t in turns},
-        p_combo_by_turn={t: combo_by[t] / n for t in turns},
-        onboard=onboard,
-        screw_rate=screw / n,
-        flood_rate=flood / n,
-        cards_cast_by_t6=cast_total / n,
-    )
+    def stats(self) -> SimStats:
+        deck, cfg, n = self.deck, self.cfg, self.n
+        turns = range(1, cfg.max_turn + 1)
+        onboard: dict[str, dict[int, float]] = {}
+        for card in range(len(deck.names)):
+            if card in deck.commanders:
+                continue
+            running = 0
+            series: dict[int, float] = {}
+            for turn in turns:
+                running += self.first_counts[card][turn]
+                series[turn] = running / n
+            onboard[deck.oracle_ids[card]] = series
+        spent_turns = range(1, cfg.mana_spent_turns + 1)
+        available = sum(self.avail_sum[t] for t in spent_turns)
+        p_drops = {t: self.land_ok[t] / n for t in range(1, cfg.land_drop_turns + 1)}
+        cmdr = self.cmdr_turns
+        return SimStats(
+            n_games=n,
+            seed=cfg.seed,
+            keep7_rate=self.keep7 / n,
+            avg_mulligans=self.mulligans_total / n,
+            p_land_drops=p_drops,
+            p_land_drops_t4=p_drops.get(4, 0.0),
+            mana_available={t: self.avail_sum[t] / n for t in turns},
+            mana_spent_ratio=(
+                sum(self.spent_sum[t] for t in spent_turns) / available if available else 0.0
+            ),
+            commander_cast_turn={
+                "mean": sum(cmdr) / len(cmdr) if cmdr else None,
+                "median": float(median(cmdr)) if cmdr else None,
+                "p_by_turn": {t: self.cmdr_by[t] / n for t in turns},
+                "never": 1.0 - len(cmdr) / n,
+            },
+            p_key_by_turn={t: self.key_by[t] / n for t in turns},
+            p_combo_by_turn={t: self.combo_by[t] / n for t in turns},
+            onboard=onboard,
+            screw_rate=self.screw / n,
+            flood_rate=self.flood / n,
+            cards_cast_by_t6=self.cast_total / n,
+        )
+
+
+def simulate(deck: SimDeck, cfg: Sim) -> SimStats:
+    """Play ``cfg.n_games`` games and aggregate the statistics of docs/05 §5."""
+    acc = _Accumulator(deck, cfg)
+    for index in range(cfg.n_games):
+        acc.play(index)
+    return acc.stats()
+
+
+def simulate_iter(deck: SimDeck, cfg: Sim, batch: int) -> Iterator[SimStats]:
+    """Like :func:`simulate`, yielding the cumulative statistics after every ``batch`` games.
+
+    The last item is identical to ``simulate(deck, cfg)`` (same seeds, same totals): a GUI can
+    show the estimate converging and stop reading at any time (docs/11).
+    """
+    if batch < 1:
+        raise ValueError("batch must be >= 1")
+    acc = _Accumulator(deck, cfg)
+    for index in range(cfg.n_games):
+        acc.play(index)
+        if acc.n % batch == 0 or acc.n == cfg.n_games:
+            yield acc.stats()
