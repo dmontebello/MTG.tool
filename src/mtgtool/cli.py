@@ -6,7 +6,7 @@ import sqlite3
 import sys
 import time
 from dataclasses import asdict
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 from rich.table import Table
@@ -17,10 +17,14 @@ from mtgtool.cli_admin import config_app, db_app, register_shortcuts
 from mtgtool.cli_common import DbOption, JsonOption, emit_json, err, load_cfg, open_conn, out
 from mtgtool.cli_deck import deck_app
 from mtgtool.config import cache_path, resolve_path
-from mtgtool.db import repo_cards
+from mtgtool.db import repo_cards, repo_decks
+from mtgtool.decks import versioning
+from mtgtool.decks.data import load_entries
 from mtgtool.domain.models import Card
+from mtgtool.sync.edhrec import sync_edhrec
 from mtgtool.sync.http import HttpClient, HttpError
 from mtgtool.sync.scryfall import load_game_changers, sync_cards
+from mtgtool.sync.spellbook import deck_request_body, sync_deck_online, sync_spellbook
 
 app = typer.Typer(
     name="mtgtool",
@@ -30,8 +34,6 @@ app = typer.Typer(
 )
 NOT_YET = {
     "tags": "E6",
-    "edhrec": "C1",
-    "combos": "C4",
     "prices": "E1",
 }
 
@@ -63,6 +65,19 @@ def main(
 
 
 # ------------------------------------------------------------------------ sync
+def _edhrec_slugs(conn: sqlite3.Connection, target: str | None, *, all_decks: bool) -> list[str]:
+    """Commander slugs to sync: an explicit slug / deck name, or every saved deck's commander."""
+    slugs: list[str] = []
+    if target:
+        deck = repo_decks.get_deck(conn, target)
+        slugs.append(deck["commander_slug"] if deck and deck["commander_slug"] else target)
+    if all_decks:
+        slugs.extend(
+            d["commander_slug"] for d in repo_decks.list_decks(conn) if d["commander_slug"]
+        )
+    return list(dict.fromkeys(slugs))
+
+
 @app.command()
 def sync(
     all_: Annotated[bool, typer.Option("--all", help="Run every available sync step.")] = False,
@@ -71,11 +86,18 @@ def sync(
     ] = False,
     tags: Annotated[bool, typer.Option("--tags", help="Scryfall Tagger otags (task E6).")] = False,
     edhrec: Annotated[
-        str | None, typer.Option("--edhrec", help="EDHREC commander slug (task C1).")
+        str | None,
+        typer.Option("--edhrec", help="EDHREC commander slug (or deck name): commander + themes."),
     ] = None,
     combos: Annotated[
-        bool, typer.Option("--combos", help="Commander Spellbook (task C4).")
+        bool, typer.Option("--combos", help="Commander Spellbook bulk dump (810 MB).")
     ] = False,
+    combos_deck: Annotated[
+        str | None,
+        typer.Option(
+            "--combos-deck", help="Online Spellbook check (combos + bracket) of one deck."
+        ),
+    ] = None,
     prices: Annotated[bool, typer.Option("--prices", help="Price sources (task E1).")] = False,
     reparse: Annotated[
         bool, typer.Option("--reparse", help="Re-parse cached files, no network.")
@@ -85,54 +107,79 @@ def sync(
 ) -> None:
     """Download data (the only command that uses the network) and rebuild derived tables."""
     cfg = load_cfg()
-    requested = {"tags": tags, "edhrec": edhrec is not None, "combos": combos, "prices": prices}
-    pending = [name for name, wanted in requested.items() if wanted]
-    for name in pending:
-        err.print(
-            f"[yellow]sync --{name} is not implemented yet (roadmap task {NOT_YET[name]}).[/yellow]"
-        )
-    if pending and not (cards or all_):
-        raise typer.Exit(code=2)
-    if not (cards or all_):
-        err.print("Nothing to do: pass --cards (or --all).")
+    for name, wanted in {"tags": tags, "prices": prices}.items():
+        if wanted and name in NOT_YET:
+            err.print(
+                f"[yellow]sync --{name} is not implemented yet "
+                f"(roadmap task {NOT_YET[name]}).[/yellow]"
+            )
+    do_cards = cards or all_
+    do_combos = combos or all_
+    if not (do_cards or edhrec is not None or do_combos or combos_deck is not None):
+        err.print("Nothing to do: pass --cards, --edhrec SLUG, --combos or --all.")
         raise typer.Exit(code=2)
     if all_:
-        err.print(
-            "[dim]--all currently runs: cards → classify (more sources in later tasks).[/dim]"
-        )
+        err.print("[dim]--all runs: cards → classify → edhrec (saved decks) → combos.[/dim]")
 
     conn = open_conn(cfg, db)
-    cache_dir = cache_path(cfg)
-    http = HttpClient(cfg.sync, cache_dir, offline=reparse)
+    http = HttpClient(cfg.sync, cache_path(cfg), offline=reparse)
     started = time.monotonic()
+    rows: dict[str, Any] = {}
 
     def progress(msg: str) -> None:
         err.print(f"[dim]{msg}[/dim]", highlight=False)
 
     try:
-        gc = load_game_changers(resolve_path(cfg.paths.game_changers))
-        summary = sync_cards(conn, http, cfg, gc, progress)
-        classified = classify_all(conn, cfg)
+        if do_cards:
+            gc = load_game_changers(resolve_path(cfg.paths.game_changers))
+            summary = sync_cards(conn, http, cfg, gc, progress)
+            rows.update(
+                card=summary.cards,
+                printing=summary.printings,
+                skipped_printings=summary.skipped_printings,
+            )
+            rows["classified"] = classify_all(conn, cfg)
+        for slug in _edhrec_slugs(conn, edhrec, all_decks=all_):
+            es = sync_edhrec(conn, http, cfg, slug, progress)
+            rows[f"edhrec:{slug}"] = (
+                f"{es.cards} cards, {len(es.themes)} themes ({es.theme_cards} rows), "
+                f"{es.unresolved} unresolved, {es.salt_cards} salt"
+            )
+        if combos_deck is not None:
+            deck = repo_decks.get_deck(conn, combos_deck)
+            if deck is None:
+                err.print(f"[red]Deck not found:[/red] {combos_deck}")
+                raise typer.Exit(code=1)
+            loaded = versioning.load_version(conn, deck["deck_id"])
+            by_id = {e.card.oracle_id: e.card for e in load_entries(conn, loaded.meta.cards)}
+            body = deck_request_body(
+                [by_id[c.oracle_id] for c in loaded.meta.cards if c.board == "commander"],
+                [(by_id[c.oracle_id], c) for c in loaded.meta.cards if c.board == "main"],
+            )
+            reply = sync_deck_online(conn, http, cfg, versioning.list_hash(loaded.meta.cards), body)
+            rows["spellbook online"] = f"bracket tag {reply['estimate_bracket'].get('bracketTag')}"
+        if do_combos:
+            sb = sync_spellbook(conn, http, cfg, progress)
+            rows["combos"] = (
+                f"{sb.combos} of {sb.variants_seen} variants "
+                f"(skipped: {sb.skipped_unknown_cards} unknown cards, "
+                f"{sb.skipped_not_legal} not legal, {sb.skipped_status} status)"
+            )
     except HttpError as exc:
         err.print(f"[red]sync failed:[/red] {exc}")
         raise typer.Exit(code=1) from exc
     finally:
         http.close()
-    elapsed = time.monotonic() - started
-    result = {**asdict(summary), "classified": classified, "seconds": round(elapsed, 1)}
+    rows["seconds"] = round(time.monotonic() - started, 1)
     if json_:
-        emit_json(result)
+        emit_json(rows)
         return
     table = Table(title="sync summary")
     table.add_column("table")
     table.add_column("rows", justify="right")
-    table.add_row("card", str(summary.cards))
-    table.add_row("printing", str(summary.printings))
-    table.add_row("classified", str(classified))
+    for key, value in rows.items():
+        table.add_row(key, str(value))
     out.print(table)
-    out.print(
-        f"skipped printings (tokens/unknown cards): {summary.skipped_printings} · {elapsed:.1f}s"
-    )
 
 
 # --------------------------------------------------------------------- classify

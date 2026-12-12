@@ -49,3 +49,12 @@ def has_land_face(entry: DeckEntry) -> bool:
     """Modal/transform card whose non-front face is a land (MDFC with a land side)."""
     faces = entry.card.type_line.split(" // ")
     return not entry.card.is_land and any("Land" in f for f in faces[1:])
+
+
+def sat(n: float, k: float) -> float:
+    """Saturation with diminishing returns: ``1 - exp(-n / k)`` (docs/04 intro)."""
+    return 1.0 - math.exp(-max(0.0, n) / k)
+
+
+def clamp(value: float, low: float, high: float) -> float:
+    return max(low, min(high, value))

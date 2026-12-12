@@ -104,7 +104,7 @@ synergy per carta): `edh_syn(c)`; assenti = 0.
 Liste per la UI:
 - `hubs` = top 5 carte per syn_raw;
 - `orphans` = carte NL con `syn_raw = 0`, `edh_syn ≤ 0` e nessun ruolo in
-  {RAMP_*, FAST_MANA, DRAW, TUTOR, REMOVAL, BOARD_WIPE, COUNTER, PROTECTION} → candidati al taglio.
+  {RAMP_*, FAST_MANA, DRAW, TUTOR, REMOVAL, BOARD_WIPE, COUNTER, PROTECTION, RECURSION} → candidati al taglio.
 
 ## 7. Drain (metrics/drain.py)
 
@@ -129,7 +129,12 @@ ordinate per contributo a T=8. `drain_score = clamp(cum_per_opp(8) / 40, 0, 1)`.
 
 Insieme S = oracle_id di D ∪ C.
 - `combos_complete` = varianti con tutti i `combo_card` ∈ S.
-- `combos_near` = varianti con esattamente 1 pezzo mancante (riportare il pezzo e il prezzo).
+- `combos_near` = varianti con esattamente 1 pezzo mancante, **filtrate per identità di colore**
+  (il pezzo mancante e `combo.identity` ⊆ identità del commander) e legali in Commander.
+  Deduplicare per pezzo mancante (tenere la variante con `popularity` più alta).
+  Nel report: conteggio totale + le prime ⟨report.near_combos_top=10⟩ ordinate per
+  `popularity` decrescente, poi prezzo crescente del pezzo mancante.
+- Anche `combos_complete` va filtrato per identità (difesa in profondità).
 - Per ogni combo completa: `pieces`, `total_cmc`, `produces`, `bracket_tag`.
 - `two_card_combos` = complete con n_cards == 2 (il commander conta come pezzo).
 - `early_two_card` = two_card con `total_cmc ≤ ⟨early_combo_cmc=6⟩` oppure bracket_tag in {S,R}.

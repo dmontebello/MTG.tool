@@ -21,6 +21,16 @@ def list_decks(conn: sqlite3.Connection, *, include_archived: bool = False) -> l
     return conn.execute(sql).fetchall()
 
 
+def theme_override(conn: sqlite3.Connection, deck_id: int) -> str | None:
+    row = conn.execute("SELECT theme_override FROM deck WHERE deck_id = ?", (deck_id,)).fetchone()
+    return row[0] if row and row[0] else None
+
+
+def set_theme_override(conn: sqlite3.Connection, deck_id: int, theme: str | None) -> None:
+    with conn:
+        conn.execute("UPDATE deck SET theme_override = ? WHERE deck_id = ?", (theme, deck_id))
+
+
 def latest_version(conn: sqlite3.Connection, deck_id: int) -> int | None:
     row = conn.execute(
         "SELECT MAX(version) FROM deck_version WHERE deck_id = ?", (deck_id,)

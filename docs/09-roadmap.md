@@ -44,6 +44,7 @@ funzioni pure in `metrics/`, seed fissi, nessuna costante hardcoded (così i tes
 18. **C5** `metrics/drain.py` versione senza sim (doc 04 §7).
 19. **C6** `metrics/pillars.py`, `power.py` + `config/drivers.toml`, `bracket.py` (doc 04 §9–11).
 20. **C7** report completo (doc 07 §7) + salvataggio Stats in `deck_version_stats`.
+20b. **C8** fix dopo review: tema con correzione per popolarità (doc 03 §7.3), combo "a una carta" filtrate per identità e deduplicate (doc 04 §8), `RECURSION` aggiunto ai ruoli che escludono una carta dalle "orfane" (doc 04 §6.3).
 
 ## Fase D — Simulazione e modifiche (risultato: `deck edit --preview` con delta)
 21. **D1** `sim/goldfish.py` + SimStats (doc 05).
