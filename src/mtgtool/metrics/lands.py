@@ -33,7 +33,7 @@ class LandStats:
     n_cheap_ramp: int  # RAMP_* cards with cmc <= cheap_cmc
 
 
-def _source_weight(e: DeckEntry, cfg: Metrics) -> float:
+def source_weight(e: DeckEntry, cfg: Metrics) -> float:
     if e.card.is_land:
         return 1.0
     if e.intensity(Role.RAMP_ROCK) > 0:
@@ -53,7 +53,7 @@ def compute_lands(entries: Sequence[DeckEntry], avg_mv: float, cfg: Metrics) -> 
     sources: dict[str, float] = {}
     for col in commander_identity(entries):
         sources[col] = sum(
-            e.qty * _source_weight(e, cfg) for e in main if col in e.card.produced_mana
+            e.qty * source_weight(e, cfg) for e in main if col in e.card.produced_mana
         )
     cheap = [e for e in nonland(entries) if e.card.cmc <= cfg.cheap_cmc]
     cheap_ramp_draw = sum(e.qty for e in cheap if any(e.intensity(r) > 0 for r in _CHEAP_RAMP_DRAW))
