@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 import sys
+import time
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict
 from typing import Annotated, Any
 
@@ -13,18 +16,34 @@ from rich.table import Table
 
 from mtgtool.cli_common import DbOption, JsonOption, emit_json, err, load_cfg, open_conn, out
 from mtgtool.config import Config
-from mtgtool.db import repo_decks, repo_prices
+from mtgtool.db import repo_cards, repo_decks, repo_prices
 from mtgtool.decks import io_text, versioning
 from mtgtool.decks.analysis import theme_for_deck
 from mtgtool.decks.data import load_entries
-from mtgtool.decks.diff import diff_versions
-from mtgtool.decks.pipeline import analyze, ensure_stats, save_stats, to_stats
-from mtgtool.domain.models import DeckEntry, Role
+from mtgtool.decks.diff import DeckDiff, diff_versions
+from mtgtool.decks.edit import apply_edit
+from mtgtool.decks.pipeline import (
+    analyze,
+    analyze_cards,
+    ensure_stats,
+    save_stats,
+    stats_payload,
+    to_stats,
+)
+from mtgtool.domain.models import Card, DeckCard, DeckEntry, Role
 from mtgtool.domain.slugs import commander_slug
-from mtgtool.metrics.report import BaseStats, compute_base_stats, metric_deltas
+from mtgtool.metrics.marginal import efficiency_invariant, marginal_values
+from mtgtool.metrics.pillars import PILLAR_NAMES
+from mtgtool.metrics.report import (
+    BaseStats,
+    MetricDelta,
+    compute_base_stats,
+    metric_deltas,
+    sim_deltas,
+)
 from mtgtool.platform import ClipboardError, copy_to_clipboard, to_local_path
 from mtgtool.report_render import arrow as _arrow
-from mtgtool.report_render import render_report
+from mtgtool.report_render import render_report, render_sim_deltas
 
 deck_app = typer.Typer(help="Decks: import, versions, statistics.", no_args_is_help=True)
 
@@ -75,6 +94,16 @@ def _stats_for(
 ) -> tuple[BaseStats, dict[str, int | None]]:
     prices = repo_prices.reference_prices(conn, cfg, [e.card.oracle_id for e in entries])
     return compute_base_stats(entries, prices, cfg), prices
+
+
+def _find_card_or_exit(conn: sqlite3.Connection, name: str) -> Card:
+    card = repo_cards.find_card(conn, name)
+    if card is None:
+        hints = repo_cards.suggest_names(conn, name)
+        suffix = f" — did you mean: {', '.join(hints)}" if hints else ""
+        err.print(f"[red]Card not found:[/red] {escape(name)}{escape(suffix)}", highlight=False)
+        raise typer.Exit(code=1)
+    return card
 
 
 def _store_stats(conn: sqlite3.Connection, cfg: Config, name: str, version: int) -> None:
@@ -302,16 +331,43 @@ def diff_cmd(
     deck = _deck_or_exit(conn, name)
     old_stats, new_stats = ensure_stats(conn, cfg, deck, v1), ensure_stats(conn, cfg, deck, v2)
     if json_:
-        emit_json(
-            {
-                "diff": asdict(diff),
-                "power": [old_stats["power"], new_stats["power"]],
-                "pillars": [old_stats["pillars"], new_stats["pillars"]],
-                "metrics": [asdict(d) for d in deltas],
-            }
-        )
+        emit_json(_comparison_json(diff, old_stats, new_stats, deltas, cfg))
         return
-    out.print(f"[bold]{name}[/bold] v{v1} → v{v2}")
+    _render_comparison(
+        f"[bold]{name}[/bold] v{v1} → v{v2}", f"v{v1}", f"v{v2}", diff, names, old_stats,
+        new_stats, deltas, cfg,
+    )  # fmt: skip
+
+
+def _comparison_json(
+    diff: DeckDiff,
+    old_stats: Mapping[str, Any],
+    new_stats: Mapping[str, Any],
+    deltas: Sequence[MetricDelta],
+    cfg: Config,
+) -> dict[str, Any]:
+    return {
+        "diff": asdict(diff),
+        "power": [old_stats["power"], new_stats["power"]],
+        "pillars": [old_stats["pillars"], new_stats["pillars"]],
+        "sim": [asdict(d) for d in sim_deltas(old_stats.get("sim"), new_stats.get("sim"), cfg)],
+        "metrics": [asdict(d) for d in deltas],
+    }
+
+
+def _render_comparison(
+    title: str,
+    old_label: str,
+    new_label: str,
+    diff: DeckDiff,
+    names: Mapping[str, str],
+    old_stats: Mapping[str, Any],
+    new_stats: Mapping[str, Any],
+    deltas: Sequence[MetricDelta],
+    cfg: Config,
+) -> None:
+    """Cards changed, power/pillar deltas, simulation deltas and base metric deltas."""
+    out.print(title)
     for oid, qty in diff.removed:
         out.print(f"[red]- {qty} {names[oid]}[/red]", highlight=False)
     for oid, qty in diff.added:
@@ -323,20 +379,27 @@ def diff_cmd(
     if diff.empty:
         out.print("no card changes")
     limits = cfg.report.thresholds
-    power_delta = float(new_stats["power"]) - float(old_stats["power"])  # type: ignore[arg-type]
+    power_delta = float(new_stats["power"]) - float(old_stats["power"])
     out.print(
         f"Power {old_stats['power']} → {new_stats['power']} "
         f"{_arrow(power_delta, limits.power)} ({power_delta:+.1f})"
     )
     for pillar in ("Consistency", "Efficiency", "Interaction", "Win"):
-        before = float(old_stats["pillars"][pillar])  # type: ignore[index]
-        after = float(new_stats["pillars"][pillar])  # type: ignore[index]
+        before = float(old_stats["pillars"][pillar])
+        after = float(new_stats["pillars"][pillar])
         out.print(
             f"  {pillar:<12} {before:5.1f} → {after:5.1f} {_arrow(after - before, limits.pillar)}"
             f" ({after - before:+.1f})"
         )
+    render_sim_deltas(
+        out,
+        old_stats.get("sim"),
+        new_stats.get("sim"),
+        cfg,
+        f"{old_label} (same seed and shuffles)",
+    )
     table = Table(title="metric deltas")
-    for col in ("metric", "v" + str(v1), "v" + str(v2), "delta", ""):
+    for col in ("metric", old_label, new_label, "delta", ""):
         table.add_column(col, justify="left" if col == "metric" else "right")
     for d in deltas:
         color = "green" if d.good else "red" if d.good is False else "white"
@@ -442,20 +505,202 @@ def stats_cmd(
     db: DbOption = None,
     json_: JsonOption = False,
 ) -> None:
-    """Full deck report: pillars, power, drivers, theme, mana, roles, drain, synergy, combos."""
+    """Full deck report: pillars, power, drivers, theme, how it plays, mana, roles, combos."""
     cfg = load_cfg()
     conn = open_conn(cfg, db, create=False)
     deck, loaded, entries = _load(conn, name, version)
-    rows, report, prices = analyze(conn, cfg, deck, loaded, entries)
-    stats = to_stats(report, rows)
-    save_stats(conn, deck["deck_id"], loaded.meta.version, stats)
+    result = analyze(conn, cfg, deck, loaded, entries, simulate_games=not no_sim)
+    stats = to_stats(result.report, result.entries)
+    save_stats(conn, deck["deck_id"], loaded.meta.version, stats, result.report.sim)
     if json_:
-        emit_json({"deck": name, "version": loaded.meta.version, "stats": asdict(stats)})
+        emit_json(
+            {
+                "deck": name,
+                "version": loaded.meta.version,
+                "stats": stats_payload(stats, result.report.sim),
+            }
+        )
         return
-    if not no_sim:
-        err.print("[dim]simulation arrives in phase D: showing the --no-sim report[/dim]")
     parent = loaded.meta.parent_version
-    previous = ensure_stats(conn, cfg, deck, parent) if parent else None
+    previous = ensure_stats(conn, cfg, deck, parent, simulated=not no_sim) if parent else None
     render_report(
-        out, name, loaded.meta.version, loaded.meta.note, rows, report, prices, cfg, previous
+        out,
+        name,
+        loaded.meta.version,
+        loaded.meta.note,
+        result.entries,
+        result.report,
+        result.prices,
+        cfg,
+        previous,
+        sim_seconds=result.sim_seconds,
+        previous_label=f"v{parent}" if parent else "",
     )
+
+
+# ------------------------------------------------------------------------ marginal
+BASIC_LANDS = {"W": "Plains", "U": "Island", "B": "Swamp", "R": "Mountain", "G": "Forest"}
+
+
+def _load_basics(conn: sqlite3.Connection) -> dict[str, DeckEntry]:
+    """One entry per basic land colour (used as the replacement of a removed land)."""
+    basics: dict[str, DeckEntry] = {}
+    for color, card_name in BASIC_LANDS.items():
+        card = repo_cards.find_card(conn, card_name)
+        if card is not None:
+            basics[color] = load_entries(conn, [DeckCard(card.oracle_id, 1, "main")])[0]
+    return basics
+
+
+@deck_app.command("marginal")
+def marginal_cmd(
+    name: NAME,
+    top: Annotated[int | None, typer.Option("--top", help="Rows to show.")] = None,
+    version: VERSION = None,
+    db: DbOption = None,
+    json_: JsonOption = False,
+) -> None:
+    """Marginal value per card: the least useful first (docs/04 §13)."""
+    cfg = load_cfg()
+    conn = open_conn(cfg, db, create=False)
+    deck, loaded, entries = _load(conn, name, version)
+    result = analyze(conn, cfg, deck, loaded, entries)
+    started = time.perf_counter()
+    values = marginal_values(
+        result.entries,
+        result.report,
+        result.prices,
+        cfg,
+        complete=result.context.complete,
+        near=result.context.near,
+        edhrec=result.context.edhrec,
+        rules=result.context.rules,
+        piece_prices=result.context.piece_prices,
+        basics=_load_basics(conn),
+    )
+    seconds = time.perf_counter() - started
+    shown = values[: top if top is not None else cfg.report.marginal_top]
+    if json_:
+        emit_json({"seconds": seconds, "marginal": [asdict(m) for m in shown]})
+        return
+    table = Table(title=f"Valore marginale — {name} v{loaded.meta.version} (meno utili in alto)")
+    table.add_column("carta")
+    table.add_column("Δ base", justify="right")
+    table.add_column("Δ power", justify="right")
+    for pillar in PILLAR_NAMES:
+        table.add_column(f"Δ {pillar[:4]}", justify="right")
+    table.add_column("sostituita da")
+    for m in shown:
+        table.add_row(
+            m.name,
+            f"{m.delta_base:+.3f}",
+            f"{m.delta_power:+.2f}",
+            *(f"{m.delta_pillars[p]:+.1f}" for p in PILLAR_NAMES),
+            m.replaced_by or "-",
+        )
+    out.print(table)
+    violations, checked = efficiency_invariant(result.entries, result.report, values)
+    if violations:
+        err.print(
+            f"[red]BUG:[/red] togliere {', '.join(violations)} abbassa Efficiency "
+            "(viola l'invariante di doc 04 §13)"
+        )
+    out.print(
+        f"Invariante doc 04 §13 (togliere una carta non-ramp con cmc > media non abbassa "
+        f"Efficiency): {checked} carte controllate, {len(violations)} violazioni."
+    )
+    out.print(
+        f"{len(values)} carte valutate in {seconds:.2f} s (simulazione di D riusata). "
+        "Δ = valore(D) − valore(D senza la carta): negativo = senza la carta il punteggio SALE "
+        "(candidata al taglio), positivo = la carta aiuta. Ordine: Δ base (power prima di "
+        "pavimenti/tetti), poi somma dei Δ pilastri; Δ power è dopo pavimenti/tetti."
+    )
+
+
+# --------------------------------------------------------------------------- edit
+@deck_app.command("edit")
+def edit_cmd(
+    name: NAME,
+    add: Annotated[
+        list[str] | None, typer.Option("--add", help="Card to add (repeatable).")
+    ] = None,
+    remove: Annotated[
+        list[str] | None, typer.Option("--remove", help="Card to remove (repeatable).")
+    ] = None,
+    note: Annotated[str, typer.Option("--note", help="Note of the new version.")] = "",
+    preview: Annotated[
+        bool, typer.Option("--preview", help="Show the deltas without saving.")
+    ] = False,
+    from_version: Annotated[
+        int | None, typer.Option("--from-version", help="Version to edit (default: latest).")
+    ] = None,
+    allow_invalid: Annotated[bool, typer.Option("--allow-invalid")] = False,
+    db: DbOption = None,
+    json_: JsonOption = False,
+) -> None:
+    """Edit the list: save a new version, or with --preview only show the deltas."""
+    cfg = load_cfg()
+    conn = open_conn(cfg, db, create=False)
+    deck, loaded, entries = _load(conn, name, from_version)
+    if not add and not remove:
+        err.print("[red]nothing to do:[/red] pass --add and/or --remove")
+        raise typer.Exit(code=1)
+    adds = [_find_card_or_exit(conn, n) for n in add or []]
+    removes = [_find_card_or_exit(conn, n) for n in remove or []]
+    new_cards, problems = apply_edit(loaded.meta.cards, adds, removes)
+    if problems:
+        for line in problems:
+            err.print(f"[red]error:[/red] {escape(line)}", highlight=False)
+        raise typer.Exit(code=1)
+    new_entries = load_entries(conn, new_cards)
+    by_id = {e.card.oracle_id: e.card for e in new_entries}
+    errors, warnings = io_text.validate_deck([(by_id[c.oracle_id], c) for c in new_cards], cfg)
+    for line in warnings:
+        err.print(f"[yellow]warning:[/yellow] {escape(line)}", highlight=False)
+    for line in errors:
+        err.print(f"[red]invalid:[/red] {escape(line)}", highlight=False)
+    if errors and not (preview or allow_invalid):
+        raise typer.Exit(code=1)
+    slots = versioning.inherit_slots(
+        versioning.load_slots(conn, deck["deck_id"], loaded.meta.version), new_cards
+    )
+    result = analyze_cards(conn, cfg, deck, new_cards, slots, entries=new_entries)
+    old_stats = ensure_stats(conn, cfg, deck, loaded.meta.version)
+    new_stats = json.loads(
+        json.dumps(
+            stats_payload(to_stats(result.report, result.entries), result.report.sim), default=str
+        )
+    )
+    deltas = metric_deltas(_stats_for(conn, cfg, entries)[0], result.report.base, cfg)
+    diff = diff_versions(loaded.meta.cards, new_cards)
+    names = {e.card.oracle_id: e.card.name for e in (*entries, *new_entries)}
+    if json_:
+        emit_json(_comparison_json(diff, old_stats, new_stats, deltas, cfg))
+    else:
+        label = "anteprima" if preview else "nuova versione"
+        _render_comparison(
+            f"[bold]{name}[/bold] v{loaded.meta.version} → {label}",
+            f"v{loaded.meta.version}",
+            "edit",
+            diff,
+            names,
+            old_stats,
+            new_stats,
+            deltas,
+            cfg,
+        )
+        if result.sim_seconds is not None:
+            out.print(f"[dim]simulazione: {result.sim_seconds:.2f} s[/dim]")
+    if preview:
+        if not json_:
+            out.print("[dim]--preview: nothing was saved.[/dim]")
+        return
+    try:
+        number = versioning.new_version(
+            conn, deck["deck_id"], new_cards, note or "edit", parent=loaded.meta.version
+        )
+    except versioning.VersioningError as exc:
+        err.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+    _store_stats(conn, cfg, name, number)
+    out.print(f"deck [bold]{name}[/bold] v{number} saved")

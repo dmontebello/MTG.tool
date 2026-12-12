@@ -16,6 +16,7 @@ class PowerResult:
     power_base: float
     power: float
     drivers: tuple[Driver, ...]
+    power_exact: float = 0.0  # before rounding (marginal values need the unrounded score)
 
 
 def power_base(pillars: Mapping[str, float], cfg: Config) -> float:
@@ -75,4 +76,6 @@ def compute_power(
         )
         for r in active
     )
-    return PowerResult(round(base, cfg.power.decimals), round(power, cfg.power.decimals), drivers)
+    return PowerResult(
+        round(base, cfg.power.decimals), round(power, cfg.power.decimals), drivers, power
+    )

@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from mtgtool.classify.theme import ThemeResult
 from mtgtool.config import Config
 from mtgtool.db.repo_combos import ComboInfo
-from mtgtool.domain.models import DeckEntry, Driver, Role
+from mtgtool.domain.models import DeckEntry, Driver, Role, SimStats
 from mtgtool.metrics.bracket import estimate_bracket
 from mtgtool.metrics.combos import CombosStats, apply_combo_finishers, compute_combos
 from mtgtool.metrics.common import has_any_role, main_entries
@@ -19,7 +19,8 @@ from mtgtool.metrics.power import compute_power
 from mtgtool.metrics.report import BaseStats, compute_base_stats
 from mtgtool.metrics.synergy import SynergyStats, compute_synergy
 
-ALGO_VERSION = "metrics-1.0"
+ALGO_VERSION = "metrics-1.2"
+NOSIM_SUFFIX = "-nosim"  # stats computed without the simulation are cached apart
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,6 +39,18 @@ class FullReport:
     drivers: tuple[Driver, ...]
     bracket: int
     spellbook_tag: str | None  # Spellbook's own bracket tag (E/C/O/P/S/R), if fetched
+    sim: SimStats | None = None
+    power_exact: float = 0.0
+
+
+def sim_onboard(sim: SimStats) -> Onboard:
+    """``onboard(c,T)`` from the simulation (turns beyond the simulated horizon use the last)."""
+    last = max(next(iter(sim.onboard.values()), {1: 0.0}))
+
+    def onboard(oracle_id: str, turn: int) -> float:
+        return sim.onboard.get(oracle_id, {}).get(min(turn, last), 0.0)
+
+    return onboard
 
 
 def _count(entries: Sequence[DeckEntry], role: Role) -> int:
@@ -73,6 +86,7 @@ def compute_full_report(
     rules: Sequence[DriverRule],
     spellbook_tag: str | None = None,
     onboard: Onboard | None = None,
+    sim: SimStats | None = None,
     piece_prices: Mapping[str, int | None] | None = None,
 ) -> FullReport:
     """Pillars, power, drivers, bracket, drain, synergy and combos for one deck."""
@@ -80,6 +94,8 @@ def compute_full_report(
     base = compute_base_stats(entries, prices, cfg)
     syn = compute_synergy(entries, edhrec, cfg.metrics)
     combos = compute_combos(complete, near, base.tutors.tutor_eff, cfg, piece_prices)
+    if onboard is None and sim is not None:
+        onboard = sim_onboard(sim)
     drain = compute_drain(entries, base.castability.by_card, cfg, onboard)
     pillars = compute_pillars(
         PillarInputs(
@@ -96,6 +112,8 @@ def compute_full_report(
             combo_access=combos.combo_access,
             drain_score=drain.drain_score,
             synergy_score=syn.synergy_score,
+            keep_rate=sim.keep7_rate if sim else None,
+            land_drops=sim.p_land_drops_t4 if sim else None,
         ),
         cfg,
     )
@@ -134,7 +152,7 @@ def compute_full_report(
         cfg.bracket,
     )
     return FullReport(
-        algo_version=ALGO_VERSION,
+        algo_version=ALGO_VERSION if sim else ALGO_VERSION + NOSIM_SUFFIX,
         base=base,
         theme=theme,
         synergy=syn,
@@ -146,4 +164,6 @@ def compute_full_report(
         drivers=power.drivers,
         bracket=bracket,
         spellbook_tag=spellbook_tag,
+        sim=sim,
+        power_exact=power.power_exact,
     )

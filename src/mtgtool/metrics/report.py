@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 from mtgtool.config import Config
 from mtgtool.domain.models import DeckEntry
@@ -114,4 +115,64 @@ def metric_deltas(old: BaseStats, new: BaseStats, cfg: Config) -> list[MetricDel
             None if higher_is_better is None or arrow == "=" else (arrow == "↑") == higher_is_better
         )
         result.append(MetricDelta(name, old_value, new_value, delta, arrow, good))
+    return result
+
+
+SIM_EPSILON = 1e-9  # identical common-random-number runs differ by exactly 0
+# scalar metric → higher_is_better; the per-turn ones (key piece, combo) follow `report.sim_turns`
+SIM_SCALARS: dict[str, bool] = {
+    "keep7_rate": True,
+    "avg_mulligans": False,
+    "p_land_drops_t4": True,
+    "mana_spent_ratio": True,
+    "commander_mean_turn": False,
+    "screw_rate": False,
+    "flood_rate": False,
+    "cards_cast_by_t6": True,
+}
+
+
+def _by_turn(series: Mapping[Any, float], turn: int) -> float:
+    """Turn-keyed value from a dict that may come back from JSON with string keys."""
+    return float(series.get(turn, series.get(str(turn), 0.0)))
+
+
+def sim_values(sim: Mapping[str, Any], turns: Sequence[int]) -> dict[str, float]:
+    """The scalar simulation metrics used for version deltas."""
+    commander = sim["commander_cast_turn"]
+    mean = commander.get("mean")
+    if mean is None:  # never cast: one turn past the simulated horizon
+        mean = len(commander["p_by_turn"]) + 1
+    values = {
+        "keep7_rate": float(sim["keep7_rate"]),
+        "avg_mulligans": float(sim["avg_mulligans"]),
+        "p_land_drops_t4": float(sim["p_land_drops_t4"]),
+        "mana_spent_ratio": float(sim["mana_spent_ratio"]),
+        "commander_mean_turn": float(mean),
+        "screw_rate": float(sim["screw_rate"]),
+        "flood_rate": float(sim["flood_rate"]),
+        "cards_cast_by_t6": float(sim["cards_cast_by_t6"]),
+    }
+    for turn in turns:
+        values[f"p_key_t{turn}"] = _by_turn(sim["p_key_by_turn"], turn)
+        values[f"p_combo_t{turn}"] = _by_turn(sim.get("p_combo_by_turn") or {}, turn)
+    return values
+
+
+def sim_deltas(
+    old: Mapping[str, Any] | None, new: Mapping[str, Any] | None, cfg: Config
+) -> list[MetricDelta]:
+    """Deltas of the simulation metrics between two versions (docs/04 §14, docs/05 §6)."""
+    if not old or not new:
+        return []
+    turns = cfg.report.sim_turns
+    limit = max(cfg.report.thresholds.other, SIM_EPSILON)
+    a, b = sim_values(old, turns), sim_values(new, turns)
+    result: list[MetricDelta] = []
+    for name in b:
+        higher_is_better = SIM_SCALARS.get(name, True)  # key piece / combo: more is better
+        delta = b[name] - a[name]
+        arrow = "↑" if delta > limit else "↓" if delta < -limit else "="
+        good = None if arrow == "=" else (arrow == "↑") == higher_is_better
+        result.append(MetricDelta(name, a[name], b[name], delta, arrow, good))
     return result

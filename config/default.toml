@@ -294,6 +294,8 @@ mid = 3
 low = 2
 
 [report]
+sim_turns = [4, 6, 8]         # turni riportati per pezzo chiave / combo assemblata
+marginal_top = 15            # righe di `deck marginal`
 near_combos_top = 10         # combo a una carta mostrate nel report
 list_len = 5                 # righe mostrate nelle liste del report (combo, hub, ...)
 
@@ -319,6 +321,21 @@ hand_size = 7
 keep_min_lands = 2
 keep_max_lands = 5
 keep_ramp_cmc = 2
+keep_lands_ok = 3            # >= 3 terre in mano: keepable anche senza ramp economico
+commander_tax = 2            # costo extra del commander per ogni lancio precedente
+engine_draws = 1             # carte/turno stimate per un motore di pescata (is_repeatable)
+land_drop_turns = 6          # p_land_drops per i turni 1..N
+mana_spent_turns = 8         # turni usati per mana_spent_ratio
+screw_turn = 4
+screw_max_lands = 2
+flood_turn = 6
+flood_min_lands = 7
+flood_max_hand = 1
+cast_count_turn = 6          # cards_cast_by_t6
+key_finisher_min = 1.0       # FINISHER con intensità >= soglia = pezzo chiave (doc 05 §4)
+key_max_combo_pieces = 3     # solo i pezzi di combo complete con n_cards <= soglia sono chiave
+priority_finisher = 100      # priorità di lancio/tutor dei pezzi chiave
+priority_combo = 200
 
 # ------------------------------------------------------------------- doc 06
 [opt]

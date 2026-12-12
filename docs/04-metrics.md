@@ -266,7 +266,12 @@ D' = D senza c  (se c è una terra: sostituita da una base del colore con meno f
 ```
 Per evitare di rilanciare la simulazione: in D' riusare `SimStats` di D (keep_rate, land_drops,
 onboard); tutto il resto si ricalcola. Complessità: 99 valutazioni deterministiche, obiettivo < 2 s.
-Output ordinato per Δ_power crescente: in alto le carte "meno utili" (candidate al taglio).
+Ordinamento (rev. 2026-12-12): per `Δ_base` crescente (power **prima** di cap e floor), a parità per
+`Σ Δ_pillar` crescente. Motivo: con un floor attivo (es. combo veloce → minimo 7.0) `Δ_power` è 0 per
+quasi tutte le carte e la classifica non dice nulla. Mostrare comunque `Δ_power`.
+Invariante da verificare a mano: togliere una carta NON-ramp con cmc > avg_mv non deve **abbassare**
+Efficiency (la curva migliora, la castabilità media non peggiora). Se succede è un bug (es. N o
+land_count ricalcolati in modo incoerente in D').
 
 ## 14. Delta tra versioni (metrics/report.py)
 
