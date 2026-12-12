@@ -151,6 +151,22 @@ intensity = 0.6
 types_any = []
 types_none = []
 
+# Estensione (C8): reanimation che "mette" la carta in campo e Aure di reanimation
+# (Reanimate, Necromancy, Exhume, Animate Dead). Stessa intensità della regola RECURSION di doc 03.
+[[rule]]
+role = "RECURSION"
+pattern = '''puts? (target|up to \w+ target|a|an|all|each)[^.]* cards? from (your|a|their|target player's|an opponent's|each player's) graveyards? onto the battlefield'''
+intensity = 0.6
+types_any = []
+types_none = []
+
+[[rule]]
+role = "RECURSION"
+pattern = '''return enchanted creature card to the battlefield'''
+intensity = 0.6
+types_any = []
+types_none = []
+
 [[rule]]
 role = "GRAVEYARD_HATE"
 pattern = '''exile (all cards from )?(target player's|each opponent's|all) graveyards?'''
