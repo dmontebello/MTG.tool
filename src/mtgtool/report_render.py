@@ -11,6 +11,7 @@ from rich.markup import escape
 from rich.table import Table
 
 from mtgtool.config import Config
+from mtgtool.db.repo_prices import PriceInfo
 from mtgtool.domain.models import DeckEntry, Driver, SimStats
 from mtgtool.metrics.assemble import FullReport
 from mtgtool.metrics.pillars import PILLAR_NAMES
@@ -43,7 +44,14 @@ def _names(items: Sequence[str], limit: int) -> str:
 
 
 def render_header(
-    console: Console, name: str, version: int, note: str, report: FullReport, prices_total: int
+    console: Console,
+    name: str,
+    version: int,
+    note: str,
+    report: FullReport,
+    prices_total: int,
+    estimated_cents: int = 0,
+    profile_label: str = "",
 ) -> None:
     base = report.base
     theme = report.theme
@@ -61,8 +69,13 @@ def render_header(
     console.print(
         f"[bold]Power {report.power:.1f}/10[/bold] [dim](base {report.power_base:.1f})[/dim]"
     )
+    if profile_label:
+        console.print(f"Prezzi: {escape(profile_label)}")
+    estimated = f" (di cui stimati Cardmarket: {_eur(estimated_cents)})" if estimated_cents else ""
     missing = f" ({len(base.price_missing)} senza prezzo)" if base.price_missing else ""
-    console.print(f"Prezzo totale: {_eur(prices_total)}{missing}")
+    console.print(f"Prezzo totale: {_eur(prices_total)}{estimated}{missing}")
+    if base.price_missing:
+        console.print(f"Senza prezzo: {escape(_names(base.price_missing, 10))}")
 
 
 def render_pillars(
@@ -282,16 +295,49 @@ def render_combos(console: Console, report: FullReport, prices: Mapping[str, int
         )
 
 
+def source_tag(info: PriceInfo | None) -> str:
+    """``CT(n)`` CardTrader with n valid listings, ``CM~`` Cardmarket estimate, ``—`` no price."""
+    if info is None or info.cents is None:
+        return "—"
+    if info.source == "cardtrader":
+        return f"CT({info.n_listings})"
+    return "CM~" if info.source == "cardmarket" else ""
+
+
+def estimated_total(entries: Sequence[DeckEntry], price_info: Mapping[str, PriceInfo]) -> int:
+    """Part of the deck total that is only a Cardmarket estimate (docs/12 §5)."""
+    return sum(
+        e.qty * (price_info[e.card.oracle_id].cents or 0)
+        for e in entries
+        if e.board != "maybe"
+        and e.card.oracle_id in price_info
+        and price_info[e.card.oracle_id].source == "cardmarket"
+    )
+
+
 def render_price(
-    console: Console, entries: Sequence[DeckEntry], prices: Mapping[str, int | None]
+    console: Console,
+    entries: Sequence[DeckEntry],
+    prices: Mapping[str, int | None],
+    price_info: Mapping[str, PriceInfo] | None = None,
 ) -> None:
     priced = sorted(
-        ((prices.get(e.card.oracle_id) or 0, e.card.name) for e in entries if e.board != "maybe"),
+        (
+            (prices.get(e.card.oracle_id) or 0, e.card.name, e.card.oracle_id)
+            for e in entries
+            if e.board != "maybe"
+        ),
         reverse=True,
     )[:10]
     console.print("\n[bold]Prezzo — 10 carte più care[/bold]")
-    for cents, card_name in priced:
-        console.print(f"  {cents / 100:>7.2f} €  {escape(card_name)}", highlight=False)
+    for cents, card_name, oracle_id in priced:
+        tag = source_tag((price_info or {}).get(oracle_id)) if price_info else ""
+        console.print(
+            f"  {cents / 100:>7.2f} €  {tag:<6} {escape(card_name)}"
+            if price_info
+            else f"  {cents / 100:>7.2f} €  {escape(card_name)}",
+            highlight=False,
+        )
 
 
 def render_report(
@@ -307,9 +353,20 @@ def render_report(
     *,
     sim_seconds: float | None = None,
     previous_label: str = "",
+    price_info: Mapping[str, PriceInfo] | None = None,
+    profile_label: str = "",
 ) -> None:
     """Every section of docs/07 §7, in order."""
-    render_header(console, name, version, note, report, report.base.price_total_cents)
+    render_header(
+        console,
+        name,
+        version,
+        note,
+        report,
+        report.base.price_total_cents,
+        estimated_total(entries, price_info) if price_info else 0,
+        profile_label,
+    )
     render_pillars(console, report, previous, cfg)
     render_drivers(console, report.drivers)
     prev_sim = (previous or {}).get("sim")
@@ -321,4 +378,4 @@ def render_report(
     render_drain(console, report, cfg.report.list_len)
     render_synergy(console, report, cfg.report.list_len)
     render_combos(console, report, prices)
-    render_price(console, entries, prices)
+    render_price(console, entries, prices, price_info)

@@ -1,4 +1,4 @@
-"""Optimizer orchestration: pool → CP-SAT → local search → full re-simulation → proposal."""
+"""Optimizer orchestration: pool → MIP solver → local search → full re-simulation → proposal."""
 
 from __future__ import annotations
 
@@ -19,12 +19,13 @@ from mtgtool.optimize.candidates import build_pool, load_user_exclude
 from mtgtool.optimize.local_search import Evaluator, Selection, local_search
 from mtgtool.optimize.model import OptimizerError, Settings, small_combos, solve
 from mtgtool.optimize.proposal import Change, pair_changes, save_proposal
+from mtgtool.optimize.solver import backend_available
 
 Progress = Callable[[str], None]
 
 
 class OptimizerUnavailableError(OptimizerError):
-    """OR-Tools is not installed on this platform (e.g. Windows ARM): use WSL (docs/10)."""
+    """The configured solver backend is not installed (OR-Tools is an optional extra)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,16 +53,21 @@ class OptimizeResult:
     combos_kept: tuple[str, ...]
     combos_lost: tuple[str, ...]
     ls_timed_out: bool
+    solver: str
 
 
-def _require_ortools() -> None:
-    try:
-        import ortools  # noqa: F401
-    except ImportError as exc:
+def _require_backend(backend: str) -> None:
+    """The configured solver backend must be importable (OR-Tools is an optional extra)."""
+    if not backend_available(backend):
         raise OptimizerUnavailableError(
-            "OR-Tools non è disponibile su questa piattaforma (es. Windows ARM): "
-            "esegui `mtgtool optimize` dentro WSL (docs/10-install.md)."
-        ) from exc
+            f"Il solver '{backend}' non è installato: "
+            + (
+                "`uv sync --extra ortools` (non disponibile su Windows ARM64) oppure "
+                '`[opt] solver = "highs"` in config'
+                if backend == "ortools"
+                else "reinstalla le dipendenze (`uv sync`)"
+            )
+        )
 
 
 def optimize_deck(
@@ -73,7 +79,7 @@ def optimize_deck(
     progress: Progress | None = None,
 ) -> OptimizeResult:
     """Run the two-phase optimization and store the proposal (docs/06)."""
-    _require_ortools()
+    _require_backend(cfg.opt.solver)
     say = progress or (lambda _msg: None)
     base = analyze(conn, cfg, deck, loaded)
     banned = load_user_exclude(resolve_path(cfg.paths.user_exclude))
@@ -82,7 +88,7 @@ def optimize_deck(
     )
     say(f"pool: {len(pool.candidates)} candidates")
     solution = solve(pool, base.entries, base.report, cfg, settings, base.context.complete)
-    say(f"CP-SAT: {solution.status} in {solution.solve_seconds:.1f} s")
+    say(f"{cfg.opt.solver}: {solution.status} in {solution.solve_seconds:.1f} s")
 
     commanders = [e.card.oracle_id for e in base.entries if e.board == "commander"]
     pool_ids = [c.oracle_id for c in pool.candidates] + commanders
@@ -201,4 +207,5 @@ def optimize_deck(
         combos_kept=tuple(kept_names),
         combos_lost=tuple(lost_names),
         ls_timed_out=result.timed_out,
+        solver=cfg.opt.solver,
     )

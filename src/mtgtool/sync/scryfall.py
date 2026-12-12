@@ -15,6 +15,7 @@ from typing import Any
 import ijson
 
 from mtgtool.config import Config
+from mtgtool.db import repo_cards
 from mtgtool.domain.parsing import COLORS, front_face_name, normalize_name
 from mtgtool.sync.http import HttpClient
 
@@ -31,6 +32,7 @@ CARD_COLUMNS = (
 PRINTING_COLUMNS = (
     "scryfall_id", "oracle_id", "set_code", "collector_number", "lang", "printed_name",
     "cardmarket_id", "tcgplayer_id", "price_eur_cents", "price_eur_foil_cents", "price_usd_cents",
+    "set_type", "image_small", "image_normal",
 )  # fmt: skip
 
 
@@ -150,6 +152,8 @@ def printing_row(obj: dict[str, Any]) -> dict[str, Any] | None:
     if oracle_id is None:
         return None
     prices = obj.get("prices") or {}
+    faces = _faces(obj)
+    images = obj.get("image_uris") or (faces[0].get("image_uris") if faces else None) or {}
     lang = str(obj.get("lang") or "en")
     return {
         "scryfall_id": str(obj["id"]),
@@ -163,6 +167,9 @@ def printing_row(obj: dict[str, Any]) -> dict[str, Any] | None:
         "price_eur_cents": _cents(prices.get("eur")),
         "price_eur_foil_cents": _cents(prices.get("eur_foil")),
         "price_usd_cents": _cents(prices.get("usd")),
+        "set_type": obj.get("set_type"),
+        "image_small": images.get("small"),
+        "image_normal": images.get("normal"),
     }
 
 
@@ -316,6 +323,7 @@ def sync_cards(
         )
         conn.commit()
         raise
+    repo_cards.rebuild_card_fts(conn)
     conn.execute(
         "UPDATE sync_run SET finished_at=?, rows=?, status='ok' WHERE run_id=?",
         (datetime.now(UTC).isoformat(), cards + printings, run_id),

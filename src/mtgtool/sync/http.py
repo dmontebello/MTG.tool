@@ -19,6 +19,7 @@ import httpx
 from mtgtool.config import Sync
 
 RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
+RETRY_AFTER_STATUSES = frozenset({429, 503})
 MARKETPLACE_SUFFIX = ":marketplace"
 CARDTRADER_HOST = "api.cardtrader.com"
 CARDTRADER_MARKETPLACE_PATH = "/api/v2/marketplace"
@@ -118,13 +119,14 @@ class HttpClient:
         params: Mapping[str, Any] | None = None,
         ttl_h: float,
         headers: Mapping[str, str] | None = None,
+        timeout_s: float | None = None,
     ) -> Any:
         """GET ``url`` and return parsed JSON, using the cache while it is fresh.
 
         ``headers`` (e.g. ``Authorization``) are sent but never cached nor part of the cache key.
         """
         key = cache_key("GET", url, params, None)
-        return self._json_request("GET", url, params, None, key, ttl_h, headers)
+        return self._json_request("GET", url, params, None, key, ttl_h, headers, timeout_s)
 
     def post_json(self, url: str, body: Any, *, ttl_h: float) -> Any:
         """POST a JSON body and return parsed JSON, using the cache while it is fresh."""
@@ -201,6 +203,7 @@ class HttpClient:
         key: str,
         ttl_h: float,
         extra_headers: Mapping[str, str] | None = None,
+        timeout_s: float | None = None,
     ) -> Any:
         path, meta_path = self._paths(url, key)
         meta = self._read_meta(meta_path)
@@ -212,7 +215,7 @@ class HttpClient:
         headers: dict[str, str] = dict(extra_headers or {})
         if have_cache and meta is not None and meta.etag:
             headers["If-None-Match"] = meta.etag
-        response = self._send_with_retry(method, url, params, body, headers)
+        response = self._send_with_retry(method, url, params, body, headers, timeout_s)
         path.parent.mkdir(parents=True, exist_ok=True)
         if response.status_code == 304 and have_cache:
             self._write_meta(
@@ -227,7 +230,7 @@ class HttpClient:
 
     def _backoff(self, attempt: int, response: httpx.Response | None) -> float:
         delay = self._s.backoff_base_s * (2**attempt)
-        if response is not None and response.status_code == 429:
+        if response is not None and response.status_code in RETRY_AFTER_STATUSES:
             retry_after = response.headers.get("Retry-After")
             if retry_after:
                 with contextlib.suppress(ValueError):
@@ -241,6 +244,7 @@ class HttpClient:
         params: Mapping[str, Any] | None,
         body: Any,
         headers: Mapping[str, str],
+        timeout_s: float | None = None,
     ) -> httpx.Response:
         last: str = "no attempt"
         for attempt in range(self._s.retries + 1):
@@ -253,6 +257,7 @@ class HttpClient:
                     params=dict(params) if params else None,
                     json=body,
                     headers=dict(headers),
+                    timeout=timeout_s if timeout_s is not None else httpx.USE_CLIENT_DEFAULT,
                 )
             except httpx.TransportError as exc:
                 last = f"{type(exc).__name__}: {exc}"

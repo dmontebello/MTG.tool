@@ -26,7 +26,7 @@ db_batch_size = 2000         # righe per executemany
 "json.edhrec.com" = 2.0
 "backend.commanderspellbook.com" = 2.0
 "api.cardtrader.com" = 15.0
-"api.cardtrader.com:marketplace" = 1.0
+"api.cardtrader.com:marketplace" = 10.0
 "data.scryfall.io" = 8.0
 "downloads.s3.cardmarket.com" = 2.0
 "json.commanderspellbook.com" = 2.0
@@ -79,10 +79,45 @@ cardtrader_max_calls = 1500
 cardmarket_field = "trend"
 cardmarket_url = "https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_1.json"
 
-[prices.cardtrader]
-condition_min = "Slightly Played"
-languages = ["en", "it"]
-exclude_foil = true
+# ------------------------------------------------- doc 11 §3 / doc 12: impostazioni utente
+# Valori predefiniti di %APPDATA%\MTGtool\settings.toml (il file utente li sovrascrive).
+[defaults]
+active_purchase_profile = "Gioco"
+
+[defaults.ui]
+theme = "system"             # "system" | "light" | "dark"
+language = "it"
+
+[defaults.sim]
+n_games_default = 5000
+live_batch = 250
+
+[defaults.images]
+enabled = true
+
+[defaults.sync]
+auto_check_days = 7
+
+[[defaults.purchase_profile]]
+name = "Gioco"
+languages = ["it", "en"]     # codici CardTrader; vuoto = qualsiasi lingua
+min_condition = "Slightly Played"
+foil = "exclude"             # "exclude" | "allow" | "only"
+allow_signed = false
+allow_altered = false
+allow_graded = false
+cardtrader_zero_only = false
+seller_countries = []        # ISO-3166 alpha-2; vuoto = qualsiasi
+exclude_set_types = ["memorabilia", "funny", "token"]
+price_strategy = "avg_cheapest"   # "min" | "avg_cheapest"
+avg_n = 3
+min_quantity = 1
+fallback = "cardmarket"      # "cardmarket" | "none"
+
+[ct]                         # doc 12 §3
+min_inclusion = 0.05         # candidati dell'ottimizzatore con inclusion >= soglia
+expansion_threshold = 5      # >= N blueprint di interesse → una chiamata per espansione
+expansion_timeout_s = 60
 
 # ------------------------------------------------------- doc 03 classificazione
 [classify]
@@ -362,6 +397,7 @@ w_gc = 0.5
 theme_keep = 0.9
 change_penalty = 200
 time_limit_s = 20
+solver = "highs"             # "highs" (default, ARM64 nativo) | "ortools" (extra opzionale)
 num_workers = 8
 ls_max_iter = 200
 ls_w_pillars = 0.02
