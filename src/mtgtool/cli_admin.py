@@ -11,9 +11,10 @@ from typing import Annotated
 import typer
 
 from mtgtool.cli_common import DbOption, JsonOption, emit_json, err, load_cfg, out
-from mtgtool.config import Config, data_dir, db_path, set_secret
+from mtgtool.config import Config, data_dir, db_path
 from mtgtool.db.connection import latest_schema_version, open_db
 from mtgtool.platform import to_local_path, windows_documents_dir
+from mtgtool.secrets import SecretsError, delete_secret, set_secret
 
 db_app = typer.Typer(help="Database maintenance.", no_args_is_help=True)
 config_app = typer.Typer(help="Local configuration and secrets.", no_args_is_help=True)
@@ -147,13 +148,30 @@ def set_token_cmd(
     name: Annotated[str, typer.Option("--name", help="Secret name.")] = DEFAULT_TOKEN_NAME,
     stdin: Annotated[bool, typer.Option("--stdin", help="Read the value from stdin.")] = False,
 ) -> None:
-    """Store a secret (default: the CardTrader token) in ``~/.config/mtgtool/secrets.env``."""
+    """Store a secret (default: the CardTrader token) in the OS credential store (keyring)."""
     value = sys.stdin.readline().strip() if stdin else typer.prompt(name, hide_input=True)
     if not value:
         err.print("[red]empty value: nothing saved[/red]")
         raise typer.Exit(code=1)
-    path = set_secret(name, value)
-    out.print(f"{name} saved in {path}", highlight=False)
+    try:
+        set_secret(name, value)
+    except SecretsError as exc:
+        err.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+    out.print(f"{name} saved in the credential store (service MTGtool)", highlight=False)
+
+
+@config_app.command("remove-token")
+def remove_token_cmd(
+    name: Annotated[str, typer.Option("--name", help="Secret name.")] = DEFAULT_TOKEN_NAME,
+) -> None:
+    """Remove a secret from the OS credential store."""
+    try:
+        removed = delete_secret(name)
+    except SecretsError as exc:
+        err.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+    out.print(f"{name} removed" if removed else f"{name} was not stored")
 
 
 def register_shortcuts(app: typer.Typer) -> None:

@@ -18,11 +18,12 @@ from mtgtool.cli_admin import config_app, db_app, register_shortcuts
 from mtgtool.cli_common import DbOption, JsonOption, emit_json, err, load_cfg, open_conn, out
 from mtgtool.cli_deck import deck_app
 from mtgtool.cli_optimize import register as register_optimize
-from mtgtool.config import Config, cache_path, get_secret, resolve_path
+from mtgtool.config import Config, cache_path, resolve_path
 from mtgtool.db import repo_cards, repo_decks
 from mtgtool.decks import versioning
 from mtgtool.decks.data import load_entries
 from mtgtool.domain.models import Card
+from mtgtool.secrets import SecretsError, get_secret
 from mtgtool.sync.cardmarket import sync_cardmarket
 from mtgtool.sync.cardtrader import TOKEN_NAME as CARDTRADER_TOKEN
 from mtgtool.sync.cardtrader import sync_cardtrader
@@ -80,7 +81,11 @@ def _sync_prices(
     except HttpError as exc:  # docs/01 §6: fall back on Scryfall prices
         err.print(f"[yellow]Cardmarket price guide unavailable ({exc}); using Scryfall.[/yellow]")
     rows["scryfall"] = f"{refresh_scryfall_quotes(conn)} printings quoted"
-    token = get_secret(CARDTRADER_TOKEN)
+    try:
+        token = get_secret(CARDTRADER_TOKEN)
+    except SecretsError as exc:
+        err.print(f"[yellow]CardTrader skipped: {exc}[/yellow]")
+        token = None
     if token:
         ct = sync_cardtrader(conn, http, cfg, token, progress)
         rows["cardtrader"] = (

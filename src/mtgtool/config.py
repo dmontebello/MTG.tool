@@ -6,7 +6,6 @@ or unknown key raises :class:`ConfigError` (no silent defaults).
 
 from __future__ import annotations
 
-import contextlib
 import dataclasses
 import os
 import sys
@@ -19,8 +18,9 @@ from typing import Any, Union, get_args, get_origin, get_type_hints
 CONFIG_ENV_VAR = "MTGTOOL_CONFIG"
 DATA_DIR_ENV_VAR = "MTGTOOL_DATA_DIR"
 APP_DIR_NAME = "mtgtool"
-SECRETS_FILE_NAME = "secrets.env"
-SECRETS_FILE_MODE = 0o600
+WINDOWS_APP_DIR = "MTGtool"
+SETTINGS_FILE_NAME = "settings.toml"
+OVERRIDE_FILE_NAME = "config.override.toml"
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -376,6 +376,67 @@ class Opt:
 
 
 @dataclass(frozen=True, slots=True)
+class PurchaseProfile:
+    """What the user is willing to buy (docs/12 §1)."""
+
+    name: str
+    languages: tuple[str, ...]
+    min_condition: str
+    foil: str
+    allow_signed: bool
+    allow_altered: bool
+    allow_graded: bool
+    cardtrader_zero_only: bool
+    seller_countries: tuple[str, ...]
+    exclude_set_types: tuple[str, ...]
+    price_strategy: str
+    avg_n: int
+    min_quantity: int
+    fallback: str
+
+
+@dataclass(frozen=True, slots=True)
+class UiSettings:
+    theme: str
+    language: str
+
+
+@dataclass(frozen=True, slots=True)
+class SimSettings:
+    n_games_default: int
+    live_batch: int
+
+
+@dataclass(frozen=True, slots=True)
+class ImageSettings:
+    enabled: bool
+
+
+@dataclass(frozen=True, slots=True)
+class SyncSettings:
+    auto_check_days: int
+
+
+@dataclass(frozen=True, slots=True)
+class UserSettings:
+    """Content of ``settings.toml`` (docs/11 §3): the packaged defaults live in ``[defaults]``."""
+
+    active_purchase_profile: str
+    ui: UiSettings
+    sim: SimSettings
+    images: ImageSettings
+    sync: SyncSettings
+    purchase_profile: tuple[PurchaseProfile, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class CardTraderCfg:
+    min_inclusion: float
+    expansion_threshold: int
+    expansion_timeout_s: float
+
+
+@dataclass(frozen=True, slots=True)
 class Config:
     paths: Paths
     sync: Sync
@@ -393,6 +454,8 @@ class Config:
     report: Report
     sim: Sim
     opt: Opt
+    defaults: UserSettings
+    ct: CardTraderCfg
 
 
 def _coerce(tp: Any, value: Any, path: str) -> Any:
@@ -412,7 +475,7 @@ def _coerce(tp: Any, value: Any, path: str) -> Any:
         }
     if origin is tuple:
         args = get_args(tp)
-        if not isinstance(value, list):
+        if not isinstance(value, list | tuple):
             raise ConfigError(f"{path}: expected an array")
         if len(args) == 2 and args[1] is Ellipsis:
             return tuple(_coerce(args[0], v, f"{path}[{i}]") for i, v in enumerate(value))
@@ -480,8 +543,26 @@ def load_config(path: str | Path | None = None) -> Config:
         raise ConfigError(f"config file not found: {file}") from exc
     except tomllib.TOMLDecodeError as exc:
         raise ConfigError(f"invalid TOML in {file}: {exc}") from exc
+    override = override_file()
+    if override.is_file():  # optional user override, deep-merged over the packaged constants
+        try:
+            with override.open("rb") as fh:
+                raw = _deep_merge(raw, tomllib.load(fh))
+        except tomllib.TOMLDecodeError as exc:
+            raise ConfigError(f"invalid TOML in {override}: {exc}") from exc
     cfg: Config = _build(Config, raw, "root")
     return cfg
+
+
+def _deep_merge(base: dict[str, Any], over: dict[str, Any]) -> dict[str, Any]:
+    """Recursive merge of tables; any other value in ``over`` replaces the one in ``base``."""
+    merged = dict(base)
+    for key, value in over.items():
+        if isinstance(value, dict) and isinstance(merged.get(key), dict):
+            merged[key] = _deep_merge(merged[key], value)
+        else:
+            merged[key] = value
+    return merged
 
 
 def project_root(config_file: Path) -> Path:
@@ -497,23 +578,48 @@ def resolve_path(cfg_path: str, config_file: Path | None = None) -> Path:
     return project_root(find_config_file(config_file)) / p
 
 
-def data_dir(cfg: Config, config_file: Path | None = None) -> Path:
-    """Where the database and cache live (docs/10 §4).
+def _windows_dir(variable: str, fallback: str) -> Path:
+    base = os.environ.get(variable)
+    return Path(base) if base else Path.home() / fallback
 
-    ``MTGTOOL_DATA_DIR`` > ``[paths] data_dir`` > ``$XDG_DATA_HOME/mtgtool`` or
-    ``~/.local/share/mtgtool`` on Linux > ``<project>/data`` (development).
+
+def data_dir(cfg: Config, config_file: Path | None = None) -> Path:
+    """Where the database, cache and images live (docs/11 §3).
+
+    ``MTGTOOL_DATA_DIR`` > ``[paths] data_dir`` > ``<project>/data`` if it exists (development
+    from the repo) > ``%LOCALAPPDATA%\\MTGtool`` on Windows > ``$XDG_DATA_HOME/mtgtool`` or
+    ``~/.local/share/mtgtool`` on Linux/macOS.
     """
     env = os.environ.get(DATA_DIR_ENV_VAR)
     if env:
         return Path(env).expanduser()
     if cfg.paths.data_dir:
         return resolve_path(cfg.paths.data_dir, config_file)
+    dev = project_root(find_config_file(config_file)) / "data"
+    if dev.is_dir():
+        return dev
+    if sys.platform == "win32":
+        return _windows_dir("LOCALAPPDATA", "AppData/Local") / WINDOWS_APP_DIR
     xdg = os.environ.get("XDG_DATA_HOME")
     if xdg:
         return Path(xdg) / APP_DIR_NAME
-    if sys.platform.startswith("linux"):
-        return Path.home() / ".local" / "share" / APP_DIR_NAME
-    return project_root(find_config_file(config_file)) / "data"
+    return Path.home() / ".local" / "share" / APP_DIR_NAME
+
+
+def settings_dir() -> Path:
+    """User settings folder: ``%APPDATA%\\MTGtool`` on Windows, ``~/.config/mtgtool`` elsewhere."""
+    if sys.platform == "win32":
+        return _windows_dir("APPDATA", "AppData/Roaming") / WINDOWS_APP_DIR
+    xdg = os.environ.get("XDG_CONFIG_HOME")
+    return (Path(xdg) if xdg else Path.home() / ".config") / APP_DIR_NAME
+
+
+def settings_file() -> Path:
+    return settings_dir() / SETTINGS_FILE_NAME
+
+
+def override_file() -> Path:
+    return settings_dir() / OVERRIDE_FILE_NAME
 
 
 def db_path(cfg: Config, config_file: Path | None = None) -> Path:
@@ -522,42 +628,3 @@ def db_path(cfg: Config, config_file: Path | None = None) -> Path:
 
 def cache_path(cfg: Config, config_file: Path | None = None) -> Path:
     return data_dir(cfg, config_file) / cfg.paths.cache_dir
-
-
-def secrets_file() -> Path:
-    """``~/.config/mtgtool/secrets.env`` (or under ``$XDG_CONFIG_HOME``)."""
-    base = os.environ.get("XDG_CONFIG_HOME")
-    root = Path(base) if base else Path.home() / ".config"
-    return root / APP_DIR_NAME / SECRETS_FILE_NAME
-
-
-def read_secrets(path: Path | None = None) -> dict[str, str]:
-    """Parse ``KEY=VALUE`` lines (``#`` comments and blank lines ignored)."""
-    file = path or secrets_file()
-    if not file.exists():
-        return {}
-    values: dict[str, str] = {}
-    for line in file.read_text(encoding="utf-8").splitlines():
-        text = line.strip()
-        if text and not text.startswith("#") and "=" in text:
-            key, _, value = text.partition("=")
-            values[key.strip()] = value.strip()
-    return values
-
-
-def get_secret(name: str, path: Path | None = None) -> str | None:
-    """Environment variable first, then the secrets file (docs/10 §4)."""
-    return os.environ.get(name) or read_secrets(path).get(name)
-
-
-def set_secret(name: str, value: str, path: Path | None = None) -> Path:
-    """Write ``name=value`` into the secrets file (permissions 600 where supported)."""
-    file = path or secrets_file()
-    file.parent.mkdir(parents=True, exist_ok=True)
-    values = read_secrets(file)
-    values[name] = value
-    body = "".join(f"{k}={v}\n" for k, v in sorted(values.items()))
-    file.write_text(body, encoding="utf-8")
-    with contextlib.suppress(OSError):  # not supported on every filesystem
-        file.chmod(SECRETS_FILE_MODE)
-    return file

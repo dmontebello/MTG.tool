@@ -84,6 +84,46 @@ condition_min = "Slightly Played"
 languages = ["en", "it"]
 exclude_foil = true
 
+# ------------------------------------------------- doc 11 §3 / doc 12: impostazioni utente
+# Valori predefiniti di %APPDATA%\MTGtool\settings.toml (il file utente li sovrascrive).
+[defaults]
+active_purchase_profile = "Gioco"
+
+[defaults.ui]
+theme = "system"             # "system" | "light" | "dark"
+language = "it"
+
+[defaults.sim]
+n_games_default = 5000
+live_batch = 250
+
+[defaults.images]
+enabled = true
+
+[defaults.sync]
+auto_check_days = 7
+
+[[defaults.purchase_profile]]
+name = "Gioco"
+languages = ["it", "en"]     # codici CardTrader; vuoto = qualsiasi lingua
+min_condition = "Slightly Played"
+foil = "exclude"             # "exclude" | "allow" | "only"
+allow_signed = false
+allow_altered = false
+allow_graded = false
+cardtrader_zero_only = false
+seller_countries = []        # ISO-3166 alpha-2; vuoto = qualsiasi
+exclude_set_types = ["memorabilia", "funny", "token"]
+price_strategy = "avg_cheapest"   # "min" | "avg_cheapest"
+avg_n = 3
+min_quantity = 1
+fallback = "cardmarket"      # "cardmarket" | "none"
+
+[ct]                         # doc 12 §3
+min_inclusion = 0.05         # candidati dell'ottimizzatore con inclusion >= soglia
+expansion_threshold = 5      # >= N blueprint di interesse → una chiamata per espansione
+expansion_timeout_s = 60
+
 # ------------------------------------------------------- doc 03 classificazione
 [classify]
 otag_base = 0.8
