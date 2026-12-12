@@ -87,3 +87,21 @@ def active_profile(settings: UserSettings, name: str | None = None) -> PurchaseP
         if profile.name == wanted:
             return profile
     raise ConfigError(f"unknown purchase profile {wanted!r}")
+
+
+def with_profile(settings: UserSettings, profile: PurchaseProfile) -> UserSettings:
+    """``settings`` with ``profile`` added, or replacing the one of the same name."""
+    kept = [p for p in settings.purchase_profile if p.name != profile.name]
+    ordered = [profile if p.name == profile.name else p for p in settings.purchase_profile]
+    profiles = ordered if len(ordered) == len(kept) + 1 else [*kept, profile]
+    return dataclasses.replace(settings, purchase_profile=tuple(profiles))
+
+
+def without_profile(settings: UserSettings, name: str) -> UserSettings:
+    """``settings`` without profile ``name`` (never the active one, never the last)."""
+    if name == settings.active_purchase_profile:
+        raise ConfigError(f"profile {name!r} is the active one: switch to another first")
+    kept = tuple(p for p in settings.purchase_profile if p.name != name)
+    if len(kept) == len(settings.purchase_profile):
+        raise ConfigError(f"unknown purchase profile {name!r}")
+    return dataclasses.replace(settings, purchase_profile=kept)

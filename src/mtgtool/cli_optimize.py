@@ -28,6 +28,8 @@ from mtgtool.optimize.local_search import Evaluator, Selection
 from mtgtool.optimize.model import OptimizerError, Settings
 from mtgtool.optimize.proposal import load_proposal, proposal_cards, set_status
 from mtgtool.optimize.run import OptimizeResult, optimize_deck
+from mtgtool.prices.profile import label
+from mtgtool.settings import active_profile, load_settings
 
 
 def _eur(cents: int) -> str:
@@ -41,6 +43,7 @@ def _render_proposal(name: str, result: OptimizeResult) -> None:
         f"(budget {_eur(result.budget_cents)} → spesa {_eur(result.spent_cents)}, "
         f"risparmio {_eur(saving)})"
     )
+    out.print(f"Prezzi: {escape(label(active_profile(load_settings(load_cfg()))))}")
     table = Table()
     for col in ("Esce", "", "Entra", "", "Motivo"):
         table.add_column(col, justify="right" if col == "" else "left")

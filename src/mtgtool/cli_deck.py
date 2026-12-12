@@ -42,8 +42,10 @@ from mtgtool.metrics.report import (
     sim_deltas,
 )
 from mtgtool.platform import ClipboardError, copy_to_clipboard, to_local_path
+from mtgtool.prices.profile import label
 from mtgtool.report_render import arrow as _arrow
 from mtgtool.report_render import render_report, render_sim_deltas
+from mtgtool.settings import active_profile, load_settings
 
 deck_app = typer.Typer(help="Decks: import, versions, statistics.", no_args_is_help=True)
 
@@ -535,6 +537,8 @@ def stats_cmd(
         previous,
         sim_seconds=result.sim_seconds,
         previous_label=f"v{parent}" if parent else "",
+        price_info=result.price_info,
+        profile_label=label(active_profile(load_settings(cfg))),
     )
 
 

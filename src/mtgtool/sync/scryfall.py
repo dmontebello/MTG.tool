@@ -31,6 +31,7 @@ CARD_COLUMNS = (
 PRINTING_COLUMNS = (
     "scryfall_id", "oracle_id", "set_code", "collector_number", "lang", "printed_name",
     "cardmarket_id", "tcgplayer_id", "price_eur_cents", "price_eur_foil_cents", "price_usd_cents",
+    "set_type",
 )  # fmt: skip
 
 
@@ -163,6 +164,7 @@ def printing_row(obj: dict[str, Any]) -> dict[str, Any] | None:
         "price_eur_cents": _cents(prices.get("eur")),
         "price_eur_foil_cents": _cents(prices.get("eur_foil")),
         "price_usd_cents": _cents(prices.get("usd")),
+        "set_type": obj.get("set_type"),
     }
 
 

@@ -13,6 +13,7 @@ from mtgtool.classify.theme import ThemeResult
 from mtgtool.config import Config, resolve_path
 from mtgtool.db import repo_combos, repo_edhrec, repo_prices
 from mtgtool.db.repo_combos import ComboInfo
+from mtgtool.db.repo_prices import PriceInfo
 from mtgtool.decks import versioning
 from mtgtool.decks.analysis import theme_for_deck
 from mtgtool.decks.data import load_entries
@@ -49,6 +50,7 @@ class Analysis:
     context: Context
     slots: Mapping[tuple[str, str], int]
     sim_seconds: float | None  # wall time of the simulation, None if skipped
+    price_info: Mapping[str, PriceInfo]  # price + source of every card (active profile)
 
 
 def run_simulation(
@@ -84,15 +86,17 @@ def analyze_cards(
 ) -> Analysis:
     """Full analysis of any card list of a deck (a saved version or a hypothetical edit)."""
     rows = list(entries) if entries is not None else load_entries(conn, cards)
-    prices = repo_prices.reference_prices(conn, cfg, [e.card.oracle_id for e in rows])
+    price_info = repo_prices.price_details(conn, cfg, [e.card.oracle_id for e in rows])
+    prices: dict[str, int | None] = {oid: i.cents for oid, i in price_info.items()}
     complete, near = repo_combos.find_combos(
         conn,
         [e.card.oracle_id for e in rows if e.board != "maybe"],
         commander_identity(rows),
     )
-    piece_prices = repo_prices.reference_prices(
+    piece_info = repo_prices.price_details(
         conn, cfg, [oid for combo in near for oid in combo.missing_ids]
     )
+    piece_prices: dict[str, int | None] = {oid: i.cents for oid, i in piece_info.items()}
     edhrec = repo_edhrec.card_stats(conn, deck["commander_slug"])
     sim: SimStats | None = None
     sim_seconds: float | None = None
@@ -123,7 +127,8 @@ def analyze_cards(
         piece_prices=piece_prices,
     )
     prices.update(piece_prices)
-    return Analysis(rows, report, prices, context, slots, sim_seconds)
+    price_info = {**piece_info, **price_info}
+    return Analysis(rows, report, prices, context, slots, sim_seconds, price_info)
 
 
 def analyze(

@@ -15,21 +15,31 @@ from rich.table import Table
 from mtgtool import __version__
 from mtgtool.classify.pipeline import classify_all, classify_one
 from mtgtool.cli_admin import config_app, db_app, register_shortcuts
-from mtgtool.cli_common import DbOption, JsonOption, emit_json, err, load_cfg, open_conn, out
+from mtgtool.cli_common import (
+    DbOption,
+    JsonOption,
+    emit_json,
+    err,
+    load_cfg,
+    open_conn,
+    out,
+)
 from mtgtool.cli_deck import deck_app
 from mtgtool.cli_optimize import register as register_optimize
+from mtgtool.cli_prices import prices_app
 from mtgtool.config import Config, cache_path, resolve_path
 from mtgtool.db import repo_cards, repo_decks
 from mtgtool.decks import versioning
 from mtgtool.decks.data import load_entries
 from mtgtool.domain.models import Card
 from mtgtool.secrets import SecretsError, get_secret
+from mtgtool.settings import load_settings
 from mtgtool.sync.cardmarket import sync_cardmarket
 from mtgtool.sync.cardtrader import TOKEN_NAME as CARDTRADER_TOKEN
 from mtgtool.sync.cardtrader import sync_cardtrader
 from mtgtool.sync.edhrec import sync_edhrec
 from mtgtool.sync.http import HttpClient, HttpError
-from mtgtool.sync.prices import consolidate, refresh_scryfall_quotes
+from mtgtool.sync.prices import compute_all_profiles, refresh_scryfall_quotes
 from mtgtool.sync.scryfall import load_game_changers, sync_cards
 from mtgtool.sync.scryfall_tags import sync_tags
 from mtgtool.sync.spellbook import deck_request_body, sync_deck_online, sync_spellbook
@@ -51,6 +61,7 @@ def _version_callback(value: bool) -> None:
 app.add_typer(deck_app, name="deck")
 app.add_typer(db_app, name="db")
 app.add_typer(config_app, name="config")
+app.add_typer(prices_app, name="prices")
 register_shortcuts(app)
 register_optimize(app, deck_app)
 
@@ -89,7 +100,8 @@ def _sync_prices(
     if token:
         ct = sync_cardtrader(conn, http, cfg, token, progress)
         rows["cardtrader"] = (
-            f"{ct.quotes} quotes from {ct.calls} calls ({ct.cards_wanted} cards wanted, "
+            f"{ct.listings} listings from {ct.calls} calls ({ct.expansion_calls} per expansion, "
+            f"{ct.cards_wanted} cards wanted, "
             f"{ct.cards_without_expansion} not sold on CardTrader"
             + (", stopped at the call limit" if ct.stopped_at_limit else "")
             + (f", {ct.skipped_currency} offers skipped: not EUR" if ct.skipped_currency else "")
@@ -100,9 +112,14 @@ def _sync_prices(
             "[yellow]CardTrader skipped: no CARDTRADER_TOKEN "
             "(set it with `mtgtool config set-token`).[/yellow]"
         )
-    summary = consolidate(conn, cfg)
-    sources = ", ".join(f"{k} {v}" for k, v in sorted(summary.by_source.items()))
-    rows["card_price"] = f"{summary.priced} priced ({sources}), {summary.unpriced} without price"
+    settings = load_settings(cfg)
+    for summary in compute_all_profiles(
+        conn, cfg, settings.purchase_profile, settings.active_purchase_profile
+    ):
+        sources = ", ".join(f"{k} {v}" for k, v in sorted(summary.by_source.items()))
+        rows[f"prices[{summary.profile}]"] = (
+            f"{summary.priced} priced ({sources}), {summary.unpriced} without price"
+        )
     return rows
 
 

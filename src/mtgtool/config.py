@@ -76,13 +76,6 @@ class Edhrec:
 
 
 @dataclass(frozen=True, slots=True)
-class CardTraderPrices:
-    condition_min: str
-    languages: tuple[str, ...]
-    exclude_foil: bool
-
-
-@dataclass(frozen=True, slots=True)
 class Prices:
     source_priority: tuple[str, ...]
     basic_land_cents: int
@@ -90,7 +83,6 @@ class Prices:
     cardtrader_max_calls: int
     cardmarket_field: str
     cardmarket_url: str
-    cardtrader: CardTraderPrices
 
 
 @dataclass(frozen=True, slots=True)

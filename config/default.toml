@@ -26,7 +26,7 @@ db_batch_size = 2000         # righe per executemany
 "json.edhrec.com" = 2.0
 "backend.commanderspellbook.com" = 2.0
 "api.cardtrader.com" = 15.0
-"api.cardtrader.com:marketplace" = 1.0
+"api.cardtrader.com:marketplace" = 10.0
 "data.scryfall.io" = 8.0
 "downloads.s3.cardmarket.com" = 2.0
 "json.commanderspellbook.com" = 2.0
@@ -78,11 +78,6 @@ missing_price_cents = 99999
 cardtrader_max_calls = 1500
 cardmarket_field = "trend"
 cardmarket_url = "https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_1.json"
-
-[prices.cardtrader]
-condition_min = "Slightly Played"
-languages = ["en", "it"]
-exclude_foil = true
 
 # ------------------------------------------------- doc 11 §3 / doc 12: impostazioni utente
 # Valori predefiniti di %APPDATA%\MTGtool\settings.toml (il file utente li sovrascrive).
