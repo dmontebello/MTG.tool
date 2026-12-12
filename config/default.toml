@@ -1,0 +1,364 @@
+# MTG.tool — tutte le costanti numeriche (AGENTS.md regola 3).
+# Ogni chiave qui DEVE esistere anche in src/mtgtool/config.py (errore se manca).
+
+[paths]
+db = "data/mtgtool.sqlite"
+cache_dir = "data/cache"
+game_changers = "config/game_changers.txt"
+roles_rules = "config/roles_rules.toml"
+overrides = "config/overrides.toml"
+user_exclude = "config/user_exclude.txt"
+
+# ---------------------------------------------------------------- doc 01 sync
+[sync]
+timeout_s = 30
+retries = 3                  # retry dopo il primo tentativo (backoff 1s, 2s, 4s)
+backoff_base_s = 1.0         # 1s, 2s, 4s
+user_agent = "MTGtool/0.1 (+https://github.com/dmontebello/MTG.tool)"
+accept = "application/json"
+download_chunk_bytes = 1048576
+db_batch_size = 2000         # righe per executemany
+
+[sync.rate_limit]            # richieste al secondo per host
+"api.scryfall.com" = 8.0
+"json.edhrec.com" = 2.0
+"backend.commanderspellbook.com" = 2.0
+"api.cardtrader.com" = 15.0
+"api.cardtrader.com:marketplace" = 1.0
+"data.scryfall.io" = 8.0
+"downloads.s3.cardmarket.com" = 2.0
+"json.commanderspellbook.com" = 2.0
+default = 2.0                # host non elencati
+
+[sync.ttl_hours]
+scryfall_bulk = 24
+tags = 168
+edhrec = 168
+spellbook = 168
+cardtrader = 24
+cardmarket = 24
+
+[scryfall]
+bulk_url = "https://api.scryfall.com/bulk-data"
+oracle_type = "oracle_cards"
+default_type = "default_cards"
+excluded_layouts = ["token", "double_faced_token", "emblem", "art_series", "planar", "scheme", "vanguard"]
+excluded_set_types = ["memorabilia"]
+face_separator = "\n//\n"    # unione oracle_text delle facce
+
+[tags]
+otags = [
+  "removal", "creature-removal", "artifact-removal", "enchantment-removal", "board-wipe", "sweeper",
+  "counterspell", "ramp", "mana-rock", "mana-dork", "land-ramp", "ritual", "cost-reducer",
+  "card-advantage", "draw", "cantrip", "tutor", "recursion", "reanimation",
+  "lifegain", "drain", "life-loss", "sacrifice-outlet", "death-trigger", "token-generator",
+  "protection", "hexproof-granter", "indestructible-granter", "extra-turn", "mass-land-denial",
+  "stax", "tax", "graveyard-hate", "fast-mana", "wincon", "burn",
+]
+
+[edhrec]
+max_themes = 8
+
+[prices]
+source_priority = ["cardtrader", "cardmarket", "scryfall"]
+basic_land_cents = 10
+missing_price_cents = 99999
+cardtrader_max_calls = 1500
+cardmarket_field = "trend"
+cardmarket_url = "https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_1.json"
+
+[prices.cardtrader]
+condition_min = "Slightly Played"
+languages = ["en", "it"]
+exclude_foil = true
+
+# ------------------------------------------------------- doc 03 classificazione
+[classify]
+otag_base = 0.8
+tutor_cmc_low = 2            # cmc <= soglia → bonus
+tutor_cheap_mult = 1.15
+removal_instant_mult = 1.1
+removal_cheap_cmc = 2
+removal_cheap_mult = 1.1
+removal_exile_mult = 1.05
+wipe_onesided_mult = 1.2
+draw_repeatable_min = 0.9
+draw_per_card = 0.25
+draw_base = 0.1
+draw_x_amount = 3            # "x cards" conta come N carte
+ramp_mana_div = 1.5
+ramp_mult_min = 0.5
+ramp_mult_max = 1.33
+fast_mana_intensity = 1.0
+fast_mana_net_min = 1
+land_intensity = 1.0
+x_amount = 2                 # "x" / "that much" in drain e lifegain
+typal_produce_weight = 1.0
+typal_consume_weight = 1.0
+
+[classify.mana_words]        # "add two mana" ecc.
+one = 1
+two = 2
+three = 3
+four = 4
+five = 5
+six = 6
+x = 1
+
+[classify.number_words]      # per draw_amount
+a = 1
+an = 1
+one = 1
+two = 2
+three = 3
+four = 4
+five = 5
+six = 6
+seven = 7
+
+[classify.tutor_scope]
+card = 1.0
+creature = 0.7
+artifact = 0.6
+enchantment = 0.6
+instant = 0.6
+sorcery = 0.6
+other = 0.5
+
+[classify.tutor_dest]
+hand = 1.0
+top = 0.8
+battlefield = 1.1
+
+[classify.removal_scope]
+permanent = 1.0
+creature = 0.8
+planeswalker = 0.8
+artifact = 0.6
+enchantment = 0.6
+damage = 0.5
+
+[classify.finisher]
+text_intensity = 0.8
+drain_repeatable_intensity = 0.6
+big_power = 6
+big_intensity = 0.5
+evasive_power = 4
+evasive_keywords = ["flying", "trample", "menace"]
+unblockable_text = "can't be blocked"
+
+# ------------------------------------------------------------------ doc 03 §7
+[theme]
+min_decks = 50
+top_k = 60
+min_mechanic_score = 0.15
+on_theme_min_inclusion = 0.10
+secondary_ratio = 0.6
+
+[theme.to_mechanic]
+"Lifegain" = "LIFEGAIN"
+"Lifedrain" = "LIFELOSS_OPP"
+"Aristocrats" = "CREATURE_DIES"
+"Tokens" = "TOKENS"
+"+1/+1 Counters" = "COUNTERS_P1"
+"Reanimator" = "GRAVEYARD_FILL"
+
+# ------------------------------------------------------------------- doc 04
+[metrics]
+sat_ref = 1.0
+mdfc_land_weight = 0.5
+rock_src_weight = 0.75
+rock_src_weight_hi = 0.5
+rock_hi_cmc = 3
+dork_src_weight = 0.5
+cheap_cmc = 2                # "cmc <= 2" per cheap ramp/draw
+draw_on_turn_one = 1
+ramp_as_mana = 0.5
+cast_exp = 0.5
+color_target = 0.90
+commander_synergy_mult = 2.0
+syn_k = 3.0
+edh_syn_ref = 0.30
+w_internal = 0.6
+w_edhrec = 0.4
+early_combo_cmc = 6
+n_opponents = 3
+karsten_base = 31.42
+karsten_per_mv = 3.13
+karsten_per_cheap = 0.28
+curve_cheap_max = 1
+curve_top_end_min = 6
+curve_low_avg = 2.6
+curve_mid_avg = 3.4
+hist_max_bucket = 7
+n_cards = 99
+hubs_top = 5
+combo_three_piece = 3
+combo_score_two_card = 1.0
+combo_score_three_piece = 0.75
+combo_score_any = 0.5
+combo_score_near = 0.25
+combo_access_base = 0.6
+combo_access_tutor = 0.4
+combo_tutor_k = 4.0
+tutor_quality_scale = 20.0
+no_sim_keep_rate = 0.85
+theme_red_k = 15.0
+drain_kill_life = 40
+drain_max_turn = 20
+
+[metrics.cast_weight_by_role]
+default = 1.0
+
+[drain]
+oneshot_rate = 0.0
+
+[drain.trigger_rate]         # eventi per giro di tavolo (l'ordine definisce il codice numerico di drain_trigger)
+ONESHOT = 0.0
+UPKEEP = 1.0
+OWN_CREATURE_DIES = 0.8
+CREATURE_DIES = 1.5
+LIFEGAIN = 1.0
+CREATURE_ETB = 1.2
+SPELLCAST = 1.5
+ATTACK = 0.7
+ACTIVATED = 2.0
+
+[pillars.consistency]
+w_tutor = 0.25
+tutor_k = 4.0
+w_draw = 0.25
+draw_k = 8.0
+w_land_ok = 0.15
+land_ok_range = 6.0
+w_keep_rate = 0.10
+w_land_drops = 0.10
+w_theme = 0.15
+
+[pillars.efficiency]
+w_curve = 0.30
+curve_ref_avg = 4.2
+curve_ref_span = 2.2
+tapped_penalty = 0.3
+w_ramp = 0.25
+ramp_k = 8.0
+w_fast_mana = 0.15
+fast_mana_k = 2.0
+w_castability = 0.30
+ritual_weight = 0.5
+
+[pillars.interaction]
+w_removal = 0.40
+removal_k = 8.0
+w_wipe = 0.20
+wipe_k = 2.5
+w_counter = 0.15
+counter_k = 4.0
+w_protection = 0.15
+protection_k = 4.0
+w_instant = 0.10
+
+[pillars.win]
+w_combo = 0.35
+w_finisher = 0.25
+finisher_k = 5.0
+w_drain = 0.25
+w_synergy = 0.15
+
+[power]
+min = 1.0
+max = 10.0
+decimals = 1
+
+[power.weights]
+consistency = 0.30
+efficiency = 0.30
+interaction = 0.15
+win = 0.25
+
+[power.severity]
+major = 0.5
+notable = 0.2
+
+[bracket]
+mld_min = 1
+gc_high = 4
+gc_mid = 1
+two_card_mid = 1
+extra_turn_mid = 2
+high = 4
+mid = 3
+low = 2
+
+[report.thresholds]
+pillar = 2.0
+power = 0.1
+avg_mv = 0.05
+castability_mean = 0.01
+price_cents = 100
+other = 0.0
+
+# ------------------------------------------------------------------- doc 05
+[sim]
+n_games = 5000
+max_turn = 10
+seed = 20261212
+draw_on_turn_one = 1
+free_mulligan = 1
+max_mulligans = 2
+commander_min_turn = 2
+use_numba = false
+hand_size = 7
+keep_min_lands = 2
+keep_max_lands = 5
+keep_ramp_cmc = 2
+
+# ------------------------------------------------------------------- doc 06
+[opt]
+min_inclusion = 0.03
+per_role_extra = 40
+cheap_cents = 300
+max_pool = 1500
+w_incl = 2.0
+w_syn = 3.0
+w_theme = 2.0
+w_internal = 1.5
+w_gc = 0.5
+theme_keep = 0.9
+change_penalty = 200
+time_limit_s = 20
+num_workers = 8
+ls_max_iter = 200
+ls_w_pillars = 0.02
+ls_w_changes = 0.05
+ls_epsilon = 0.01
+ls_out_candidates = 15
+ls_in_candidates = 30
+ls_max_pairs = 450
+max_changes_default = 20
+theme_min_inclusion = 0.05
+
+[opt.role_weight]
+FAST_MANA = 3.0
+TUTOR = 2.0
+DRAW = 1.5
+RAMP_ROCK = 1.5
+RAMP_DORK = 1.5
+RAMP_LAND = 1.5
+RAMP_RITUAL = 1.5
+REMOVAL = 1.5
+BOARD_WIPE = 1.5
+COUNTER = 1.0
+PROTECTION = 1.0
+FINISHER = 2.0
+DRAIN = 1.5
+default = 0.5
+
+[opt.quota]                  # [min, max]
+RAMP = [10, 16]
+DRAW = [8, 15]
+REMOVAL = [6, 12]
+BOARD_WIPE = [2, 5]
+TUTOR = [0, 10]
+PROTECTION = [2, 8]
+FINISHER = [2, 8]
