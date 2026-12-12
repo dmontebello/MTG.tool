@@ -10,7 +10,7 @@ from typing import Annotated, Any
 import typer
 from rich.console import Console
 
-from mtgtool.config import Config, ConfigError, load_config, resolve_path
+from mtgtool.config import Config, ConfigError, db_path, load_config
 from mtgtool.db.connection import open_db
 
 out = Console()
@@ -29,7 +29,7 @@ def load_cfg() -> Config:
 
 
 def open_conn(cfg: Config, db: Path | None, *, create: bool = True) -> sqlite3.Connection:
-    path = db if db is not None else resolve_path(cfg.paths.db)
+    path = db if db is not None else db_path(cfg)
     try:
         return open_db(path, create=create)
     except FileNotFoundError as exc:

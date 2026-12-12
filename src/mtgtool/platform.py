@@ -10,6 +10,8 @@ from pathlib import Path
 
 WINDOWS_PATH_RE = re.compile(r"^[A-Za-z]:[\\/]")
 CLIP_EXE = "/mnt/c/Windows/System32/clip.exe"
+CMD_EXE = "/mnt/c/Windows/System32/cmd.exe"
+WINDOWS_ROOT = Path("/mnt/c")
 UTF16_BOM = "\ufeff"
 
 
@@ -46,3 +48,27 @@ def copy_to_clipboard(text: str) -> None:
     except ImportError as exc:
         raise ClipboardError("install pyperclip (`uv add pyperclip`) to use --clip") from exc
     pyperclip.copy(text)
+
+
+def windows_user() -> str | None:
+    """Windows user name seen from WSL (``cmd.exe /c echo %USERNAME%``)."""
+    if not in_wsl() or not Path(CMD_EXE).exists():
+        return None
+    try:
+        result = subprocess.run(
+            [CMD_EXE, "/c", "echo %USERNAME%"],
+            capture_output=True,
+            text=True,
+            check=True,
+            cwd=str(WINDOWS_ROOT),
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    name = result.stdout.strip()
+    return name or None
+
+
+def windows_documents_dir() -> Path | None:
+    """``/mnt/c/Users/<user>/Documents`` when running in WSL."""
+    user = windows_user()
+    return WINDOWS_ROOT / "Users" / user / "Documents" if user else None

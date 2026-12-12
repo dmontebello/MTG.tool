@@ -13,9 +13,10 @@ from rich.table import Table
 
 from mtgtool import __version__
 from mtgtool.classify.pipeline import classify_all, classify_one
+from mtgtool.cli_admin import config_app, db_app, register_shortcuts
 from mtgtool.cli_common import DbOption, JsonOption, emit_json, err, load_cfg, open_conn, out
 from mtgtool.cli_deck import deck_app
-from mtgtool.config import resolve_path
+from mtgtool.config import cache_path, resolve_path
 from mtgtool.db import repo_cards
 from mtgtool.domain.models import Card
 from mtgtool.sync.http import HttpClient, HttpError
@@ -42,6 +43,9 @@ def _version_callback(value: bool) -> None:
 
 
 app.add_typer(deck_app, name="deck")
+app.add_typer(db_app, name="db")
+app.add_typer(config_app, name="config")
+register_shortcuts(app)
 
 
 @app.callback()
@@ -98,7 +102,7 @@ def sync(
         )
 
     conn = open_conn(cfg, db)
-    cache_dir = resolve_path(cfg.paths.cache_dir)
+    cache_dir = cache_path(cfg)
     http = HttpClient(cfg.sync, cache_dir, offline=reparse)
     started = time.monotonic()
 

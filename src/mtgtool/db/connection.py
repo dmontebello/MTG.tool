@@ -28,6 +28,11 @@ def _migrations() -> list[tuple[int, str]]:
     return sorted(found)
 
 
+def latest_schema_version() -> int:
+    """Highest schema version known to this build."""
+    return max([BASE_SCHEMA_VERSION, *(n for n, _ in _migrations())])
+
+
 def schema_version(conn: sqlite3.Connection) -> int:
     """Current ``PRAGMA user_version``."""
     return int(conn.execute("PRAGMA user_version").fetchone()[0])

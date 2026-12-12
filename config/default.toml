@@ -2,8 +2,9 @@
 # Ogni chiave qui DEVE esistere anche in src/mtgtool/config.py (errore se manca).
 
 [paths]
-db = "data/mtgtool.sqlite"
-cache_dir = "data/cache"
+data_dir = ""                # vuoto = automatico (MTGTOOL_DATA_DIR > ~/.local/share/mtgtool su Linux > ./data)
+db = "mtgtool.sqlite"        # relativo a data_dir
+cache_dir = "cache"          # relativo a data_dir
 game_changers = "config/game_changers.txt"
 roles_rules = "config/roles_rules.toml"
 overrides = "config/overrides.toml"

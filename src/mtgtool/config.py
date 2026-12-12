@@ -6,8 +6,10 @@ or unknown key raises :class:`ConfigError` (no silent defaults).
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import os
+import sys
 import tomllib
 import types
 from dataclasses import dataclass
@@ -15,6 +17,10 @@ from pathlib import Path
 from typing import Any, Union, get_args, get_origin, get_type_hints
 
 CONFIG_ENV_VAR = "MTGTOOL_CONFIG"
+DATA_DIR_ENV_VAR = "MTGTOOL_DATA_DIR"
+APP_DIR_NAME = "mtgtool"
+SECRETS_FILE_NAME = "secrets.env"
+SECRETS_FILE_MODE = 0o600
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -24,6 +30,7 @@ class ConfigError(Exception):
 
 @dataclass(frozen=True, slots=True)
 class Paths:
+    data_dir: str
     db: str
     cache_dir: str
     game_changers: str
@@ -458,3 +465,69 @@ def resolve_path(cfg_path: str, config_file: Path | None = None) -> Path:
     if p.is_absolute():
         return p
     return project_root(find_config_file(config_file)) / p
+
+
+def data_dir(cfg: Config, config_file: Path | None = None) -> Path:
+    """Where the database and cache live (docs/10 §4).
+
+    ``MTGTOOL_DATA_DIR`` > ``[paths] data_dir`` > ``$XDG_DATA_HOME/mtgtool`` or
+    ``~/.local/share/mtgtool`` on Linux > ``<project>/data`` (development).
+    """
+    env = os.environ.get(DATA_DIR_ENV_VAR)
+    if env:
+        return Path(env).expanduser()
+    if cfg.paths.data_dir:
+        return resolve_path(cfg.paths.data_dir, config_file)
+    xdg = os.environ.get("XDG_DATA_HOME")
+    if xdg:
+        return Path(xdg) / APP_DIR_NAME
+    if sys.platform.startswith("linux"):
+        return Path.home() / ".local" / "share" / APP_DIR_NAME
+    return project_root(find_config_file(config_file)) / "data"
+
+
+def db_path(cfg: Config, config_file: Path | None = None) -> Path:
+    return data_dir(cfg, config_file) / cfg.paths.db
+
+
+def cache_path(cfg: Config, config_file: Path | None = None) -> Path:
+    return data_dir(cfg, config_file) / cfg.paths.cache_dir
+
+
+def secrets_file() -> Path:
+    """``~/.config/mtgtool/secrets.env`` (or under ``$XDG_CONFIG_HOME``)."""
+    base = os.environ.get("XDG_CONFIG_HOME")
+    root = Path(base) if base else Path.home() / ".config"
+    return root / APP_DIR_NAME / SECRETS_FILE_NAME
+
+
+def read_secrets(path: Path | None = None) -> dict[str, str]:
+    """Parse ``KEY=VALUE`` lines (``#`` comments and blank lines ignored)."""
+    file = path or secrets_file()
+    if not file.exists():
+        return {}
+    values: dict[str, str] = {}
+    for line in file.read_text(encoding="utf-8").splitlines():
+        text = line.strip()
+        if text and not text.startswith("#") and "=" in text:
+            key, _, value = text.partition("=")
+            values[key.strip()] = value.strip()
+    return values
+
+
+def get_secret(name: str, path: Path | None = None) -> str | None:
+    """Environment variable first, then the secrets file (docs/10 §4)."""
+    return os.environ.get(name) or read_secrets(path).get(name)
+
+
+def set_secret(name: str, value: str, path: Path | None = None) -> Path:
+    """Write ``name=value`` into the secrets file (permissions 600 where supported)."""
+    file = path or secrets_file()
+    file.parent.mkdir(parents=True, exist_ok=True)
+    values = read_secrets(file)
+    values[name] = value
+    body = "".join(f"{k}={v}\n" for k, v in sorted(values.items()))
+    file.write_text(body, encoding="utf-8")
+    with contextlib.suppress(OSError):  # not supported on every filesystem
+        file.chmod(SECRETS_FILE_MODE)
+    return file
