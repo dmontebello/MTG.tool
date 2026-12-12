@@ -1,0 +1,1 @@
+# Carte che l'ottimizzatore non deve mai inserire (un nome per riga, # = commento).
