@@ -51,6 +51,7 @@ funzioni pure in `metrics/`, seed fissi, nessuna costante hardcoded (così i tes
 22. **D2** integrazione sim → pilastri (keep_rate, land_drops) e drain (onboard).
 23. **D3** numeri casuali comuni tra versioni (slot) + delta nel report (doc 04 §14).
 24. **D4** `metrics/marginal.py` + `deck marginal` + `deck edit --preview`.
+24b. **D5** fix dopo review: ordinamento marginale per Δ_base e bug di Efficiency in D' (doc 04 §13), nuova definizione di pezzo chiave e `p_combo_by_turn` (doc 05 §4–5).
 
 ## Fase E — Prezzi e ottimizzatore (risultato: `mtgtool optimize liesa --budget 200`)
 25. **E1** `sync/cardmarket.py`, `sync/cardtrader.py`, `sync/prices.py` (doc 01 §5–7).

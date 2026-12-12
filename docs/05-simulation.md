@@ -66,8 +66,15 @@ Greedy sufficiente (non serve matching ottimo).
 
 ## 4. Pezzi chiave
 
-`key = True` per: carte FINISHER con intensità ≥ 0.8, pezzi di combo complete, carte
-`hubs` (doc 04 §6.3), e carte marcate dall'utente (`mtgtool deck key <deck> "<carta>"`).
+Rev. 2026-12-12 — la definizione precedente (finisher + hub + pezzi di combo) marcava ~20 carte e
+rendeva `p_key_by_turn` ≈ 85% già al T1, inutile. Nuova definizione:
+`key = True` solo per: pezzi delle combo complete con `n_cards ≤ 3`, carte con FINISHER = 1.0, e carte
+marcate dall'utente (`mtgtool deck key`). Gli hub NON sono pezzi chiave.
+
+Nuova metrica `p_combo_by_turn[t]`: P che entro il turno t, per almeno una combo completa, tutti i
+pezzi siano in mano, in campo o nella zona di comando; un tutor in mano non ancora usato vale come
+un pezzo mancante qualsiasi (al massimo uno per tutor). Riportarla nel report ("combo assemblata
+entro T4/T6/T8") e nel delta tra versioni.
 
 ## 5. Metriche raccolte (SimStats)
 
@@ -83,6 +90,7 @@ class SimStats:
     mana_spent_ratio: float           # Σ mana speso / Σ mana disponibile, turni 1..8
     commander_cast_turn: dict         # media, mediana, P(entro turno t)
     p_key_by_turn: dict[int, float]   # P(almeno 1 pezzo chiave in mano/campo entro t)
+    p_combo_by_turn: dict[int, float] # P(una combo completa assemblata entro t), vedi §4
     onboard: dict[str, dict[int, float]]  # oracle_id → {T: P(in gioco al turno T)} per T in 1..10
     screw_rate: float                 # P(≤ 2 terre al turno 4)
     flood_rate: float                 # P(≥ 7 terre e ≤ 1 carta in mano al turno 6)
