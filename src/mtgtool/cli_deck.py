@@ -18,10 +18,13 @@ from mtgtool.decks import io_text, versioning
 from mtgtool.decks.analysis import theme_for_deck
 from mtgtool.decks.data import load_entries
 from mtgtool.decks.diff import diff_versions
+from mtgtool.decks.pipeline import analyze, ensure_stats, save_stats, to_stats
 from mtgtool.domain.models import DeckEntry, Role
 from mtgtool.domain.slugs import commander_slug
-from mtgtool.metrics.report import BaseStats, compute_base_stats, metric_deltas, recommended_quota
+from mtgtool.metrics.report import BaseStats, compute_base_stats, metric_deltas
 from mtgtool.platform import ClipboardError, copy_to_clipboard, to_local_path
+from mtgtool.report_render import arrow as _arrow
+from mtgtool.report_render import render_report
 
 deck_app = typer.Typer(help="Decks: import, versions, statistics.", no_args_is_help=True)
 
@@ -74,6 +77,24 @@ def _stats_for(
     return compute_base_stats(entries, prices, cfg), prices
 
 
+def _store_stats(conn: sqlite3.Connection, cfg: Config, name: str, version: int) -> None:
+    """Compute and cache the stats of a freshly saved version (docs/07 §4)."""
+    deck = repo_decks.get_deck(conn, name)
+    if deck is not None:
+        _power_of(conn, cfg, deck, version)
+
+
+def _power_of(
+    conn: sqlite3.Connection, cfg: Config, deck: sqlite3.Row, version: int | None
+) -> float | None:
+    """Power level of a version (cached in ``deck_version_stats``); ``None`` if not computable."""
+    try:
+        return float(ensure_stats(conn, cfg, deck, version)["power"])  # type: ignore[arg-type]
+    except Exception as exc:  # incomplete decks (--allow-invalid) may not be analysable
+        err.print(f"[dim]power of {deck['name']} v{version}: {exc}[/dim]")
+        return None
+
+
 def _fmt_eur(cents: int | None) -> str:
     return "n/d" if cents is None else f"{cents / 100:.2f} €"
 
@@ -108,6 +129,7 @@ def import_cmd(
     except versioning.VersioningError as exc:
         err.print(f"[red]{exc}[/red]")
         raise typer.Exit(code=1) from exc
+    _store_stats(conn, cfg, name, version)
     total = sum(c.qty for c in result.cards if c.board != "maybe")
     if json_:
         emit_json(
@@ -139,6 +161,7 @@ def save_cmd(
     except versioning.VersioningError as exc:
         err.print(f"[red]{exc}[/red]")
         raise typer.Exit(code=1) from exc
+    _store_stats(conn, cfg, name, version)
     out.print(f"deck [bold]{name}[/bold] v{version} saved")
 
 
@@ -161,7 +184,7 @@ def list_cmd(db: DbOption = None, json_: JsonOption = False) -> None:
                 "name": deck["name"],
                 "version": version,
                 "cards": sum(c.qty for c in loaded.meta.cards if c.board != "maybe"),
-                "power": None,
+                "power": _power_of(conn, cfg, deck, version),
                 "price_cents": total,
             }
         )
@@ -172,8 +195,9 @@ def list_cmd(db: DbOption = None, json_: JsonOption = False) -> None:
     for col in ("name", "version", "cards", "power", "price"):
         table.add_column(col, justify="left" if col == "name" else "right")
     for r in rows:
+        power = NA if r["power"] is None else f"{r['power']:.1f}"
         table.add_row(
-            r["name"], f"v{r['version']}", str(r["cards"]), NA, _fmt_eur(r["price_cents"])
+            r["name"], f"v{r['version']}", str(r["cards"]), power, _fmt_eur(r["price_cents"])
         )
     out.print(table)
 
@@ -275,8 +299,17 @@ def diff_cmd(
     deltas = metric_deltas(
         _stats_for(conn, cfg, old_entries)[0], _stats_for(conn, cfg, new_entries)[0], cfg
     )
+    deck = _deck_or_exit(conn, name)
+    old_stats, new_stats = ensure_stats(conn, cfg, deck, v1), ensure_stats(conn, cfg, deck, v2)
     if json_:
-        emit_json({"diff": asdict(diff), "metrics": [asdict(d) for d in deltas]})
+        emit_json(
+            {
+                "diff": asdict(diff),
+                "power": [old_stats["power"], new_stats["power"]],
+                "pillars": [old_stats["pillars"], new_stats["pillars"]],
+                "metrics": [asdict(d) for d in deltas],
+            }
+        )
         return
     out.print(f"[bold]{name}[/bold] v{v1} → v{v2}")
     for oid, qty in diff.removed:
@@ -289,6 +322,19 @@ def diff_cmd(
         out.print(f"[yellow]~ {names[oid]}: {a} → {b}[/yellow]", highlight=False)
     if diff.empty:
         out.print("no card changes")
+    limits = cfg.report.thresholds
+    power_delta = float(new_stats["power"]) - float(old_stats["power"])  # type: ignore[arg-type]
+    out.print(
+        f"Power {old_stats['power']} → {new_stats['power']} "
+        f"{_arrow(power_delta, limits.power)} ({power_delta:+.1f})"
+    )
+    for pillar in ("Consistency", "Efficiency", "Interaction", "Win"):
+        before = float(old_stats["pillars"][pillar])  # type: ignore[index]
+        after = float(new_stats["pillars"][pillar])  # type: ignore[index]
+        out.print(
+            f"  {pillar:<12} {before:5.1f} → {after:5.1f} {_arrow(after - before, limits.pillar)}"
+            f" ({after - before:+.1f})"
+        )
     table = Table(title="metric deltas")
     for col in ("metric", "v" + str(v1), "v" + str(v2), "delta", ""):
         table.add_column(col, justify="left" if col == "metric" else "right")
@@ -317,7 +363,7 @@ def sparkline(values: list[float]) -> str:
 
 @deck_app.command("history")
 def history_cmd(name: NAME, db: DbOption = None, json_: JsonOption = False) -> None:
-    """Versions with note and price (power/sparkline arrive with the full report, phase C)."""
+    """Versions with note, power and price, with sparklines."""
     cfg = load_cfg()
     conn = open_conn(cfg, db, create=False)
     deck = _deck_or_exit(conn, name)
@@ -330,7 +376,7 @@ def history_cmd(name: NAME, db: DbOption = None, json_: JsonOption = False) -> N
         )
         rows.append(
             {"version": v["version"], "created_at": v["created_at"][:16], "note": v["note"],
-             "power": None, "price_cents": total}
+             "power": _power_of(conn, cfg, deck, v["version"]), "price_cents": total}
         )  # fmt: skip
     if json_:
         emit_json(rows)
@@ -339,12 +385,14 @@ def history_cmd(name: NAME, db: DbOption = None, json_: JsonOption = False) -> N
     for col in ("version", "date", "note", "power", "price"):
         table.add_column(col)
     for r in rows:
+        power = NA if r["power"] is None else f"{r['power']:.1f}"
         table.add_row(
-            f"v{r['version']}", r["created_at"], r["note"], NA, _fmt_eur(r["price_cents"])
+            f"v{r['version']}", r["created_at"], r["note"], power, _fmt_eur(r["price_cents"])
         )
     out.print(table)
-    prices_series = [r["price_cents"] / 100 for r in rows]
-    out.print(f"price trend: {sparkline(prices_series)}")
+    powers = [r["power"] for r in rows if r["power"] is not None]
+    out.print(f"power: {sparkline(powers)}")
+    out.print(f"price: {sparkline([r['price_cents'] / 100 for r in rows])}")
 
 
 # ------------------------------------------------------------------------ theme
@@ -384,97 +432,6 @@ def theme_cmd(
 
 
 # ------------------------------------------------------------------------ stats
-def _bar(value: int, peak: int, width: int = 24) -> str:
-    return "█" * (round(value / peak * width) if peak else 0)
-
-
-def render_stats(
-    name: str,
-    meta_version: int,
-    note: str,
-    entries: list[DeckEntry],
-    stats: BaseStats,
-    prices: dict[str, int | None],
-    cfg: Config,
-) -> None:
-    """Phase-B report. Sections that need later phases print ``n/d`` with the phase."""
-    gc = f" · {len(stats.game_changers)} Game Changer" if stats.game_changers else ""
-    out.print(f"[bold]{name}[/bold] v{meta_version} — {note or '(no note)'}")
-    out.print(
-        f"Commander: {', '.join(stats.commanders)} · identity {''.join(stats.identity) or 'C'}{gc}"
-    )
-    missing = f" ({len(stats.price_missing)} without price)" if stats.price_missing else ""
-    out.print(f"Power: {NA} (fase C) · Bracket: {NA} (fase C) · Tema: {NA} (fase C)")
-    out.print(f"Prezzo totale: {_fmt_eur(stats.price_total_cents)}{missing}")
-    out.print("\n[bold]Pilastri / Motivazioni / Come gira (sim)[/bold]: " + NA + " (fasi C–D)")
-
-    l = stats.lands  # noqa: E741
-    out.print("\n[bold]Mana[/bold]")
-    out.print(
-        f"  terre {l.land_count:g} (base {l.basic_count}, non base {l.nonbasic_count}, "
-        f"bicolor {l.multicolor_land_count}, tappate {l.tapped_land_count}, "
-        f"utility {l.utility_land_count})"
-    )
-    out.print(f"  consigliate {l.l_rec:g} · delta {l.land_delta:+g}")
-    rec = stats.castability.recommended_sources
-    for col, have in l.sources.items():
-        wanted = rec.get(col, {})
-        out.print(
-            f"  fonti {col}: {have:.1f} (consigliate 1/2/3 pip: "
-            f"{wanted.get(1, '-')}/{wanted.get(2, '-')}/{wanted.get(3, '-')})"
-        )
-    cast = stats.castability
-    out.print(f"  castabilità media {cast.castability_mean:.3f}", highlight=False)
-    if cast.commander_on_curve is not None:
-        out.print(f"  commander in curva {cast.commander_on_curve:.3f}")
-    for card_name, value in cast.least_castable:
-        out.print(f"    meno castabile: {card_name} ({value:.2f})", highlight=False)
-
-    c = stats.curve
-    out.print(
-        f"\n[bold]Curva[/bold] — media {c.avg_mv:.2f} · mediana {c.median_mv:g} · {c.curve_label}"
-    )
-    peak = max(c.histogram, default=0)
-    for i, n in enumerate(c.histogram):
-        label = f"{i}+" if i == len(c.histogram) - 1 else str(i)
-        out.print(f"  {label:>2} {_bar(n, peak)} {n}")
-
-    table = Table(title="Ruoli")
-    for col in ("ruolo", "n", "efficace", "quota"):
-        table.add_column(col, justify="left" if col == "ruolo" else "right")
-    for role, rc in sorted(stats.roles.items(), key=lambda kv: -kv[1].eff):
-        quota = recommended_quota(role, cfg)
-        table.add_row(
-            role,
-            str(rc.count),
-            f"{rc.eff:.1f}",
-            "-" if quota is None else f"{quota[0]:g}-{quota[1]:g}",
-        )
-    out.print(table)
-    ramp_quota = recommended_quota("RAMP", cfg)
-    out.print(
-        f"  RAMP totale: {stats.ramp.count} (efficace {stats.ramp.eff:.1f}), quota "
-        + ("-" if ramp_quota is None else f"{ramp_quota[0]:g}-{ramp_quota[1]:g}")
-    )
-
-    t = stats.tutors
-    out.print(f"\n[bold]Tutor[/bold] — {t.tutor_count} · qualità {t.tutor_quality:.1f}/20")
-    for tname, intensity, scope, dest in t.tutors:
-        out.print(f"  {tname} ({intensity:.2f}, scope {scope:g}, dest {dest:g})", highlight=False)
-    i = stats.interaction
-    counts = ", ".join(f"{k} {v}" for k, v in i.counts.items())
-    out.print(f"[bold]Interazione[/bold] — {counts} · istantanea {i.instant_ratio:.0%}")
-    out.print(f"[bold]Drain / Sinergia / Combo[/bold]: {NA} (fase C)")
-
-    priced = sorted(
-        ((prices.get(e.card.oracle_id) or 0, e.card.name) for e in entries if e.board != "maybe"),
-        reverse=True,
-    )[:10]
-    out.print("\n[bold]Prezzo — 10 carte più care[/bold]")
-    for cents, card_name in priced:
-        out.print(f"  {cents / 100:>7.2f} €  {card_name}", highlight=False)
-
-
 @deck_app.command("stats")
 def stats_cmd(
     name: NAME,
@@ -483,14 +440,20 @@ def stats_cmd(
     db: DbOption = None,
     json_: JsonOption = False,
 ) -> None:
-    """Deck report (phase B: curve, mana, castability, roles, tutors, interaction, price)."""
+    """Full deck report: pillars, power, drivers, theme, mana, roles, drain, synergy, combos."""
     cfg = load_cfg()
     conn = open_conn(cfg, db, create=False)
-    _deck, loaded, entries = _load(conn, name, version)
-    stats, prices = _stats_for(conn, cfg, entries)
+    deck, loaded, entries = _load(conn, name, version)
+    rows, report, prices = analyze(conn, cfg, deck, loaded, entries)
+    stats = to_stats(report, rows)
+    save_stats(conn, deck["deck_id"], loaded.meta.version, stats)
     if json_:
         emit_json({"deck": name, "version": loaded.meta.version, "stats": asdict(stats)})
         return
     if not no_sim:
         err.print("[dim]simulation arrives in phase D: showing the --no-sim report[/dim]")
-    render_stats(name, loaded.meta.version, loaded.meta.note, entries, stats, prices, cfg)
+    parent = loaded.meta.parent_version
+    previous = ensure_stats(conn, cfg, deck, parent) if parent else None
+    render_report(
+        out, name, loaded.meta.version, loaded.meta.note, rows, report, prices, cfg, previous
+    )
