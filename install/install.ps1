@@ -50,7 +50,7 @@ function Write-Step([int]$Number, [string]$Text) {
 
 function Invoke-Wsl {
     <# Esegue wsl.exe e restituisce ExitCode/Text/Lines. -Unicode per i comandi di gestione (UTF-16). #>
-    param([string[]]$WslArgs, [switch]$Unicode, [switch]$Echo)
+    param([string[]]$WslArgs, [switch]$Unicode, [switch]$Echo, [string]$InputText)
     $prevEncoding = [Console]::OutputEncoding
     $prevPreference = $ErrorActionPreference
     $lines = @()
@@ -59,7 +59,8 @@ function Invoke-Wsl {
         $ErrorActionPreference = 'Continue'
         if ($Unicode) { [Console]::OutputEncoding = [Text.Encoding]::Unicode }
         else { [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false) }
-        $lines = @(& wsl.exe @WslArgs 2>&1 | ForEach-Object {
+        $source = if ($PSBoundParameters.ContainsKey('InputText')) { , $InputText } else { , @() }
+        $lines = @($source | & wsl.exe @WslArgs 2>&1 | ForEach-Object {
                 $line = ("$_" -replace "`0", '').TrimEnd("`r")
                 if ($Echo -and $line.Trim()) { Write-Host "    $line" -ForegroundColor DarkGray }
                 $line
@@ -118,7 +119,7 @@ function Invoke-Shim([string[]]$ShimArgs) {
     $prevPreference = $ErrorActionPreference
     try {
         $ErrorActionPreference = 'Continue'
-        & $ShimPath @ShimArgs
+        & $ShimPath @ShimArgs | Out-Host   # l'output non deve finire nel valore restituito
         return $LASTEXITCODE
     }
     finally { $ErrorActionPreference = $prevPreference }
@@ -199,14 +200,21 @@ function Install-DistroViaImport {
 function Step-Provision {
     Write-Step 4 'Provisioning della distro'
     New-Item -ItemType Directory -Force -Path $InstallRoot | Out-Null
-    # copia con fine riga LF (il repo Windows puo' avere CRLF) e la lancia come root
-    $source = Join-Path $PSScriptRoot 'provision.sh'
-    $script = Join-Path $InstallRoot 'provision.sh'
-    $content = [IO.File]::ReadAllText($source) -replace "`r`n", "`n"
-    [IO.File]::WriteAllText($script, $content, (New-Object Text.UTF8Encoding($false)))
+    # Lo script viene passato via stdin (con fine riga LF) e salvato DENTRO la distro: nessuna
+    # dipendenza da cartelle Windows (es. %LOCALAPPDATA% puo' essere virtualizzata) ne' da CRLF.
+    $content = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'provision.sh')) -replace "`r`n", "`n"
+    $remoteScript = '/tmp/mtgtool-provision.sh'
+    $prevEncoding = $OutputEncoding
+    $OutputEncoding = New-Object Text.UTF8Encoding($false)
+    try {
+        $copy = Invoke-Wsl -WslArgs @('-d', $DistroName, '-u', 'root', '-e', 'sh', '-c', "cat > $remoteScript") -InputText $content
+    }
+    finally { $OutputEncoding = $prevEncoding }
+    if ($copy.ExitCode -ne 0) { throw "copia di provision.sh nella distro fallita: $($copy.Text)" }
+    # la pipeline di Windows PowerShell 5.1 aggiunge un CR finale: lo tolgo dentro la distro
+    $null = Invoke-Wsl -WslArgs @('-d', $DistroName, '-u', 'root', '-e', 'sed', '-i', 's/\r$//', $remoteScript)
     $repoWsl = ConvertTo-WslPath $RepoRoot
-    $scriptWsl = ConvertTo-WslPath $script
-    $r = Invoke-Wsl -WslArgs @('-d', $DistroName, '-u', 'root', '-e', 'bash', $scriptWsl, $repoWsl) -Echo
+    $r = Invoke-Wsl -WslArgs @('-d', $DistroName, '-u', 'root', '-e', 'bash', $remoteScript, $repoWsl) -Echo
     if ($r.ExitCode -ne 0) { throw "provision.sh fallito (codice $($r.ExitCode))" }
     # wsl.conf (utente predefinito, interop) si applica al riavvio della distro
     $null = Invoke-Wsl -WslArgs @('--terminate', $DistroName) -Unicode
@@ -278,7 +286,7 @@ function Invoke-Uninstall {
         if ($r.ExitCode -ne 0) { throw "wsl --unregister fallito: $($r.Text)" }
     }
     Remove-Item -Force -ErrorAction SilentlyContinue $ShimPath
-    Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $WslDir, (Join-Path $InstallRoot 'provision.sh')
+    Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $WslDir
     $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
     if ($userPath) {
         $kept = $userPath.Split(';') | Where-Object { $_ -and ($_.TrimEnd('\') -ine $BinDir) }

@@ -30,3 +30,11 @@ Formato: `- [ ] (doc §) domanda — stato / decisione`.
 - [ ] (04 §2, B4) `L_rec = 31.42 + 3.13·avg_mv − 0.28·cheap_ramp_draw` dà 38.8 terre per un mazzo con avg_mv 3.25 (formula applicata alla lettera, tarabile in `[metrics]`): verificare che i coefficienti siano quelli intesi.
 - [ ] (07 §6, B3) `deck history`: la sparkline del power arriva con la fase C; per ora mostra la tendenza del prezzo.
 - [ ] (07 §6, B3) `deck diff` mostra i delta delle sole metriche di fase B (avg_mv, terre, castabilità, ramp, tutor, interazione, prezzo).
+- [x] (10 §3) `wsl --install Ubuntu-24.04 --name … --location … --no-launch` funziona con WSL 3.0.5.0 (testato su Windows 11 ARM, I5): la distro risulta registrata e WSL2. Il fallback export/import è implementato ma NON testato.
+- [ ] (10 §5) `--clip` da WSL via `clip.exe` (UTF-16LE con BOM) non è stato provato nell'I5: da verificare con accenti.
+- [ ] (10 §4, I2) Differenze rispetto al doc, da confermare: `runuser -l mtg -c` al posto di `sudo -u` (sudo non è garantito nella distro minimale); `provision.sh` scrive `/etc/mtgtool-distro` (usato da `-Uninstall` per non eliminare distro altrui); dopo il provisioning l'installer esegue `wsl --terminate` per applicare `wsl.conf`.
+- [ ] (10 §5, I3) Lo shim passa `-u mtg` (non nel doc) così funziona anche prima del riavvio della distro, e termina con `exit /b %ERRORLEVEL%`.
+- [ ] (10 §3, I3) `provision.sh` viene passato a WSL via stdin (copia in `/tmp` della distro) invece che da `/mnt/c/...`: evita problemi di CRLF e cartelle `%LOCALAPPDATA%` virtualizzate (es. app in sandbox/MSIX). Con PowerShell 5.1 la pipeline aggiunge un CR finale, rimosso con `sed`.
+- [ ] (10 §3, I3) Il testo di `wsl --status` è localizzato (it-IT): la versione predefinita non viene letta in modo affidabile, quindi `wsl --set-default-version 2` si esegue sempre (idempotente).
+- [ ] (10 §3, I3) Il ramo "WSL assente" (elevazione, `--install --no-distribution`, RunOnce, riavvio) è implementato ma non testato: WSL era già presente.
+- [ ] (10 §7, I4) `mtgtool backup`/`restore` sono alias di `mtgtool db backup`/`db restore`. La cartella Documenti di default è `/mnt/c/Users/<user>/Documents`; con OneDrive "Documenti" ridiretti il backup finisce comunque in quel percorso (non quello reale): da verificare.
