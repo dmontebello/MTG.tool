@@ -65,7 +65,7 @@ def _render_proposal(name: str, result: OptimizeResult) -> None:
     if not (result.combos_kept or result.combos_lost):
         out.print("Combo mantenute: il mazzo di partenza non ha combo complete fino a 3 carte")
     out.print(
-        f"[dim]solver CP-SAT {result.solver_seconds:.1f} s · ricerca locale "
+        f"[dim]solver {result.solver} {result.solver_seconds:.1f} s · ricerca locale "
         f"{result.search_seconds:.1f} s{' (limite di tempo)' if result.ls_timed_out else ''} "
         f"({result.iterations} iterazioni, obiettivo "
         f"{result.start_score:.2f} → {result.end_score:.2f}) · "

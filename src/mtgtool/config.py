@@ -357,6 +357,7 @@ class Opt:
     theme_keep: float
     change_penalty: int
     time_limit_s: float
+    solver: str
     num_workers: int
     ls_max_iter: int
     ls_w_pillars: float

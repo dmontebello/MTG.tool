@@ -362,6 +362,7 @@ w_gc = 0.5
 theme_keep = 0.9
 change_penalty = 200
 time_limit_s = 20
+solver = "highs"             # "highs" (default, ARM64 nativo) | "ortools" (extra opzionale)
 num_workers = 8
 ls_max_iter = 200
 ls_w_pillars = 0.02

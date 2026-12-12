@@ -9,12 +9,17 @@ dependencies = [
     "httpx>=0.27",
     "pydantic>=2.7",
     "numpy>=2.0",
-    "ortools>=9.10; sys_platform != 'win32' or platform_machine != 'ARM64'",  # no wheel for win-arm64
     "rich>=13",
     "ijson>=3.3",
+    "highspy>=1.11",  # MIP solver of the optimizer: wheels for win-arm64 and win-amd64
+    "keyring>=25",  # CardTrader token in the Windows Credential Manager
 ]
 
 [project.optional-dependencies]
+# Alternative optimizer backend (CP-SAT). No wheel for Windows ARM64: never in the ARM64 build.
+ortools = [
+    "ortools>=9.10",
+]
 # Web UI (milestone M7)
 web = [
     "fastapi>=0.111",

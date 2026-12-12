@@ -1,16 +1,14 @@
-"""CP-SAT model of the budget optimizer with automatic relaxations (docs/06 §4).
+"""MIP model of the budget optimizer with automatic relaxations (docs/06 §4).
 
-OR-Tools has no wheel for Windows ARM: this module is imported lazily and only runs where the
-``ortools`` package is installed (Linux, macOS, WSL2).
+The model is built backend-independently (:mod:`mtgtool.optimize.solver`): HiGHS by default,
+OR-Tools CP-SAT if installed and selected with ``[opt] solver``.
 """
 
 from __future__ import annotations
 
 import math
-import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
 
 from mtgtool.config import Config
 from mtgtool.db.repo_combos import ComboInfo
@@ -20,6 +18,8 @@ from mtgtool.metrics.assemble import FullReport
 from mtgtool.metrics.common import main_entries
 from mtgtool.metrics.lands import source_weight
 from mtgtool.optimize.candidates import Candidate, Pool
+from mtgtool.optimize.solver import MipModel
+from mtgtool.optimize.solver import solve as solve_mip
 
 SCALE = 10  # coefficients on 1/10 of a point (quotas, colour sources)
 VALUE_SCALE = 1000  # V_c = round(1000 * v_c)
@@ -105,119 +105,96 @@ def _build_and_solve(
     combos: Sequence[ComboInfo] = (),
     cost_only: bool = False,
 ) -> tuple[str, Solution | None, int]:
-    """Solve once. ``active`` lists the optional constraint groups still enforced."""
-    from ortools.sat.python import cp_model  # lazy: not installable on Windows ARM
-
+    """Build the MIP of docs/06 §4 and solve it. ``active``: optional constraint groups enforced."""
     opt = cfg.opt
-    model = cp_model.CpModel()
-    x = {c.oracle_id: model.NewBoolVar(f"x_{i}") for i, c in enumerate(pool.candidates)}
-    y = {b.color: model.NewIntVar(0, MAX_BASIC_COPIES, f"y_{b.color}") for b in pool.basics}
-    by_id: dict[str, Candidate] = {c.oracle_id: c for c in pool.candidates}
-    base_ids = [c.oracle_id for c in pool.candidates if c.in_base]
+    model = MipModel()
+    cands = list(pool.candidates)
+    x = {c.oracle_id: model.add_binary(f"x_{i}") for i, c in enumerate(cands)}
+    y = {
+        b.color: model.add_var(f"y_{b.color}", 0, MAX_BASIC_COPIES, integer=True)
+        for b in pool.basics
+    }
+    by_id: dict[str, Candidate] = {c.oracle_id: c for c in cands}
+    base_ids = [c.oracle_id for c in cands if c.in_base]
+    cost_terms = {x[o]: float(by_id[o].price_cents) for o in x}
+    cost_terms.update({y[b.color]: float(b.price_cents) for b in pool.basics})
 
-    model.Add(sum(x.values()) + sum(y.values()) == cfg.metrics.n_cards)  # (1)
+    count_terms = {**dict.fromkeys(x.values(), 1.0), **dict.fromkeys(y.values(), 1.0)}
+    model.add_row(count_terms, cfg.metrics.n_cards, cfg.metrics.n_cards)  # (1)
     if not cost_only:  # the minimum-cost estimate must not be capped by the budget itself
-        model.Add(  # (2)
-            sum(by_id[o].price_cents * v for o, v in x.items())
-            + sum(b.price_cents * y[b.color] for b in pool.basics)
-            <= settings.budget_cents - pool.commander_price_cents
-        )
-    for c in pool.candidates:  # (3)
+        model.add_row(cost_terms, hi=settings.budget_cents - pool.commander_price_cents)  # (2)
+    for c in cands:  # (3)
         if c.locked:
-            model.Add(x[c.oracle_id] == 1)
-    if "changes" in active:  # (4)
-        model.Add(sum(1 - x[o] for o in base_ids) <= max_changes)
+            model.add_row({x[c.oracle_id]: 1.0}, lo=1.0)
+    if "changes" in active:  # (4)  Σ(1−x) ≤ max_changes  ⇔  Σ x ≥ |V0| − max_changes
+        model.add_row({x[o]: 1.0 for o in base_ids}, lo=len(base_ids) - max_changes)
     l_rec = report.base.lands.l_rec  # (5)
-    lands = sum(x[c.oracle_id] for c in pool.candidates if c.entry.card.is_land) + sum(y.values())
-    model.Add(lands >= math.floor(l_rec) - 1)
-    model.Add(lands <= math.ceil(l_rec) + 1)
+    land_terms = {x[c.oracle_id]: 1.0 for c in cands if c.entry.card.is_land}
+    land_terms.update(dict.fromkeys(y.values(), 1.0))
+    model.add_row(land_terms, math.floor(l_rec) - 1, math.ceil(l_rec) + 1)
     if "quotas" in active:  # (6)
         for key, (low, high) in quota_bounds(cfg, entries).items():
             roles = _quota_roles(key)
-            total = sum(_coefficient(c.entry, roles) * x[c.oracle_id] for c in pool.candidates)
-            model.Add(total >= low)
-            model.Add(total <= high)
-    on_theme = [c for c in pool.candidates if c.on_theme]
+            terms = {x[c.oracle_id]: float(_coefficient(c.entry, roles)) for c in cands}
+            model.add_row(terms, low, high)
     if "theme" in active and settings.keep_theme and report.theme.primary:  # (7)
-        model.Add(
-            sum(x[c.oracle_id] for c in on_theme)
-            >= math.ceil(opt.theme_keep * report.theme.n_on_theme)
-        )
+        floor = math.ceil(opt.theme_keep * report.theme.n_on_theme)
+        model.add_row({x[c.oracle_id]: 1.0 for c in cands if c.on_theme}, lo=floor)
     if "sources" in active:  # (8)
-        minimum = recommended_minimums(entries, report)
-        for color, need in minimum.items():
-            terms = sum(
-                round(SCALE * source_weight(c.entry, cfg.metrics)) * x[c.oracle_id]
-                for c in pool.candidates
+        for color, need in recommended_minimums(entries, report).items():
+            terms = {
+                x[c.oracle_id]: float(round(SCALE * source_weight(c.entry, cfg.metrics)))
+                for c in cands
                 if color in c.entry.card.produced_mana
-            )
-            terms = terms + sum(SCALE * y[b.color] for b in pool.basics if b.color == color)
-            model.Add(terms >= SCALE * need)
+            }
+            terms.update({y[b.color]: float(SCALE) for b in pool.basics if b.color == color})
+            model.add_row(terms, lo=SCALE * need)
     if settings.max_bracket is not None:  # (9)
-        gc = sum(x[c.oracle_id] for c in pool.candidates if c.entry.card.is_game_changer)
+        gc = {x[c.oracle_id]: 1.0 for c in cands if c.entry.card.is_game_changer}
         if settings.max_bracket <= GC_LIMIT_BRACKET_3:
-            model.Add(gc <= GC_LIMIT_BRACKET_3)
-            for c in pool.candidates:
+            model.add_row(gc, hi=GC_LIMIT_BRACKET_3)
+            for c in cands:
                 if c.entry.intensity(Role.MASS_LAND_DENIAL) > 0:
-                    model.Add(x[c.oracle_id] == 0)
+                    model.add_row({x[c.oracle_id]: 1.0}, hi=0.0)
         if settings.max_bracket <= 2:
-            model.Add(gc == 0)
-            model.Add(
-                sum(
-                    x[c.oracle_id]
-                    for c in pool.candidates
-                    if c.entry.intensity(Role.EXTRA_TURN) > 0
-                )
-                <= 1
-            )
-    kept = _combo_terms(model, x, combos, entries) if not cost_only else []
+            model.add_row(gc, hi=0.0)
+            turns = {x[c.oracle_id]: 1.0 for c in cands if c.entry.intensity(Role.EXTRA_TURN) > 0}
+            model.add_row(turns, hi=1.0)
+    kept = [] if cost_only else _combo_terms(model, x, combos, entries)
     if kept and "combo" in active and not settings.allow_break_combo:  # (10)
-        model.Add(sum(kept) >= 1)
-    value = {c.oracle_id: round(VALUE_SCALE * c.value) for c in pool.candidates}
+        model.add_row(dict.fromkeys(kept, 1.0), lo=1.0)
     if cost_only:
-        model.Minimize(
-            sum(by_id[o].price_cents * v for o, v in x.items())
-            + sum(b.price_cents * y[b.color] for b in pool.basics)
-        )
+        model.set_objective({i: -c for i, c in cost_terms.items()})  # minimize the cost
+        offset = 0.0
     else:
-        model.Maximize(
-            sum(value[o] * v for o, v in x.items())
-            - opt.change_penalty * sum(1 - x[o] for o in base_ids)
-            + opt.w_combo_kept * sum(kept)
-        )
-    solver = cp_model.CpSolver()
-    # Deterministic search: same input and seed give the same proposal (docs/06 §7).
-    solver.parameters.max_deterministic_time = float(opt.time_limit_s)
-    solver.parameters.max_time_in_seconds = float(opt.time_limit_s) * WALL_FACTOR
-    solver.parameters.num_search_workers = opt.num_workers
-    solver.parameters.interleave_search = True
-    solver.parameters.random_seed = cfg.sim.seed % MAX_SEED
-    started = time.perf_counter()
-    status = solver.Solve(model)
-    elapsed = time.perf_counter() - started
-    name = solver.StatusName(status)
-    if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-        return name, None, 0
+        # maximize Σ V_c x − penalty·Σ_{V0}(1−x) + w·Σ z; the constant −penalty·|V0| is kept apart
+        obj = {x[c.oracle_id]: float(round(VALUE_SCALE * c.value)) for c in cands}
+        for o in base_ids:
+            obj[x[o]] += opt.change_penalty
+        obj.update(dict.fromkeys(kept, float(opt.w_combo_kept)))
+        model.set_objective(obj)
+        offset = -float(opt.change_penalty * len(base_ids))
+    result = solve_mip(model, time_limit_s=opt.time_limit_s, seed=cfg.sim.seed, backend=opt.solver)
+    if not result.usable:
+        return result.status, None, 0
     if cost_only:
-        return name, None, int(solver.ObjectiveValue())
-    chosen = tuple(sorted(o for o, v in x.items() if solver.Value(v)))
+        return result.status, None, round(-result.objective)
+    chosen = tuple(sorted(o for o, i in x.items() if result.values[i] > 0.5))
     return (
-        name,
+        result.status,
         Solution(
             cards=chosen,
-            basics={b.color: int(solver.Value(y[b.color])) for b in pool.basics},
-            objective=int(solver.ObjectiveValue()),
-            status=name,
+            basics={b.color: round(result.values[y[b.color]]) for b in pool.basics},
+            objective=round(result.objective + offset),
+            status=result.status,
             relaxed=(),
             max_changes_used=max_changes,
-            solve_seconds=elapsed,
+            solve_seconds=result.seconds,
         ),
         0,
     )
 
 
-WALL_FACTOR = 5  # wall-clock safety cap relative to the deterministic time limit
-MAX_SEED = 2**31 - 1
 RELAX_LABELS = {
     "theme": "tema (7)",
     "quotas": "quote per ruolo (6)",
@@ -233,18 +210,21 @@ def small_combos(combos: Sequence[ComboInfo]) -> list[ComboInfo]:
 
 
 def _combo_terms(
-    model: Any, x: Mapping[str, Any], combos: Sequence[ComboInfo], entries: Sequence[DeckEntry]
-) -> list[Any]:
+    model: MipModel,
+    x: Mapping[str, int],
+    combos: Sequence[ComboInfo],
+    entries: Sequence[DeckEntry],
+) -> list[int]:
     """``z_k`` variables: 1 only if every non-commander piece of combo ``k`` is in the deck."""
     commanders = {e.card.oracle_id for e in entries if e.board == "commander"}
-    terms: list[Any] = []
+    terms: list[int] = []
     for index, combo in enumerate(combos):
         pieces = [o for o in combo.piece_ids if o not in commanders]
         if any(o not in x for o in pieces):
             continue  # a piece is not in the pool (banned/unpriced): the combo cannot be kept
-        z = model.NewBoolVar(f"z_{index}")
+        z = model.add_binary(f"z_{index}")
         for oid in pieces:
-            model.AddImplication(z, x[oid])
+            model.add_row({z: 1.0, x[oid]: -1.0}, hi=0.0)  # z ≤ x_piece
         terms.append(z)
     return terms
 
