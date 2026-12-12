@@ -253,6 +253,11 @@ Input: mazzo (oracle_id del main), `commander_slug`.
 3. **Punteggio tema del mazzo**:
    `S(T) = Σ_{c ∈ mazzo} w(c,T) / Σ_{c ∈ top_K(T)} w(c,T)` con `K = 60`
    (normalizza: 1.0 = il mazzo contiene le 60 carte più rappresentative del tema).
+   **Correzione per popolarità** (2026-12-12): i temi di nicchia hanno profili piccoli e vincevano
+   su quelli principali. Punteggio usato per la classifica:
+   `S*(T) = S(T) × (decks(T) / max_T' decks(T'))^⟨theme.popularity_exp=0.3⟩`
+   dove `decks(T)` è il conteggio in `tag_counts`. Mostrare sia `S` sia `S*`; primario/secondari si
+   decidono su `S*`.
 4. **Fallback offline senza dati tema**: profilo da meccaniche:
    `S(m) = Σ_{c ∈ mazzo} (produce_weight(c,m) + consume_weight(c,m)) / n_nonland`;
    i temi diventano le meccaniche con `S(m) ≥ 0.15`.
