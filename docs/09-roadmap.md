@@ -62,13 +62,37 @@ funzioni pure in `metrics/`, seed fissi, nessuna costante hardcoded (così i tes
 30b. **E7** fix dopo review: guardia otag TUTOR sulle carte che cercano solo terre (doc 03 §2.1b); ricerca locale che rispetta tutti i vincoli incluso max_changes (doc 06 §5); vincolo e bonus di mantenimento combo (doc 06 §4 (10)); limite di tempo e first-improvement nella ricerca locale (doc 06 §5).
 30. **E6** `sync/scryfall_tags.py` (otag) + priorità otag nella classificazione + `sync --all` completo; risolvere tutte le voci [VERIFY] e aggiornare OPEN_QUESTIONS.
 
+## Fase H — Windows nativo e prezzi per profilo (doc 11 §1–4, §6, §8; doc 12)
+H1. **H1** `optimize/solver.py` con backend HiGHS (default) e OR-Tools opzionale; `ortools` diventa extra; il modello di doc 06 §4 costruito come `MipModel`.
+H2. **H2** percorsi Windows (`%LOCALAPPDATA%`, `%APPDATA%`), `settings.toml` utente, `config.override.toml`, token nel keyring (+ migrazione da `secrets.env`).
+H3. **H3** rimozione di `install/` e dei riferimenti WSL dal runtime (to_local_path, clip.exe, shim); `uv sync` nativo su Windows ARM64 senza compilazione.
+H4. **H4** profili d'acquisto: migrazione 003, `ct_listing`, strategia di chiamata per espansione/blueprint, `card_price_profile`, `get_price(profile)`, comandi `mtgtool prices profile …`, sorgente prezzo nel report (doc 12).
+H5. **H5** migrazione 004: URL immagini in `printing`, `card_fts` FTS5; `mtgtool card search "<testo>"`.
+H6. **H6** strato `services/` con ProgressFn e CancelToken; la CLI usa solo services (nessun cambiamento di output).
+H7. **H7** `sim.goldfish.simulate_iter` (risultato finale identico a `simulate`).
+
+## Fase U — GUI PySide6 (doc 11 §5)
+U1. **U1** scheletro: finestra principale, elenco mazzi, worker/thread, barra di stato, tema, impostazioni (§5.12), primo avvio (§5.13), import/export (§5.14).
+U2. **U2** Panoramica, Carte, Mana con grafici (§5.1–5.3) e dettaglio carta con immagini e inserzioni (§5.11).
+U3. **U3** Simulazione live e Drain (§5.4–5.5).
+U4. **U4** Versioni: storico, grafici, diff tra due versioni (§5.7).
+U5. **U5** Modifica: ricerca, modifiche in sospeso, delta automatico, simulazione delle modifiche, salvataggio versione (§5.8).
+U6. **U6** Combo, Ottimizza, Prezzi e gestione profili (§5.6, §5.9, §5.10).
+
 ## Fase F — Test e consolidamento (obbligatoria prima di considerare il tool "stabile")
 31. **F1** fixture (`tools/make_fixture.py`, `cards_mini.json`, `edhrec_liesa.json`, mazzo `liesa_v1.txt`), `conftest.py`.
 32. **F2** test classify, decks, metrics, sim, optimize: tutti i casi di doc 08 §2, doc 05 §8, doc 06 §7.
 33. **F3** golden test `liesa_v1_stats.json` + `tools/regen_golden.py`.
 34. **F4** test sync con respx; copertura ≥ 85% sui moduli indicati in doc 08.
 35. **F5** `mypy --strict src` pulito; correzione dei bug trovati.
+35b. **F6** test dei services, dei profili d'acquisto (doc 12 §6), equivalenza HiGHS/OR-Tools (doc 11 §8), smoke test GUI con pytest-qt (apertura di ogni pagina sul mazzo fixture, simulazione live breve).
+
+## Fase P — Pacchettizzazione MSI (doc 11 §7)
+P1. **P1** `packaging/mtgtool.spec` (PyInstaller, due exe), risorse via importlib.resources.
+P2. **P2** `packaging/wix/Package.wxs` + `packaging/build.ps1`; MSI x64 e ARM64 costruiti in locale.
+P3. **P3** GitHub Actions `release.yml` su tag `v*`.
+P4. **P4** prova reale sul PC dell'utente: installazione, primo avvio, aggiornamento con dati mantenuti, disinstallazione.
 
 ## Fase G — Extra
-36. **G1** Web UI locale (FastAPI + htmx): stesse sezioni del report, editor con anteprima delta, ottimizzatore, grafici.
+36. ~~**G1** Web UI locale~~ — annullato (2026-12-12): sostituito dalla GUI desktop (fase U).
 37. **G2** `tools/calibrate.py` (doc 04 §15) + taratura su 15+ mazzi.

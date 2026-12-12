@@ -1,3 +1,7 @@
+> **SUPERATO (2026-12-12)** da `docs/11-desktop-app.md`: il tool gira nativo su Windows (x64/ARM64)
+> e si installa con un MSI. WSL non è più richiesto. Il contenuto sotto resta solo come storico; la fase H
+> rimuove `install/` e i riferimenti a WSL dal codice di runtime.
+
 # 10 — Installazione e runtime (Windows + WSL2)
 
 Decisione (2026-12-12): su Windows il tool gira **dentro WSL2**, in una distribuzione Ubuntu

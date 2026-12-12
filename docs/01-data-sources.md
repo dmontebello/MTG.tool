@@ -125,7 +125,9 @@ Base URL `https://api.cardtrader.com/api/v2`, header `Authorization: Bearer <tok
 2. Per le espansioni che contengono carte dei mazzi salvati (non tutte!):
    `GET /blueprints/export?expansion_id=<id>` → blueprint (`id`, `name`, `scryfall_id` se presente
    **[VERIFY]**, altrimenti join per nome+set).
-3. Prezzi: `GET /marketplace/products?blueprint_id=<id>` (rate 1/s). Dalla lista prendere
+3. **Superato da doc 12 (rev. 2026-12-12)**: si scaricano le inserzioni grezze in `ct_listing` e il prezzo si
+   calcola per profilo d'acquisto. Testo originale per storico:
+   Prezzi: `GET /marketplace/products?blueprint_id=<id>` (rate 1/s). Dalla lista prendere
    il prezzo minimo con filtri config `[prices.cardtrader]`: `condition_min = "Slightly Played"`,
    `languages = ["en","it"]`, `exclude_foil = true`. Salvare `price_eur` (centesimi interi) in
    `price_quote(source="cardtrader", oracle_id, scryfall_id, price_cents, fetched_at)`.

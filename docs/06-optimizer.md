@@ -44,7 +44,12 @@ v_c = role_part + edh_part + theme_part + syn_part + gc_part
 `role_weight` default: FAST_MANA 3, TUTOR 2, DRAW 1.5, RAMP_* 1.5, REMOVAL 1.5,
 BOARD_WIPE 1.5, COUNTER 1, PROTECTION 1, FINISHER 2, DRAIN 1.5, altri 0.5. Terre base: v = 0.
 
-## 4. Modello CP-SAT (optimize/model.py, ortools.sat.python.cp_model)
+## 4. Modello (optimize/model.py)
+
+Rev. 2026-12-12: il modello è un MIP lineare risolto tramite l'interfaccia `optimize/solver.py`
+(doc 11 §8). Backend predefinito **HiGHS** (`highspy`), OR-Tools CP-SAT opzionale. Dove sotto si legge
+"CP-SAT" intendere "il solver configurato"; i parametri `num_search_workers` valgono solo per OR-Tools,
+con HiGHS usare `threads=1`.
 
 Variabili:
 - `x_c ∈ {0,1}` per ogni carta non base del pool;

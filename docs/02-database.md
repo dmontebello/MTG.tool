@@ -215,3 +215,9 @@ Regole:
 - Le versioni sono **immutabili**: mai UPDATE su `deck_version_card`; ogni modifica crea una
   nuova versione.
 - `deck_version_stats` è una cache: si ricalcola se cambia `algo_version`.
+
+## Estensioni successive (rev. 2026-12-12)
+
+- `003_cardtrader_listings.sql`: tabelle `ct_listing` e `card_price_profile` (doc 12 §3).
+- `004_gui_support.sql`: colonne `printing.image_small`, `printing.image_normal`; tabella virtuale
+  `card_fts` FTS5 su `name`, `type_line`, `oracle_text` (doc 11 §6).

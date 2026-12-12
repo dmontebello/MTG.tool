@@ -1,0 +1,239 @@
+# 11 — App desktop: architettura, GUI, installer MSI
+
+Rev. 2026-12-12 — decisione dell'utente: MTGtool è un'**app desktop locale** (niente web-app) distribuita
+con **installer .msi**, in due versioni che condividono lo stesso motore:
+- **CLI** `mtgtool.exe` (come oggi);
+- **GUI** `MTGtool.exe` per vedere e lavorare i mazzi, le versioni, grafici, statistiche e simulazioni live.
+
+Questo documento **sostituisce doc 10** (WSL): il tool gira **nativo su Windows** (x64 e ARM64).
+
+## 1. Decisioni tecniche (vincolanti)
+
+| Tema | Scelta | Motivo |
+|---|---|---|
+| Runtime | Python 3.12 nativo Windows x64 e ARM64 (incorporato nell'app) | niente WSL, niente Python da installare |
+| Ottimizzatore | **HiGHS** via `highspy ≥ 1.11` (backend predefinito) | ha wheel `win_arm64` e `win_amd64` (verificato su PyPI 2026-12-12, highspy 1.16.1); OR-Tools no su ARM64 |
+| OR-Tools | backend **opzionale** (`pip install mtgtool[ortools]`), mai nell'MSI ARM64 | mantenere il codice CP-SAT esistente |
+| GUI | **PySide6 ≥ 6.8** (Qt 6, LGPL) | wheel `win_arm64`/`win_amd64` (PySide6 6.12.1) |
+| Grafici | **pyqtgraph ≥ 0.13.7** | puro Python + numpy, adatto ad aggiornamenti live |
+| Segreti | **keyring ≥ 25** → Gestione credenziali di Windows | niente token in file |
+| Pacchettizzazione | **PyInstaller ≥ 6.11** (cartella, non onefile) | avvio veloce, due exe nella stessa cartella |
+| Installer | **WiX Toolset ≥ 5** (`dotnet tool install --global wix`) | MSI nativo, per-utente, aggiornamenti in-place |
+| Test GUI | **pytest-qt ≥ 4.4** | fase F |
+
+Tutte le dipendenze devono installarsi su Windows ARM64 **senza compilare** (`uv sync` su ARM64 nativo):
+è un criterio di accettazione della fase H. Se una dipendenza non ha wheel ARM64 (es. il backend C di
+`ijson`), usare il fallback puro Python e annotarlo in OPEN_QUESTIONS.
+
+## 2. Architettura a strati
+
+```
+src/mtgtool/
+  core…  (classify/, metrics/, sim/, optimize/, decks/, sync/, db/, domain/)   ← motore, invariato
+  services/            ← NUOVO: API applicativa unica usata da CLI e GUI
+    progress.py        # ProgressFn, CancelToken
+    decks.py  stats.py  sim.py  sync.py  optimize.py  prices.py  settings.py  cards.py
+  cli*.py              ← solo parsing argomenti + rendering rich, chiama services/
+  gui/                 ← NUOVO: PySide6, chiama SOLO services/
+    __main__.py  app.py  main_window.py  workers.py  theme.py
+    pages/  overview.py  cards.py  mana.py  simulation.py  drain.py  combos.py
+            versions.py  editor.py  optimize.py  prices.py
+    dialogs/ import_deck.py  save_version.py  settings.py  first_run.py  card_detail.py
+    widgets/ charts.py  pillar_bars.py  delta_table.py  card_search.py  driver_list.py
+    assets/  icon.ico  icon.png
+```
+
+Regole:
+- `services/` restituisce dataclass del dominio (mai oggetti rich/Qt, mai stampa a schermo).
+- Ogni funzione lunga accetta `progress: ProgressFn | None` e `cancel: CancelToken | None`.
+  `ProgressFn = Callable[[str, int, int, str], None]` → (fase, fatto, totale, messaggio).
+  `CancelToken.cancelled: bool`; il motore lo controlla tra un blocco e l'altro e solleva `Cancelled`.
+- CLI e GUI non accedono mai direttamente a `db/` o al motore.
+- La GUI non blocca mai il thread UI per più di 100 ms: tutto ciò che legge/scrive il DB in modo
+  non banale o calcola va in un worker (§4).
+
+## 3. Percorsi, impostazioni, segreti (Windows)
+
+| Cosa | Percorso |
+|---|---|
+| Programma (MSI) | `%LOCALAPPDATA%\Programs\MTGtool\` |
+| Dati (DB, cache, immagini) | `%LOCALAPPDATA%\MTGtool\` → `mtgtool.sqlite`, `cache\`, `images\`, `logs\` |
+| Impostazioni utente | `%APPDATA%\MTGtool\settings.toml` |
+| Costanti del motore | `config\*.toml` inclusi nel pacchetto (sola lettura); override opzionale `%APPDATA%\MTGtool\config.override.toml` (merge profondo) |
+| Token CardTrader | keyring: service `MTGtool`, username `cardtrader` |
+
+Linux/macOS (sviluppo): `~/.local/share/mtgtool`, `~/.config/mtgtool`. Variabile `MTGTOOL_DATA_DIR`
+continua a vincere su tutto. In sviluppo dal repo (`uv run`) resta `./data` se esiste.
+
+`settings.toml` contiene: profili d'acquisto (doc 12), `ui.theme = "system"|"light"|"dark"`,
+`ui.language = "it"`, `sim.n_games_default = 5000`, `sim.live_batch = 250`, `images.enabled = true`,
+`sync.auto_check_days = 7` (la GUI propone un sync se i dati sono più vecchi).
+Migrazione: al primo avvio, se esiste `~/.config/mtgtool/secrets.env` (vecchio WSL) importare il token
+nel keyring e cancellare il file.
+
+## 4. Thread e worker (gui/workers.py)
+
+- `Worker(QRunnable)` generico: esegue una funzione dei services in `QThreadPool.globalInstance()`,
+  con segnali `progress(str,int,int,str)`, `result(object)`, `error(str)`, `finished()`; possiede un
+  `CancelToken` esposto con `cancel()`.
+- Ogni worker apre una **propria** connessione SQLite (WAL). Le scritture sono serializzate da un
+  lock globale in `services` (una scrittura alla volta).
+- Barra di stato: attività in corso, con pulsante Annulla.
+
+## 5. GUI — schermate
+
+Finestra principale: barra laterale sinistra con l'elenco mazzi (nome, commander, versione, power,
+prezzo, profilo prezzi) + pulsanti Nuovo/Importa/Archivia; area centrale a schede per il mazzo
+selezionato; barra di stato in basso (sync, attività, profilo prezzi attivo). Tema chiaro/scuro.
+Scorciatoie: `Ctrl+I` importa, `Ctrl+S` salva versione, `Ctrl+E` copia lista per Moxfield, `F5` ricalcola.
+
+### 5.1 Panoramica
+Testata: commander, tema primario/secondari, bracket (tool e Spellbook), **Power X.X/10** grande,
+prezzo totale (con quota stimata), versione e nota. Grafico a barre orizzontali dei 4 pilastri (0–100) con
+il valore della versione precedente in trasparenza. Elenco motivazioni (Alzano / Abbassano / Tetti) con
+le carte coinvolte cliccabili (aprono il dettaglio carta §5.11).
+
+### 5.2 Carte
+Tabella della lista: nome, quantità, tipo, CMC, ruoli (chip), prezzo + sorgente, inclusion EDHREC,
+Δ marginale. Raggruppamento selezionabile (ruolo / tipo / CMC). Filtro testo. Doppio clic → dettaglio carta.
+
+### 5.3 Mana
+Istogramma curva; barre fonti per colore vs consigliate (1/2/3 pip); terre (base, non base, bicolor,
+tappate, utility), terre consigliate e delta; tabella castabilità (le 10 meno castabili evidenziate).
+
+### 5.4 Simulazione (live)
+Controlli: numero partite (500–20000, default da settings), seed, pulsanti Avvia/Annulla.
+Durante l'esecuzione i grafici si aggiornano ogni `sim.live_batch` partite:
+- P(terre in curva) per turno 1–6 (linea);
+- distribuzione del turno in cui si lancia il commander (istogramma);
+- P(combo assemblata) per turno (linea);
+- mana disponibile medio per turno (linea);
+- indicatori: mano tenuta, mulligan medi, screw, flood, carte lanciate entro T6.
+Motore: `sim.goldfish.simulate_iter(deck, n_games, seed, batch)` che produce SimStats cumulative dopo
+ogni blocco; il risultato finale deve essere **identico** a `simulate(deck, n_games, seed)` (stessi seed
+per partita). Il risultato finale si salva come statistiche della versione.
+
+### 5.5 Drain
+Linea del danno cumulato per avversario per turno (1–20) con soglia a 40; drain per round a T4/T6/T8;
+tabella delle fonti per contributo; turni per uccidere.
+
+### 5.6 Combo
+Combo complete (pezzi, produce, bracket tag, P assemblaggio entro T6). Combo a una carta (pezzo
+mancante, prezzo nel profilo attivo, popolarità) con pulsante "Prova in modifica" (§5.8).
+
+### 5.7 Versioni
+Tabella versioni (n, data, nota, power, pilastri, prezzo). Grafico linee del power e del prezzo per
+versione; selezionando due versioni: diff carte + delta metriche (stessa tabella della CLI). Azioni:
+"Apri in modifica a partire da questa versione", "Esporta questa versione".
+
+### 5.8 Modifica
+Sinistra: lista attuale con rimozione rapida. Destra: ricerca carte (FTS5, §6) con filtri (ruolo,
+prezzo max nel profilo, nei colori del commander — sempre attivo, solo legali) e colonne prezzo,
+inclusion e synergy EDHREC per questo commander. Pannello "Modifiche in sospeso" (+/−) con annulla.
+Pannello delta: ricalcolo deterministico automatico 300 ms dopo l'ultima modifica (power, pilastri,
+terre, castabilità, prezzo, combo); pulsante "Simula modifiche" che lancia la simulazione live con
+**gli stessi seed** della versione base e mostra i delta. "Salva versione" chiede la nota (obbligatoria).
+
+### 5.9 Ottimizza
+Budget (spinbox €), max cambi, mantieni tema, max bracket, consenti di rompere combo, profilo prezzi.
+Avvio in worker con progress (pool, solver, ricerca locale). Risultato: tabella esce/entra/motivo/prezzi,
+delta metriche, combo mantenute/perse, vincoli rilassati. Pulsanti "Applica come nuova versione" (chiede
+nota) e "Apri in modifica" (porta la proposta nel pannello §5.8 per ritocchi).
+
+### 5.10 Prezzi
+Profilo attivo (menu a tendina) e pulsante "Gestisci profili" (§5.12). Totale, quota stimata
+Cardmarket, carte senza prezzo, top 15 carte più care (barre), spesa per ruolo (barre).
+Pulsante "Aggiorna prezzi" (sync prezzi in worker).
+
+### 5.11 Dettaglio carta (finestra)
+Immagine (se `images.enabled`), testo oracle, ruoli con intensità e sorgente, meccaniche, EDHREC per il
+commander del mazzo, combo in cui compare, prezzo per profilo e le 5 inserzioni CardTrader valide più
+economiche (condizione, lingua, paese, CT Zero, prezzo).
+
+### 5.12 Impostazioni
+Schede: **Dati** (ultimo sync per sorgente, "Aggiorna tutto", dimensione dati, cancella cache, backup/
+ripristino DB); **CardTrader** (token: inserisci/verifica con `GET /info`/rimuovi — salvato nel keyring);
+**Profili d'acquisto** (CRUD dei profili di doc 12 con tutti i campi); **Simulazione** (partite default,
+batch live, seed); **Aspetto** (tema); **Avanzate** (apri cartella dati, log, `config.override.toml`).
+
+### 5.13 Primo avvio (wizard)
+1. Benvenuto. 2. Download dati con progress (Scryfall carte + tag, classificazione, combo Spellbook;
+mostrare dimensione stimata). 3. Token CardTrader (facoltativo, "Salta"). 4. Profilo d'acquisto
+(precompilato col default di doc 12). 5. Importa il primo mazzo (incolla testo o file) o salta.
+
+### 5.14 Import / export
+Import: dialog con area di testo (incolla da Moxfield) o file; validazione con errori per riga e
+suggerimenti di nome; nome del mazzo; nota della versione 1. Export: copia negli appunti (Qt clipboard,
+niente `clip.exe`) e salva file `.txt`.
+
+## 6. Supporto dati per la GUI
+
+- Immagini: aggiungere a `printing` le colonne `image_small`, `image_normal` (da `image_uris` o
+  `card_faces[0].image_uris` del bulk). Download **su richiesta** quando si apre il dettaglio carta,
+  cache in `images\<scryfall_id>_<size>.jpg`, massimo 8 richieste/s; disattivabile. È l'unica rete
+  fuori dal sync, solo se `images.enabled`.
+- Ricerca carte: tabella virtuale `card_fts` (SQLite FTS5) su `name`, `type_line`, `oracle_text`,
+  aggiornata a fine sync. Ricerca per prefisso, risultati in < 50 ms.
+
+## 7. Pacchettizzazione e MSI
+
+### 7.1 PyInstaller (`packaging/mtgtool.spec`)
+- Due `Analysis`: CLI (`src/mtgtool/__main__.py`) e GUI (`src/mtgtool/gui/__main__.py`); un solo
+  `COLLECT` → `dist/MTGtool/` con `mtgtool.exe` (console) e `MTGtool.exe` (windowed, icona).
+- Dati inclusi: `config/*.toml`, `config/game_changers.txt`, `src/mtgtool/db/schema.sql`,
+  `src/mtgtool/db/migrations/*.sql`, `src/mtgtool/gui/assets/*`.
+- Il codice risolve i file del pacchetto con `importlib.resources` / `sys._MEIPASS`, mai con percorsi
+  relativi alla cartella corrente.
+- Versione file Windows (VSVersionInfo) = `project.version` di `pyproject.toml`.
+
+### 7.2 WiX (`packaging/wix/Package.wxs`)
+- `Package Name="MTGtool" Manufacturer="MTGtool" Version="$(Version)" Scope="perUser"`,
+  `UpgradeCode` = GUID fisso generato una volta e scritto nel file (MAI cambiarlo), `MajorUpgrade`
+  con messaggio di downgrade.
+- Cartella `LocalAppDataFolder\Programs\MTGtool`; file da `dist\MTGtool\**` (elemento `Files` di WiX ≥ 5).
+- Collegamento nel menu Start "MTGtool" → `MTGtool.exe`; collegamento sul desktop opzionale (feature).
+- Variabile `PATH` utente: aggiunta della cartella di installazione (per `mtgtool` da terminale).
+- Disinstallazione: rimuove il programma, **non** i dati in `%LOCALAPPDATA%\MTGtool` (scriverlo nel README).
+- Comando: `wix build packaging/wix/Package.wxs -arch x64|arm64 -d Version=<v> -o dist/MTGtool-<v>-<arch>.msi`.
+
+### 7.3 Build
+- Script `packaging/build.ps1 -Arch x64|arm64`: `uv sync --frozen --no-dev --extra gui` →
+  `pyinstaller packaging/mtgtool.spec` → `wix build`. Va eseguito sull'architettura di destinazione.
+- CI GitHub Actions `.github/workflows/release.yml` su tag `v*`: job `windows-latest` (x64) e runner
+  Windows ARM64 (`windows-11-arm` **[VERIFY]** nome del runner); artefatti: i due MSI.
+- Firma: opzionale (`signtool` se c'è un certificato in secret); senza firma Windows SmartScreen mostra
+  "Editore sconosciuto" — accettabile per uso personale.
+
+### 7.4 Dipendenze opzionali in pyproject
+`[project.optional-dependencies]`: `gui = ["PySide6>=6.8", "pyqtgraph>=0.13.7"]`,
+`ortools = ["ortools>=9.10"]`. `highspy` e `keyring` vanno nelle dipendenze base.
+
+## 8. Solver (optimize/solver.py)
+
+Interfaccia indipendente dal backend: il modello di doc 06 §4 è lineare intero (binarie, intere, vincoli
+lineari), quindi si esprime come MIP:
+```python
+@dataclass
+class MipModel:
+    var_names: list[str]; lb: list[float]; ub: list[float]; integer: list[bool]
+    obj: list[float]              # da MASSIMIZZARE
+    rows: list[tuple[list[int], list[float], float, float]]  # (indici, coeff, lo, hi)
+def solve(model: MipModel, *, time_limit_s: float, seed: int, backend: str) -> MipSolution
+```
+- Backend `highs` (default): `highspy.Highs()`, `passModel`/`addVars`+`addRows`, opzioni
+  `time_limit`, `random_seed=seed`, `threads=1` (determinismo), `mip_rel_gap=1e-6`, output disattivato.
+- Backend `ortools`: il codice CP-SAT esistente, se il pacchetto è installato.
+- Config `[opt] solver = "highs"`. Stessa proposta (a parità di ottimo) con entrambi i backend su Linux:
+  test di equivalenza in fase F (valore obiettivo uguale entro 1e-6).
+
+## 9. Accettazione (per le fasi H, U, P)
+
+- H: su Windows ARM64 nativo `uv sync` senza compilazione; `mtgtool optimize liesa --budget 150` con
+  HiGHS dà vincoli rispettati e combo mantenuta in < 25 s; token nel keyring; nessun riferimento a WSL
+  nel codice di runtime.
+- U: tutte le schermate di §5 funzionanti sul mazzo Liesa; simulazione live 5000 partite con grafici
+  che si aggiornano e risultato identico alla CLI; nessun blocco della UI > 100 ms (misurato con un
+  timer di heartbeat nel log di debug).
+- P: MSI ARM64 e x64; installazione per-utente senza diritti di amministratore; `mtgtool` da un nuovo
+  terminale; app nel menu Start; aggiornamento da una versione precedente mantenendo i dati;
+  disinstallazione pulita che lascia i dati.

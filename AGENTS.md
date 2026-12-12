@@ -9,11 +9,12 @@ ottimizzare mazzi Magic: The Gathering formato Commander.
    modulo su cui lavori. Non inventare formule, costanti o nomi: sono tutti nei documenti.
    Se qualcosa manca o è ambiguo, NON improvvisare: aggiungi una voce in `docs/OPEN_QUESTIONS.md`
    e implementa il comportamento più semplice indicato come "default" nel documento.
-2. **Lavora nell'ordine** di `docs/09-roadmap.md` (fasi A→G). Una PR = un task della roadmap.
+2. **Lavora nell'ordine** di `docs/09-roadmap.md` (fasi A→E, H, U, F, P, G). Un commit per task, una PR per fase (vedi "Workflow git").
 3. **Tutte le costanti numeriche** vanno in `config/default.toml`, mai hardcoded nel codice.
    I nomi delle chiavi sono quelli indicati nei documenti (sezioni "Config").
-4. **Nessuna AI/LLM a runtime.** Tutto il calcolo è deterministico. La rete serve solo al
-   comando `sync`. Nessun altro comando deve fare richieste HTTP.
+4. **Nessuna AI/LLM a runtime.** Tutto il calcolo è deterministico. La rete serve solo al sync
+   (CLI `sync` o "Aggiorna" nella GUI) e, se abilitato, al download su richiesta delle immagini delle
+   carte (doc 11 §6). Nessun'altra funzione deve fare richieste HTTP.
 5. **Test**: modalità fast track. Fino alla fase F della roadmap basta che il comando del task
    giri su dati reali e che `uv run ruff check` sia pulito; NON scrivere test per ora. Dalla
    fase F in poi: tutti i casi di `docs/08-testing.md`, `uv run pytest` e `uv run mypy src`
@@ -52,5 +53,7 @@ ottimizzare mazzi Magic: The Gathering formato Commander.
 | `docs/07-decks-io-cli.md` | Import/export, versioning, diff, comandi CLI |
 | `docs/08-testing.md` | Strategia di test, fixture, casi obbligatori |
 | `docs/09-roadmap.md` | Ordine di sviluppo (fasi A→G) |
-| `docs/10-install.md` | Installazione Windows/WSL2, shim, percorsi dati, backup |
+| `docs/10-install.md` | SUPERATO — storico dell'installazione WSL2 |
+| `docs/11-desktop-app.md` | App desktop: architettura services/CLI/GUI, schermate PySide6, percorsi Windows, solver HiGHS, MSI |
+| `docs/12-purchase-preferences.md` | Profili d'acquisto e prezzi CardTrader per profilo |
 | `docs/OPEN_QUESTIONS.md` | Dubbi aperti da verificare |
