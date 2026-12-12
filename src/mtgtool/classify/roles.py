@@ -171,6 +171,10 @@ def assign_roles(
         numeric["mana_net_first_turn"] = float(feat.mana_net_first_turn(card, produced, tapped))
     if Role.LIFEGAIN in result.roles:
         numeric["lifegain_amount"] = float(feat.lifegain_amount(text, x_amt))
+        if repeatable:  # lifegain engines feed LIFEGAIN-triggered drain (docs/04 §7)
+            numeric["drain_trigger"] = float(
+                drain_trigger_code(text, repeatable, rules, trigger_codes)
+            )
     if Role.DRAIN in result.roles:
         numeric["drain_amount"] = float(feat.drain_amount(text, x_amt))
         numeric["drain_trigger"] = float(drain_trigger_code(text, repeatable, rules, trigger_codes))

@@ -185,12 +185,14 @@ class Metrics:
     theme_red_k: float
     drain_kill_life: int
     drain_max_turn: int
+    drain_round_turns: tuple[int, ...]
+    drain_cum_turns: tuple[int, ...]
+    drain_score_turn: int
     cast_weight_by_role: dict[str, float]
 
 
 @dataclass(frozen=True, slots=True)
 class Drain:
-    oneshot_rate: float
     trigger_rate: dict[str, float]
 
 

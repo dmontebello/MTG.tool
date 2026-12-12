@@ -207,12 +207,12 @@ no_sim_keep_rate = 0.85
 theme_red_k = 15.0
 drain_kill_life = 40
 drain_max_turn = 20
+drain_round_turns = [4, 6, 8]
+drain_cum_turns = [6, 8, 10]
+drain_score_turn = 8
 
 [metrics.cast_weight_by_role]
 default = 1.0
-
-[drain]
-oneshot_rate = 0.0
 
 [drain.trigger_rate]         # eventi per giro di tavolo (l'ordine definisce il codice numerico di drain_trigger)
 ONESHOT = 0.0
