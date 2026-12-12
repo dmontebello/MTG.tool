@@ -37,6 +37,7 @@ class Paths:
     roles_rules: str
     overrides: str
     user_exclude: str
+    drivers: str
 
 
 @dataclass(frozen=True, slots=True)

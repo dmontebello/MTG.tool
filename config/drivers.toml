@@ -1,0 +1,109 @@
+# Driver del power level (docs/04-metrics.md §10). Valutati in ordine.
+# condition / value: espressioni su metriche (vedi metrics/drivers.py: nomi ammessi, min/max/abs).
+# kind: boost | penalty | cap | floor.   value: delta (boost/penalty, con segno) oppure limite (cap/floor).
+# cards: nome di un elenco di carte da mostrare (game_changers, fast_mana, tutors, two_card_pieces,
+#        least_castable, interaction, hubs, none).
+
+[[driver]]
+code = "GC_DENSITY"
+kind = "boost"
+condition = "gc_count >= 1"
+value = "min(0.9, 0.15 * gc_count)"
+label_it = "Game Changer nel mazzo"
+cards = "game_changers"
+
+[[driver]]
+code = "FAST_MANA_PKG"
+kind = "boost"
+condition = "fast_mana_count >= 3"
+value = "0.4"
+label_it = "Pacchetto fast mana"
+cards = "fast_mana"
+
+[[driver]]
+code = "TUTORED_COMBO"
+kind = "boost"
+condition = "two_card_combos >= 1 and tutor_count >= 3"
+value = "0.6"
+label_it = "Combo cercabile con i tutor"
+cards = "two_card_pieces"
+
+[[driver]]
+code = "LEAN_CURVE"
+kind = "boost"
+condition = "avg_mv <= 2.6 and ramp_eff >= 10"
+value = "0.3"
+label_it = "Curva bassa con molto ramp"
+cards = "none"
+
+[[driver]]
+code = "COHESIVE"
+kind = "boost"
+condition = "synergy_score >= 70"
+value = "0.3"
+label_it = "Sinergia coesa"
+cards = "hubs"
+
+[[driver]]
+code = "LAND_MISMATCH"
+kind = "penalty"
+condition = "abs(land_delta) > 3"
+value = "-0.4"
+label_it = "Numero di terre lontano dal consigliato"
+cards = "none"
+
+[[driver]]
+code = "CASTABILITY_LOW"
+kind = "penalty"
+condition = "castability_mean < 0.75"
+value = "-0.5"
+label_it = "Base di mana insufficiente per i colori"
+cards = "least_castable"
+
+[[driver]]
+code = "LOW_INTERACTION"
+kind = "penalty"
+condition = "removal_eff + wipe_eff < 5"
+value = "-0.3"
+label_it = "Poca interazione"
+cards = "interaction"
+
+[[driver]]
+code = "NO_CLOSER"
+kind = "penalty"
+condition = "combo_score == 0 and finisher_eff < 2 and drain_score < 0.3"
+value = "-0.5"
+label_it = "Nessun modo chiaro di chiudere"
+cards = "none"
+
+[[driver]]
+code = "CAP_SLOW_FAIR"
+kind = "cap"
+condition = "combo_score == 0 and fast_mana_count == 0 and tutor_count < 2"
+value = "7.0"
+label_it = "Niente combo, fast mana o tutor"
+cards = "none"
+
+[[driver]]
+code = "CAP_PRECON"
+kind = "cap"
+condition = "gc_count == 0 and fast_mana_count == 0 and avg_mv > 3.3"
+value = "6.0"
+label_it = "Profilo da precon"
+cards = "none"
+
+[[driver]]
+code = "CAP_SYNERGY_NO_WIN"
+kind = "cap"
+condition = "synergy_score >= 70 and win < 30"
+value = "6.5"
+label_it = "Molta sinergia, nessuna chiusura"
+cards = "none"
+
+[[driver]]
+code = "FLOOR_EARLY_COMBO"
+kind = "floor"
+condition = "early_two_card >= 1"
+value = "7.0"
+label_it = "Combo a 2 carte veloce"
+cards = "two_card_pieces"

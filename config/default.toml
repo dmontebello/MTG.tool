@@ -9,6 +9,7 @@ game_changers = "config/game_changers.txt"
 roles_rules = "config/roles_rules.toml"
 overrides = "config/overrides.toml"
 user_exclude = "config/user_exclude.txt"
+drivers = "config/drivers.toml"
 
 # ---------------------------------------------------------------- doc 01 sync
 [sync]
