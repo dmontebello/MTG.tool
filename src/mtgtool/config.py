@@ -298,6 +298,7 @@ class ReportThresholds:
 
 @dataclass(frozen=True, slots=True)
 class Report:
+    list_len: int
     thresholds: ReportThresholds
 
 

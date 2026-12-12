@@ -18,10 +18,13 @@ from mtgtool.cli_common import DbOption, JsonOption, emit_json, err, load_cfg, o
 from mtgtool.cli_deck import deck_app
 from mtgtool.config import cache_path, resolve_path
 from mtgtool.db import repo_cards, repo_decks
+from mtgtool.decks import versioning
+from mtgtool.decks.data import load_entries
 from mtgtool.domain.models import Card
 from mtgtool.sync.edhrec import sync_edhrec
 from mtgtool.sync.http import HttpClient, HttpError
 from mtgtool.sync.scryfall import load_game_changers, sync_cards
+from mtgtool.sync.spellbook import deck_request_body, sync_deck_online, sync_spellbook
 
 app = typer.Typer(
     name="mtgtool",
@@ -31,7 +34,6 @@ app = typer.Typer(
 )
 NOT_YET = {
     "tags": "E6",
-    "combos": "C4",
     "prices": "E1",
 }
 
@@ -88,8 +90,14 @@ def sync(
         typer.Option("--edhrec", help="EDHREC commander slug (or deck name): commander + themes."),
     ] = None,
     combos: Annotated[
-        bool, typer.Option("--combos", help="Commander Spellbook (task C4).")
+        bool, typer.Option("--combos", help="Commander Spellbook bulk dump (810 MB).")
     ] = False,
+    combos_deck: Annotated[
+        str | None,
+        typer.Option(
+            "--combos-deck", help="Online Spellbook check (combos + bracket) of one deck."
+        ),
+    ] = None,
     prices: Annotated[bool, typer.Option("--prices", help="Price sources (task E1).")] = False,
     reparse: Annotated[
         bool, typer.Option("--reparse", help="Re-parse cached files, no network.")
@@ -99,14 +107,15 @@ def sync(
 ) -> None:
     """Download data (the only command that uses the network) and rebuild derived tables."""
     cfg = load_cfg()
-    for name, wanted in {"tags": tags, "prices": prices, "combos": combos}.items():
+    for name, wanted in {"tags": tags, "prices": prices}.items():
         if wanted and name in NOT_YET:
             err.print(
                 f"[yellow]sync --{name} is not implemented yet "
                 f"(roadmap task {NOT_YET[name]}).[/yellow]"
             )
     do_cards = cards or all_
-    if not (do_cards or edhrec is not None or all_ or combos):
+    do_combos = combos or all_
+    if not (do_cards or edhrec is not None or do_combos or combos_deck is not None):
         err.print("Nothing to do: pass --cards, --edhrec SLUG, --combos or --all.")
         raise typer.Exit(code=2)
     if all_:
@@ -135,6 +144,26 @@ def sync(
             rows[f"edhrec:{slug}"] = (
                 f"{es.cards} cards, {len(es.themes)} themes ({es.theme_cards} rows), "
                 f"{es.unresolved} unresolved, {es.salt_cards} salt"
+            )
+        if combos_deck is not None:
+            deck = repo_decks.get_deck(conn, combos_deck)
+            if deck is None:
+                err.print(f"[red]Deck not found:[/red] {combos_deck}")
+                raise typer.Exit(code=1)
+            loaded = versioning.load_version(conn, deck["deck_id"])
+            by_id = {e.card.oracle_id: e.card for e in load_entries(conn, loaded.meta.cards)}
+            body = deck_request_body(
+                [by_id[c.oracle_id] for c in loaded.meta.cards if c.board == "commander"],
+                [(by_id[c.oracle_id], c) for c in loaded.meta.cards if c.board == "main"],
+            )
+            reply = sync_deck_online(conn, http, cfg, versioning.list_hash(loaded.meta.cards), body)
+            rows["spellbook online"] = f"bracket tag {reply['estimate_bracket'].get('bracketTag')}"
+        if do_combos:
+            sb = sync_spellbook(conn, http, cfg, progress)
+            rows["combos"] = (
+                f"{sb.combos} of {sb.variants_seen} variants "
+                f"(skipped: {sb.skipped_unknown_cards} unknown cards, "
+                f"{sb.skipped_not_legal} not legal, {sb.skipped_status} status)"
             )
     except HttpError as exc:
         err.print(f"[red]sync failed:[/red] {exc}")

@@ -291,6 +291,9 @@ high = 4
 mid = 3
 low = 2
 
+[report]
+list_len = 5                 # righe mostrate nelle liste del report (combo, hub, ...)
+
 [report.thresholds]
 pillar = 2.0
 power = 0.1
