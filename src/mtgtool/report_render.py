@@ -237,7 +237,8 @@ def render_drain(console: Console, report: FullReport, limit: int) -> None:
     rounds = ", ".join(f"T{t} {v:.1f}" for t, v in d.drain_round.items())
     cum = ", ".join(f"T{t} {v:.1f}" for t, v in d.cum_per_opp.items())
     kill = f"T{d.turns_to_kill}" if d.turns_to_kill else ">20"
-    console.print("\n[bold]Drain[/bold] (stima senza simulazione)")
+    source = "da simulazione" if report.sim else "stima senza simulazione"
+    console.print(f"\n[bold]Drain[/bold] ({source})")
     console.print(f"  per round: {rounds}")
     console.print(
         f"  cumulato per avversario: {cum} · turni per uccidere: {kill} · score {d.drain_score:.2f}"
