@@ -1,0 +1,14 @@
+target-version = "py312"
+line-length = 100
+src = ["src", "tests", "tools"]
+
+[lint]
+select = [
+    "E", "F", "W",  # pycodestyle, pyflakes
+    "I",            # isort
+    "B",            # bugbear
+    "UP",           # pyupgrade
+    "SIM",          # simplify
+    "C4",           # comprehensions
+    "RUF",          # ruff-specific
+]
