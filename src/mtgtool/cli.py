@@ -17,6 +17,7 @@ from mtgtool.classify.pipeline import classify_all, classify_one
 from mtgtool.cli_admin import config_app, db_app, register_shortcuts
 from mtgtool.cli_common import DbOption, JsonOption, emit_json, err, load_cfg, open_conn, out
 from mtgtool.cli_deck import deck_app
+from mtgtool.cli_optimize import register as register_optimize
 from mtgtool.config import Config, cache_path, get_secret, resolve_path
 from mtgtool.db import repo_cards, repo_decks
 from mtgtool.decks import versioning
@@ -52,6 +53,7 @@ app.add_typer(deck_app, name="deck")
 app.add_typer(db_app, name="db")
 app.add_typer(config_app, name="config")
 register_shortcuts(app)
+register_optimize(app, deck_app)
 
 
 @app.callback()

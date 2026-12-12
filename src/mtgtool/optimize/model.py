@@ -110,11 +110,12 @@ def _build_and_solve(
     base_ids = [c.oracle_id for c in pool.candidates if c.in_base]
 
     model.Add(sum(x.values()) + sum(y.values()) == cfg.metrics.n_cards)  # (1)
-    model.Add(  # (2)
-        sum(by_id[o].price_cents * v for o, v in x.items())
-        + sum(b.price_cents * y[b.color] for b in pool.basics)
-        <= settings.budget_cents - pool.commander_price_cents
-    )
+    if not cost_only:  # the minimum-cost estimate must not be capped by the budget itself
+        model.Add(  # (2)
+            sum(by_id[o].price_cents * v for o, v in x.items())
+            + sum(b.price_cents * y[b.color] for b in pool.basics)
+            <= settings.budget_cents - pool.commander_price_cents
+        )
     for c in pool.candidates:  # (3)
         if c.locked:
             model.Add(x[c.oracle_id] == 1)

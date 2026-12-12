@@ -1,0 +1,181 @@
+"""Optimizer orchestration: pool → CP-SAT → local search → full re-simulation → proposal."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+import time
+from collections.abc import Callable
+from dataclasses import asdict, dataclass
+
+from mtgtool.config import Config, resolve_path
+from mtgtool.db import repo_combos, repo_edhrec
+from mtgtool.decks import versioning
+from mtgtool.decks.diff import DeckDiff, diff_versions
+from mtgtool.decks.pipeline import analyze, analyze_cards, ensure_stats, stats_payload, to_stats
+from mtgtool.domain.models import DeckCard
+from mtgtool.metrics.report import MetricDelta, metric_deltas, sim_deltas
+from mtgtool.optimize.candidates import build_pool, load_user_exclude
+from mtgtool.optimize.local_search import Evaluator, Selection, local_search
+from mtgtool.optimize.model import OptimizerError, Settings, solve
+from mtgtool.optimize.proposal import Change, pair_changes, save_proposal
+
+Progress = Callable[[str], None]
+
+
+class OptimizerUnavailableError(OptimizerError):
+    """OR-Tools is not installed on this platform (e.g. Windows ARM): use WSL (docs/10)."""
+
+
+@dataclass(frozen=True, slots=True)
+class OptimizeResult:
+    proposal_id: int
+    base_version: int
+    budget_cents: int
+    spent_cents: int
+    base_cost_cents: int
+    changes: list[Change]
+    relaxed: tuple[str, ...]
+    diff: DeckDiff
+    names: dict[str, str]
+    old_stats: dict[str, object]
+    new_stats: dict[str, object]
+    deltas: list[MetricDelta]
+    solver_seconds: float
+    search_seconds: float
+    iterations: int
+    start_score: float
+    end_score: float
+    max_changes_used: int
+    cards: tuple[DeckCard, ...]
+
+
+def _require_ortools() -> None:
+    try:
+        import ortools  # noqa: F401
+    except ImportError as exc:
+        raise OptimizerUnavailableError(
+            "OR-Tools non è disponibile su questa piattaforma (es. Windows ARM): "
+            "esegui `mtgtool optimize` dentro WSL (docs/10-install.md)."
+        ) from exc
+
+
+def optimize_deck(
+    conn: sqlite3.Connection,
+    cfg: Config,
+    deck: sqlite3.Row,
+    loaded: versioning.LoadedVersion,
+    settings: Settings,
+    progress: Progress | None = None,
+) -> OptimizeResult:
+    """Run the two-phase optimization and store the proposal (docs/06)."""
+    _require_ortools()
+    say = progress or (lambda _msg: None)
+    base = analyze(conn, cfg, deck, loaded)
+    banned = load_user_exclude(resolve_path(cfg.paths.user_exclude))
+    pool = build_pool(
+        conn, cfg, deck, loaded.meta.cards, base.entries, base.report, settings.budget_cents, banned
+    )
+    say(f"pool: {len(pool.candidates)} candidates")
+    solution = solve(pool, base.entries, base.report, cfg, settings)
+    say(f"CP-SAT: {solution.status} in {solution.solve_seconds:.1f} s")
+
+    commanders = [e.card.oracle_id for e in base.entries if e.board == "commander"]
+    pool_ids = [c.oracle_id for c in pool.candidates] + commanders
+    pool_complete, pool_near = repo_combos.find_combos(conn, pool_ids, pool.identity)
+    prices: dict[str, int | None] = {c.oracle_id: c.price_cents for c in pool.candidates}
+    prices.update({b.entry.card.oracle_id: b.price_cents for b in pool.basics})
+    prices.update({e.card.oracle_id: base.prices.get(e.card.oracle_id) for e in base.entries})
+    evaluator = Evaluator(
+        cfg,
+        pool,
+        base.entries,
+        base.report,
+        prices,
+        repo_edhrec.card_stats(conn, deck["commander_slug"]),
+        base.context.rules,
+        pool_complete,
+        pool_near,
+    )
+    started = time.perf_counter()
+    result = local_search(
+        evaluator, Selection(frozenset(solution.cards), solution.basics), settings, say
+    )
+    search_seconds = time.perf_counter() - started
+
+    final_entries = evaluator.entries(result.selection)
+    new_cards = tuple(
+        DeckCard(e.card.oracle_id, e.qty, e.board, e.locked)  # type: ignore[arg-type]
+        for e in sorted(final_entries, key=lambda e: (e.board, e.card.oracle_id))
+    )
+    slots = versioning.inherit_slots(
+        versioning.load_slots(conn, deck["deck_id"], loaded.meta.version), new_cards
+    )
+    final = analyze_cards(conn, cfg, deck, new_cards, slots, entries=final_entries)
+    old_stats = ensure_stats(conn, cfg, deck, loaded.meta.version)
+    new_stats = json.loads(
+        json.dumps(
+            stats_payload(to_stats(final.report, final.entries), final.report.sim), default=str
+        )
+    )
+    deltas = metric_deltas(base.report.base, final.report.base, cfg)
+    diff = diff_versions(loaded.meta.cards, new_cards)
+    by_old = {e.card.oracle_id: e for e in base.entries}
+    by_new = {e.card.oracle_id: e for e in final.entries}
+    names = {oid: e.card.name for oid, e in {**by_old, **by_new}.items()}
+    removed = [(by_old[o], q) for o, q in diff.removed]
+    added = [(by_new[o], q) for o, q in diff.added]
+    for oid, before, after in diff.qty_changed:  # basics: net change
+        (added if after > before else removed).append(
+            (by_new[oid] if after > before else by_old[oid], abs(after - before))
+        )
+    on_theme = set(base.report.theme.on_theme) | {
+        c.oracle_id for c in pool.candidates if c.on_theme
+    }
+    changes = pair_changes(
+        removed, added, {**base.prices, **prices}, base.report.theme.primary, on_theme
+    )
+    spent = evaluator.cost(result.selection)
+    report_json = {
+        "power": [old_stats["power"], new_stats["power"]],
+        "pillars": [old_stats["pillars"], new_stats["pillars"]],
+        "sim": [asdict(d) for d in sim_deltas(old_stats.get("sim"), new_stats.get("sim"), cfg)],  # type: ignore[arg-type]
+        "metrics": [asdict(d) for d in deltas],
+        "changes": [asdict(c) for c in changes],
+        "relaxed": list(solution.relaxed),
+        "spent_cents": spent,
+        "base_cost_cents": base.report.base.price_total_cents,
+        "solver_seconds": solution.solve_seconds,
+        "search_seconds": search_seconds,
+        "iterations": result.iterations,
+    }
+    proposal_id = save_proposal(
+        conn,
+        deck["deck_id"],
+        loaded.meta.version,
+        settings.budget_cents,
+        new_cards,
+        slots,
+        report_json,
+    )
+    return OptimizeResult(
+        proposal_id=proposal_id,
+        base_version=loaded.meta.version,
+        budget_cents=settings.budget_cents,
+        spent_cents=spent,
+        base_cost_cents=base.report.base.price_total_cents,
+        changes=changes,
+        relaxed=solution.relaxed,
+        diff=diff,
+        names=names,
+        old_stats=old_stats,
+        new_stats=new_stats,
+        deltas=deltas,
+        solver_seconds=solution.solve_seconds,
+        search_seconds=search_seconds,
+        iterations=result.iterations,
+        start_score=result.start_score,
+        end_score=result.end_score,
+        max_changes_used=solution.max_changes_used,
+        cards=new_cards,
+    )
