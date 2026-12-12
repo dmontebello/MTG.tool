@@ -389,12 +389,14 @@ class PurchaseProfile:
 
 @dataclass(frozen=True, slots=True)
 class UiSettings:
+    first_run_complete: bool
     theme: str
     language: str
 
 
 @dataclass(frozen=True, slots=True)
 class SimSettings:
+    seed: int
     n_games_default: int
     live_batch: int
 

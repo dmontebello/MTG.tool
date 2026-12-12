@@ -85,10 +85,12 @@ cardmarket_url = "https://downloads.s3.cardmarket.com/productCatalog/priceGuide/
 active_purchase_profile = "Gioco"
 
 [defaults.ui]
+first_run_complete = false
 theme = "system"             # "system" | "light" | "dark"
 language = "it"
 
 [defaults.sim]
+seed = 20261212
 n_games_default = 5000
 live_batch = 250
 
