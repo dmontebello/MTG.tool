@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from mtgtool.gui.analysis import Cards, Mana, Overview
 from mtgtool.gui.dialogs import FirstRun, ImportDialog, Settings
 from mtgtool.gui.theme import apply_theme
 from mtgtool.gui.widgets import button, eur, row
@@ -100,7 +101,9 @@ class MainWindow(QMainWindow):
         QTimer.singleShot(0, self.startup)
 
     def build_pages(self) -> None:
-        """Register the available deck views."""
+        for page in (Overview(self), Cards(self), Mana(self)):
+            self.add_page(page.title, page)
+        self.tabs.currentChanged.connect(self.load_page)
 
     def startup(self) -> None:
         self.last_tick = perf_counter()
