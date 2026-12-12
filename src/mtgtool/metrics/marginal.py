@@ -103,7 +103,11 @@ def marginal_values(
     piece_prices: Mapping[str, int | None],
     basics: Mapping[str, DeckEntry],
 ) -> list[Marginal]:
-    """Marginal value of every main-board card, least useful first."""
+    """Marginal value of every main-board card, least useful first.
+
+    Order (docs/04 §13): ``delta_base`` (power before floors/caps) ascending, then the sum of the
+    pillar deltas ascending. Each delta is ``value(D) - value(D without the card)``.
+    """
     color = pick_basic_color(entries, report, basics)
     replacement = basics.get(color) if color else None
     on_theme = set(report.theme.on_theme)
@@ -143,5 +147,30 @@ def marginal_values(
                 replaced_by=used.card.name if used is not None else None,
             )
         )
-    results.sort(key=lambda m: (m.delta_power, m.delta_base, m.name))
+    results.sort(key=lambda m: (m.delta_base, sum(m.delta_pillars.values()), m.name))
     return results
+
+
+RAMP_LIKE = ("RAMP_ROCK", "RAMP_DORK", "RAMP_LAND", "RAMP_RITUAL", "FAST_MANA")
+
+
+def efficiency_invariant(
+    entries: Sequence[DeckEntry], report: FullReport, values: Sequence[Marginal]
+) -> tuple[list[str], int]:
+    """Check docs/04 §13: removing a non-ramp, non-land card costlier than the average must not
+    lower Efficiency (``Δ = value(D) - value(D')`` must be ≤ 0). Returns ``(violations, checked)``.
+    """
+    by_id = {e.card.oracle_id: e for e in main_entries(entries)}
+    avg = report.base.curve.avg_mv
+    violations: list[str] = []
+    checked = 0
+    for m in values:
+        e = by_id.get(m.oracle_id)
+        if e is None or e.card.is_land or e.card.cmc <= avg:
+            continue
+        if any(e.intensity(role) > 0 for role in RAMP_LIKE):
+            continue
+        checked += 1
+        if m.delta_pillars["Efficiency"] > 0:
+            violations.append(m.name)
+    return violations, checked

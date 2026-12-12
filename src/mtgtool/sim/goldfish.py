@@ -246,6 +246,18 @@ class _Game:
                 return True
         return False
 
+    def combo_assembled(self) -> bool:
+        """A complete combo is in hand, on the battlefield or in the command zone.
+
+        Each unused tutor in hand stands in for one missing piece (docs/05 §4).
+        """
+        d = self.d
+        present = set(self.hand)
+        present.update(self.first)
+        present.update(d.commanders)
+        tutors = sum(1 for c in self.hand if d.kind[c] == TUTOR)
+        return any(len(combo - present) <= tutors for combo in d.combos)
+
     def cast_phase(self, turn: int) -> None:
         """Greedy casting in priority order, restarting after each success (docs/05 §3)."""
         d = self.d
@@ -279,6 +291,7 @@ def simulate(deck: SimDeck, cfg: Sim) -> SimStats:
     avail_sum = [0] * (cfg.max_turn + 1)
     spent_sum = [0] * (cfg.max_turn + 1)
     key_by = [0] * (cfg.max_turn + 1)
+    combo_by = [0] * (cfg.max_turn + 1)
     cmdr_by = [0] * (cfg.max_turn + 1)
     cmdr_turns: list[int] = []
     first_counts = [[0] * (cfg.max_turn + 2) for _ in range(n_cards)]
@@ -289,6 +302,7 @@ def simulate(deck: SimDeck, cfg: Sim) -> SimStats:
         keep7 += mulls == 0
         mulligans_total += mulls
         cast_by_t = 0
+        combo_done = not deck.combos
         for turn in turns:
             game.draw((1 if turn > 1 or cfg.draw_on_turn_one else 0) + game.engines)
             game.play_land(turn)
@@ -296,6 +310,8 @@ def simulate(deck: SimDeck, cfg: Sim) -> SimStats:
             game.cast_phase(turn)
             spent_sum[turn] += game.spent
             key_by[turn] += game.key_seen
+            combo_done = combo_done or game.combo_assembled()
+            combo_by[turn] += combo_done and bool(deck.combos)
             cmdr_by[turn] += game.cmdr_turn > 0
             if turn == cfg.cast_count_turn:
                 cast_by_t = game.casts
@@ -342,6 +358,7 @@ def simulate(deck: SimDeck, cfg: Sim) -> SimStats:
             "never": 1.0 - len(cmdr_turns) / n,
         },
         p_key_by_turn={t: key_by[t] / n for t in turns},
+        p_combo_by_turn={t: combo_by[t] / n for t in turns},
         onboard=onboard,
         screw_rate=screw / n,
         flood_rate=flood / n,

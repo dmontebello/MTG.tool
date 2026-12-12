@@ -19,7 +19,7 @@ from mtgtool.metrics.power import compute_power
 from mtgtool.metrics.report import BaseStats, compute_base_stats
 from mtgtool.metrics.synergy import SynergyStats, compute_synergy
 
-ALGO_VERSION = "metrics-1.1"
+ALGO_VERSION = "metrics-1.2"
 NOSIM_SUFFIX = "-nosim"  # stats computed without the simulation are cached apart
 
 

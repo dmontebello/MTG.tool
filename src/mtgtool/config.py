@@ -302,6 +302,7 @@ class ReportThresholds:
 
 @dataclass(frozen=True, slots=True)
 class Report:
+    sim_turns: tuple[int, ...]
     marginal_top: int
     near_combos_top: int
     list_len: int
@@ -334,9 +335,9 @@ class Sim:
     flood_max_hand: int
     cast_count_turn: int
     key_finisher_min: float
+    key_max_combo_pieces: int
     priority_finisher: int
     priority_combo: int
-    priority_hub: int
 
 
 @dataclass(frozen=True, slots=True)

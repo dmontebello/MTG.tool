@@ -119,15 +119,13 @@ def metric_deltas(old: BaseStats, new: BaseStats, cfg: Config) -> list[MetricDel
 
 
 SIM_EPSILON = 1e-9  # identical common-random-number runs differ by exactly 0
-# metric → higher_is_better
-SIM_METRICS: dict[str, bool] = {
+# scalar metric → higher_is_better; the per-turn ones (key piece, combo) follow `report.sim_turns`
+SIM_SCALARS: dict[str, bool] = {
     "keep7_rate": True,
     "avg_mulligans": False,
     "p_land_drops_t4": True,
     "mana_spent_ratio": True,
     "commander_mean_turn": False,
-    "p_key_t4": True,
-    "p_key_t6": True,
     "screw_rate": False,
     "flood_rate": False,
     "cards_cast_by_t6": True,
@@ -139,24 +137,26 @@ def _by_turn(series: Mapping[Any, float], turn: int) -> float:
     return float(series.get(turn, series.get(str(turn), 0.0)))
 
 
-def sim_values(sim: Mapping[str, Any]) -> dict[str, float]:
+def sim_values(sim: Mapping[str, Any], turns: Sequence[int]) -> dict[str, float]:
     """The scalar simulation metrics used for version deltas."""
     commander = sim["commander_cast_turn"]
     mean = commander.get("mean")
     if mean is None:  # never cast: one turn past the simulated horizon
         mean = len(commander["p_by_turn"]) + 1
-    return {
+    values = {
         "keep7_rate": float(sim["keep7_rate"]),
         "avg_mulligans": float(sim["avg_mulligans"]),
         "p_land_drops_t4": float(sim["p_land_drops_t4"]),
         "mana_spent_ratio": float(sim["mana_spent_ratio"]),
         "commander_mean_turn": float(mean),
-        "p_key_t4": _by_turn(sim["p_key_by_turn"], 4),
-        "p_key_t6": _by_turn(sim["p_key_by_turn"], 6),
         "screw_rate": float(sim["screw_rate"]),
         "flood_rate": float(sim["flood_rate"]),
         "cards_cast_by_t6": float(sim["cards_cast_by_t6"]),
     }
+    for turn in turns:
+        values[f"p_key_t{turn}"] = _by_turn(sim["p_key_by_turn"], turn)
+        values[f"p_combo_t{turn}"] = _by_turn(sim.get("p_combo_by_turn") or {}, turn)
+    return values
 
 
 def sim_deltas(
@@ -165,10 +165,12 @@ def sim_deltas(
     """Deltas of the simulation metrics between two versions (docs/04 §14, docs/05 §6)."""
     if not old or not new:
         return []
+    turns = cfg.report.sim_turns
     limit = max(cfg.report.thresholds.other, SIM_EPSILON)
-    a, b = sim_values(old), sim_values(new)
+    a, b = sim_values(old, turns), sim_values(new, turns)
     result: list[MetricDelta] = []
-    for name, higher_is_better in SIM_METRICS.items():
+    for name in b:
+        higher_is_better = SIM_SCALARS.get(name, True)  # key piece / combo: more is better
         delta = b[name] - a[name]
         arrow = "↑" if delta > limit else "↓" if delta < -limit else "="
         good = None if arrow == "=" else (arrow == "↑") == higher_is_better

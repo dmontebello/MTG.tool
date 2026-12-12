@@ -23,7 +23,6 @@ from mtgtool.metrics.common import commander_identity
 from mtgtool.metrics.curve import compute_curve
 from mtgtool.metrics.drivers import DriverRule, load_drivers
 from mtgtool.metrics.lands import compute_lands
-from mtgtool.metrics.synergy import compute_synergy
 from mtgtool.sim.deck import build_sim_deck
 from mtgtool.sim.goldfish import simulate
 from mtgtool.sync.spellbook import cached_bracket_tag
@@ -56,23 +55,18 @@ def run_simulation(
     entries: Sequence[DeckEntry],
     slots: Mapping[tuple[str, str], int],
     complete: Sequence[ComboInfo],
-    edhrec: Mapping[str, tuple[float, float]],
     cfg: Config,
 ) -> SimStats:
-    """Simulate a deck (docs/05); key pieces are finishers, combo pieces and synergy hubs."""
+    """Simulate a deck (docs/05). Key pieces: small complete combos and combo finishers."""
     flagged = apply_combo_finishers(entries, complete)
     curve = compute_curve(flagged, cfg.metrics)
     lands = compute_lands(flagged, curve.avg_mv, cfg.metrics)
-    syn = compute_synergy(flagged, edhrec, cfg.metrics)
-    names = {e.card.oracle_id: e.card.name for e in flagged}
-    ranked = sorted(syn.syn_raw.items(), key=lambda kv: (-kv[1], names[kv[0]]))
     deck = build_sim_deck(
         flagged,
         slots,
         lands.sources,
         commander_identity(flagged),
-        {oid for combo in complete for oid in combo.piece_ids},
-        {oid for oid, _ in ranked[: cfg.metrics.hubs_top]},
+        [combo.piece_ids for combo in complete],
         cfg,
     )
     return simulate(deck, cfg.sim)
@@ -104,7 +98,7 @@ def analyze_cards(
     sim_seconds: float | None = None
     if simulate_games:
         started = time.perf_counter()
-        sim = run_simulation(rows, slots, complete, edhrec, cfg)
+        sim = run_simulation(rows, slots, complete, cfg)
         sim_seconds = time.perf_counter() - started
     context = Context(
         complete=tuple(complete),

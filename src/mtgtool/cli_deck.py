@@ -32,7 +32,7 @@ from mtgtool.decks.pipeline import (
 )
 from mtgtool.domain.models import Card, DeckCard, DeckEntry, Role
 from mtgtool.domain.slugs import commander_slug
-from mtgtool.metrics.marginal import marginal_values
+from mtgtool.metrics.marginal import efficiency_invariant, marginal_values
 from mtgtool.metrics.pillars import PILLAR_NAMES
 from mtgtool.metrics.report import (
     BaseStats,
@@ -585,24 +585,35 @@ def marginal_cmd(
         return
     table = Table(title=f"Valore marginale — {name} v{loaded.meta.version} (meno utili in alto)")
     table.add_column("carta")
-    table.add_column("Δ power", justify="right")
     table.add_column("Δ base", justify="right")
+    table.add_column("Δ power", justify="right")
     for pillar in PILLAR_NAMES:
         table.add_column(f"Δ {pillar[:4]}", justify="right")
     table.add_column("sostituita da")
     for m in shown:
         table.add_row(
             m.name,
+            f"{m.delta_base:+.3f}",
             f"{m.delta_power:+.2f}",
-            f"{m.delta_base:+.2f}",
             *(f"{m.delta_pillars[p]:+.1f}" for p in PILLAR_NAMES),
             m.replaced_by or "-",
         )
     out.print(table)
+    violations, checked = efficiency_invariant(result.entries, result.report, values)
+    if violations:
+        err.print(
+            f"[red]BUG:[/red] togliere {', '.join(violations)} abbassa Efficiency "
+            "(viola l'invariante di doc 04 §13)"
+        )
+    out.print(
+        f"Invariante doc 04 §13 (togliere una carta non-ramp con cmc > media non abbassa "
+        f"Efficiency): {checked} carte controllate, {len(violations)} violazioni."
+    )
     out.print(
         f"{len(values)} carte valutate in {seconds:.2f} s (simulazione di D riusata). "
-        "Δ = valore(D) − valore(D senza la carta): negativo o ≈ 0 = candidata al taglio; "
-        "Δ base = power prima di pavimenti/tetti (il pavimento di una combo veloce azzera Δ power)."
+        "Δ = valore(D) − valore(D senza la carta): negativo = senza la carta il punteggio SALE "
+        "(candidata al taglio), positivo = la carta aiuta. Ordine: Δ base (power prima di "
+        "pavimenti/tetti), poi somma dei Δ pilastri; Δ power è dopo pavimenti/tetti."
     )
 
 

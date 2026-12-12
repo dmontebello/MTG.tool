@@ -51,6 +51,7 @@ class SimDeck:
     cheap_ramp: tuple[bool, ...]
     sort_key: tuple[int, ...]
     library: tuple[int, ...]  # card index per deck position, ordered by slot
+    combos: tuple[frozenset[int], ...]  # complete combos as sets of card indexes (docs/05 §4)
     commanders: tuple[int, ...]
 
 
@@ -90,8 +91,7 @@ def build_sim_deck(
     slots: Mapping[tuple[str, str], int],
     sources: Mapping[str, float],
     identity: Sequence[str],
-    combo_ids: set[str],
-    hub_ids: set[str],
+    combos: Sequence[Sequence[str]],
     cfg: Config,
 ) -> SimDeck:
     """Build the simulation arrays. ``slots`` gives each main row its stable slot (docs/05 §6)."""
@@ -100,6 +100,10 @@ def build_sim_deck(
     rows = [e for e in entries if e.board in ("main", "commander")]
     rows.sort(key=lambda e: (e.board == "commander", e.card.oracle_id))
     index = {e.card.oracle_id: i for i, e in enumerate(rows) if e.board == "main"}
+    every = {e.card.oracle_id: i for i, e in enumerate(rows)}  # main + commanders
+    small = {
+        oid for combo in combos if len(combo) <= sim.key_max_combo_pieces for oid in combo
+    }  # pieces of small complete combos are key pieces
     names, oids, cmcs, kinds, needs_l, ncol = [], [], [], [], [], []
     masks, tapped, amounts, draws, reps, keys, prios, cheap, skeys = (
         [],
@@ -120,8 +124,7 @@ def build_sim_deck(
         amount = int(e.feature("mana_produced"))
         kind = _kind(e, amount)
         finisher_key = e.intensity(Role.FINISHER) >= sim.key_finisher_min
-        in_combo = e.card.oracle_id in combo_ids
-        is_hub = e.card.oracle_id in hub_ids
+        in_combo = e.card.oracle_id in small
         names.append(e.card.name)
         oids.append(e.card.oracle_id)
         cmcs.append(cmc)
@@ -133,12 +136,9 @@ def build_sim_deck(
         amounts.append(amount)
         draws.append(max(1, int(e.feature("draw_amount"))))
         reps.append(e.feature("is_repeatable") > 0)
-        is_key = finisher_key or in_combo or is_hub
-        keys.append(is_key and e.board == "main")
+        keys.append((finisher_key or in_combo) and e.board == "main")
         prios.append(
-            (sim.priority_finisher if finisher_key else 0)
-            + (sim.priority_combo if in_combo else 0)
-            + (sim.priority_hub if is_hub else 0)
+            (sim.priority_finisher if finisher_key else 0) + (sim.priority_combo if in_combo else 0)
         )
         cheap.append(kind in (ROCK, DORK, RITUAL, RAMP_LAND) and cmc <= sim.keep_ramp_cmc)
         cls = _CLASS_OF_KIND[kind]
@@ -170,5 +170,8 @@ def build_sim_deck(
         cheap_ramp=tuple(cheap),
         sort_key=tuple(skeys),
         library=tuple(card for _, card in positions),
+        combos=tuple(
+            frozenset(every[o] for o in combo) for combo in combos if all(o in every for o in combo)
+        ),
         commanders=tuple(i for i, e in enumerate(rows) if e.board == "commander"),
     )

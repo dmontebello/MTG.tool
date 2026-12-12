@@ -154,10 +154,10 @@ def render_sim(
         f"  commander: turno medio {mean} (mediana {median}) · entro T4 {by.get(4, 0):.0%}, "
         f"T6 {by.get(6, 0):.0%} · mai {cmdr['never']:.0%}"
     )
-    console.print(
-        f"  pezzo chiave: entro T4 {sim.p_key_by_turn.get(4, 0):.0%}, "
-        f"T6 {sim.p_key_by_turn.get(6, 0):.0%} · carte lanciate entro T6 {sim.cards_cast_by_t6:.1f}"
-    )
+    keys = " ".join(f"T{t} {sim.p_key_by_turn.get(t, 0):.0%}" for t in cfg.report.sim_turns)
+    combos = " ".join(f"T{t} {sim.p_combo_by_turn.get(t, 0):.0%}" for t in cfg.report.sim_turns)
+    console.print(f"  pezzo chiave in mano/campo: {keys} · combo assemblata: {combos}")
+    console.print(f"  carte lanciate entro T6 {sim.cards_cast_by_t6:.1f}")
     console.print(f"  screw {sim.screw_rate:.0%} · flood {sim.flood_rate:.0%}")
     if previous and previous_label:
         render_sim_deltas(console, previous, asdict(sim), cfg, previous_label)

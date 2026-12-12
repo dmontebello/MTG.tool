@@ -123,6 +123,7 @@ class SimStats:
     mana_spent_ratio: float
     commander_cast_turn: dict[str, Any]
     p_key_by_turn: dict[int, float]
+    p_combo_by_turn: dict[int, float]  # a complete combo is assembled by turn t (docs/05 §4)
     onboard: dict[str, dict[int, float]]
     screw_rate: float
     flood_rate: float
