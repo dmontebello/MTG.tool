@@ -15,6 +15,7 @@ from mtgtool.cli_common import DbOption, JsonOption, emit_json, err, load_cfg, o
 from mtgtool.config import Config
 from mtgtool.db import repo_decks, repo_prices
 from mtgtool.decks import io_text, versioning
+from mtgtool.decks.analysis import theme_for_deck
 from mtgtool.decks.data import load_entries
 from mtgtool.decks.diff import diff_versions
 from mtgtool.domain.models import DeckEntry, Role
@@ -344,6 +345,42 @@ def history_cmd(name: NAME, db: DbOption = None, json_: JsonOption = False) -> N
     out.print(table)
     prices_series = [r["price_cents"] / 100 for r in rows]
     out.print(f"price trend: {sparkline(prices_series)}")
+
+
+# ------------------------------------------------------------------------ theme
+@deck_app.command("theme")
+def theme_cmd(
+    name: NAME,
+    set_: Annotated[str | None, typer.Option("--set", help="Force this theme.")] = None,
+    clear: Annotated[bool, typer.Option("--clear", help="Remove the forced theme.")] = False,
+    version: VERSION = None,
+    db: DbOption = None,
+    json_: JsonOption = False,
+) -> None:
+    """Show (or force) the deck theme: EDHREC profiles, else mechanic fallback."""
+    cfg = load_cfg()
+    conn = open_conn(cfg, db, create=False)
+    deck, _loaded, entries = _load(conn, name, version)
+    if set_ is not None or clear:
+        repo_decks.set_theme_override(conn, deck["deck_id"], None if clear else set_)
+        deck = _deck_or_exit(conn, name)
+    result = theme_for_deck(conn, cfg, deck, entries)
+    if json_:
+        emit_json(asdict(result))
+        return
+    forced = " (forced)" if result.source == "forced" else ""
+    out.print(f"[bold]{name}[/bold] — source: {result.source}{forced}")
+    out.print(f"primary: {result.primary or NA}")
+    out.print(f"secondary: {', '.join(result.secondary) or '-'}")
+    table = Table(title="theme scores")
+    table.add_column("theme")
+    table.add_column("S", justify="right")
+    for theme, score in result.scores[:10]:
+        table.add_row(theme, f"{score:.3f}")
+    out.print(table)
+    names = {e.card.oracle_id: e.card.name for e in entries}
+    out.print(f"on theme: {result.n_on_theme} cards")
+    out.print(", ".join(sorted(names[o] for o in result.on_theme)[:30]), highlight=False)
 
 
 # ------------------------------------------------------------------------ stats
