@@ -5,6 +5,7 @@ from __future__ import annotations
 import sqlite3
 import sys
 import time
+from collections.abc import Callable
 from dataclasses import asdict
 from typing import Annotated, Any
 
@@ -16,13 +17,17 @@ from mtgtool.classify.pipeline import classify_all, classify_one
 from mtgtool.cli_admin import config_app, db_app, register_shortcuts
 from mtgtool.cli_common import DbOption, JsonOption, emit_json, err, load_cfg, open_conn, out
 from mtgtool.cli_deck import deck_app
-from mtgtool.config import cache_path, resolve_path
+from mtgtool.config import Config, cache_path, get_secret, resolve_path
 from mtgtool.db import repo_cards, repo_decks
 from mtgtool.decks import versioning
 from mtgtool.decks.data import load_entries
 from mtgtool.domain.models import Card
+from mtgtool.sync.cardmarket import sync_cardmarket
+from mtgtool.sync.cardtrader import TOKEN_NAME as CARDTRADER_TOKEN
+from mtgtool.sync.cardtrader import sync_cardtrader
 from mtgtool.sync.edhrec import sync_edhrec
 from mtgtool.sync.http import HttpClient, HttpError
+from mtgtool.sync.prices import consolidate, refresh_scryfall_quotes
 from mtgtool.sync.scryfall import load_game_changers, sync_cards
 from mtgtool.sync.spellbook import deck_request_body, sync_deck_online, sync_spellbook
 
@@ -34,7 +39,6 @@ app = typer.Typer(
 )
 NOT_YET = {
     "tags": "E6",
-    "prices": "E1",
 }
 
 
@@ -65,6 +69,38 @@ def main(
 
 
 # ------------------------------------------------------------------------ sync
+def _sync_prices(
+    conn: sqlite3.Connection, http: HttpClient, cfg: Config, progress: Callable[[str], None]
+) -> dict[str, Any]:
+    """Cardmarket + Scryfall quotes, CardTrader when a token is set, then consolidation."""
+    rows: dict[str, Any] = {}
+    try:
+        cm = sync_cardmarket(conn, http, cfg, progress)
+        rows["cardmarket"] = f"{cm.quotes} printings quoted ({cm.products} products in the guide)"
+    except HttpError as exc:  # docs/01 §6: fall back on Scryfall prices
+        err.print(f"[yellow]Cardmarket price guide unavailable ({exc}); using Scryfall.[/yellow]")
+    rows["scryfall"] = f"{refresh_scryfall_quotes(conn)} printings quoted"
+    token = get_secret(CARDTRADER_TOKEN)
+    if token:
+        ct = sync_cardtrader(conn, http, cfg, token, progress)
+        rows["cardtrader"] = (
+            f"{ct.quotes} quotes from {ct.calls} calls ({ct.cards_wanted} cards wanted, "
+            f"{ct.cards_without_expansion} not sold on CardTrader"
+            + (", stopped at the call limit" if ct.stopped_at_limit else "")
+            + (f", {ct.skipped_currency} offers skipped: not EUR" if ct.skipped_currency else "")
+            + ")"
+        )
+    else:
+        err.print(
+            "[yellow]CardTrader skipped: no CARDTRADER_TOKEN "
+            "(set it with `mtgtool config set-token`).[/yellow]"
+        )
+    summary = consolidate(conn, cfg)
+    sources = ", ".join(f"{k} {v}" for k, v in sorted(summary.by_source.items()))
+    rows["card_price"] = f"{summary.priced} priced ({sources}), {summary.unpriced} without price"
+    return rows
+
+
 def _edhrec_slugs(conn: sqlite3.Connection, target: str | None, *, all_decks: bool) -> list[str]:
     """Commander slugs to sync: an explicit slug / deck name, or every saved deck's commander."""
     slugs: list[str] = []
@@ -98,7 +134,9 @@ def sync(
             "--combos-deck", help="Online Spellbook check (combos + bracket) of one deck."
         ),
     ] = None,
-    prices: Annotated[bool, typer.Option("--prices", help="Price sources (task E1).")] = False,
+    prices: Annotated[
+        bool, typer.Option("--prices", help="Cardmarket, CardTrader (token) and Scryfall prices.")
+    ] = False,
     reparse: Annotated[
         bool, typer.Option("--reparse", help="Re-parse cached files, no network.")
     ] = False,
@@ -107,7 +145,7 @@ def sync(
 ) -> None:
     """Download data (the only command that uses the network) and rebuild derived tables."""
     cfg = load_cfg()
-    for name, wanted in {"tags": tags, "prices": prices}.items():
+    for name, wanted in {"tags": tags}.items():
         if wanted and name in NOT_YET:
             err.print(
                 f"[yellow]sync --{name} is not implemented yet "
@@ -115,7 +153,8 @@ def sync(
             )
     do_cards = cards or all_
     do_combos = combos or all_
-    if not (do_cards or edhrec is not None or do_combos or combos_deck is not None):
+    do_prices = prices or all_
+    if not (do_cards or edhrec is not None or do_combos or do_prices or combos_deck is not None):
         err.print("Nothing to do: pass --cards, --edhrec SLUG, --combos or --all.")
         raise typer.Exit(code=2)
     if all_:
@@ -158,6 +197,8 @@ def sync(
             )
             reply = sync_deck_online(conn, http, cfg, versioning.list_hash(loaded.meta.cards), body)
             rows["spellbook online"] = f"bracket tag {reply['estimate_bracket'].get('bracketTag')}"
+        if do_prices:
+            rows.update(_sync_prices(conn, http, cfg, progress))
         if do_combos:
             sb = sync_spellbook(conn, http, cfg, progress)
             rows["combos"] = (
