@@ -10,6 +10,7 @@ from dataclasses import asdict
 from typing import Annotated, Any
 
 import typer
+from rich.markup import escape
 from rich.table import Table
 
 from mtgtool import __version__
@@ -17,6 +18,7 @@ from mtgtool.classify.pipeline import classify_all, classify_one
 from mtgtool.cli_admin import config_app, db_app, register_shortcuts
 from mtgtool.cli_common import (
     DbOption,
+    DefaultShowGroup,
     JsonOption,
     emit_json,
     err,
@@ -282,7 +284,15 @@ def classify(
 
 
 # ------------------------------------------------------------------------- card
-@app.command()
+card_app = typer.Typer(
+    cls=DefaultShowGroup,
+    help="Card sheet (`card NAME`) and text search (`card search TEXT`).",
+    no_args_is_help=True,
+)
+app.add_typer(card_app, name="card")
+
+
+@card_app.command("show")
 def card(
     name: Annotated[str, typer.Argument(help="Card name (case/accent-insensitive).")],
     db: DbOption = None,
@@ -292,6 +302,33 @@ def card(
     cfg = load_cfg()
     conn = open_conn(cfg, db, create=False)
     _show_card(conn, _find_or_exit(conn, name), json_)
+
+
+@card_app.command("search")
+def card_search(
+    text: Annotated[str, typer.Argument(help="Words of the name, type line or rules text.")],
+    limit: Annotated[int, typer.Option("--limit", help="Maximum results.")] = 20,
+    db: DbOption = None,
+    json_: JsonOption = False,
+) -> None:
+    """Full-text card search (prefix match, every word must appear)."""
+    cfg = load_cfg()
+    conn = open_conn(cfg, db, create=False)
+    rows = repo_cards.search_cards(conn, text, limit)
+    if json_:
+        emit_json([dict(r) for r in rows])
+        return
+    if not rows:
+        out.print("No card matches.")
+        return
+    table = Table(title=f'Cards matching "{escape(text)}"')
+    for column in ("Name", "Cost", "Type", "Text"):
+        table.add_column(column)
+    for r in rows:
+        table.add_row(
+            escape(r["name"]), escape(r["mana_cost"]), escape(r["type_line"]), escape(r["snippet"])
+        )
+    out.print(table)
 
 
 def _find_or_exit(conn: sqlite3.Connection, name: str) -> Card:

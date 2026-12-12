@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import difflib
 import json
+import re
 import sqlite3
 from collections.abc import Iterator
 
@@ -91,3 +92,48 @@ def cheapest_printing_cents(conn: sqlite3.Connection, oracle_id: str) -> int | N
         (oracle_id,),
     ).fetchone()
     return row[0] if row and row[0] is not None else None
+
+
+FTS_TOKEN_RE = re.compile(r"\w+", re.UNICODE)
+
+
+def rebuild_card_fts(conn: sqlite3.Connection) -> int:
+    """Refill ``card_fts`` from ``card`` (called at the end of every card sync)."""
+    with conn:
+        conn.execute("DELETE FROM card_fts")
+        cur = conn.execute(
+            "INSERT INTO card_fts(name, type_line, oracle_text, oracle_id) "
+            "SELECT name, type_line, oracle_text, oracle_id FROM card"
+        )
+    return cur.rowcount
+
+
+def fts_query(text: str) -> str:
+    """FTS5 query: every word is a prefix term, all must match (``""`` if there are no words)."""
+    return " ".join(f'"{token}"*' for token in FTS_TOKEN_RE.findall(text))
+
+
+def search_cards(conn: sqlite3.Connection, text: str, limit: int = 20) -> list[sqlite3.Row]:
+    """Cards whose name, type line or rules text match ``text``: exact phrase first, then all words.
+
+    Within each group the best bm25 first (name weighs more than type, more than rules text).
+    """
+    words = FTS_TOKEN_RE.findall(text)
+    if not words:
+        return []
+    queries = [fts_query(text)]
+    if len(words) > 1:  # the words in this order, the last one as a prefix
+        queries.insert(0, '"' + " ".join(words) + '" *')
+    found: dict[str, sqlite3.Row] = {}
+    for query in queries:
+        for row in conn.execute(
+            "SELECT c.oracle_id, c.name, c.mana_cost, c.type_line, c.edhrec_rank, "
+            "snippet(card_fts, 2, '[', ']', '…', 14) AS snippet "
+            "FROM card_fts JOIN card c ON c.oracle_id = card_fts.oracle_id "
+            "WHERE card_fts MATCH ? ORDER BY bm25(card_fts, 10.0, 3.0, 1.0), c.name LIMIT ?",
+            (query, limit),
+        ):
+            found.setdefault(row["oracle_id"], row)
+        if len(found) >= limit:
+            break
+    return list(found.values())[:limit]
