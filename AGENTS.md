@@ -9,14 +9,15 @@ ottimizzare mazzi Magic: The Gathering formato Commander.
    modulo su cui lavori. Non inventare formule, costanti o nomi: sono tutti nei documenti.
    Se qualcosa manca o è ambiguo, NON improvvisare: aggiungi una voce in `docs/OPEN_QUESTIONS.md`
    e implementa il comportamento più semplice indicato come "default" nel documento.
-2. **Lavora per milestone** nell'ordine di `docs/09-roadmap.md`. Una PR = un task della roadmap.
+2. **Lavora nell'ordine** di `docs/09-roadmap.md` (fasi A→G). Una PR = un task della roadmap.
 3. **Tutte le costanti numeriche** vanno in `config/default.toml`, mai hardcoded nel codice.
    I nomi delle chiavi sono quelli indicati nei documenti (sezioni "Config").
 4. **Nessuna AI/LLM a runtime.** Tutto il calcolo è deterministico. La rete serve solo al
    comando `sync`. Nessun altro comando deve fare richieste HTTP.
-5. **Test prima del merge**: ogni funzione di calcolo ha test unitari con i casi indicati in
-   `docs/08-testing.md`. `uv run pytest` deve passare; `uv run ruff check` e
-   `uv run mypy src` senza errori.
+5. **Test**: modalità fast track. Fino alla fase F della roadmap basta che il comando del task
+   giri su dati reali e che `uv run ruff check` sia pulito; NON scrivere test per ora. Dalla
+   fase F in poi: tutti i casi di `docs/08-testing.md`, `uv run pytest` e `uv run mypy src`
+   obbligatori. Scrivi comunque codice testabile: funzioni pure, seed fissi, niente costanti hardcoded.
 6. **Stile**: Python 3.12, type hints ovunque, dataclass `frozen=True, slots=True` per i
    modelli di dominio, niente variabili globali mutabili, funzioni pure nei moduli `metrics/`.
 7. Commenti e identificatori in inglese; documentazione in italiano.

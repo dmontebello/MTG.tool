@@ -1,61 +1,57 @@
-# 09 — Roadmap (ordine di sviluppo)
+# 09 — Roadmap (ordine di sviluppo "fast track")
 
-Ogni task = una PR. "Fatto" = test del task verdi + ruff + mypy. Non iniziare una milestone
-prima che la precedente sia completa.
+Modalità attuale: **sviluppo veloce, test alla fine (fase F)**. Ogni task = una PR.
+"Fatto" in questa fase = il comando indicato gira su dati reali senza errori + `ruff check` pulito.
+pytest e mypy non bloccano fino alla fase F, MA restano obbligatori fin da subito:
+funzioni pure in `metrics/`, seed fissi, nessuna costante hardcoded (così i test finali costano poco).
 
-## M0 — Scheletro
-- [ ] T0.1 `pyproject.toml` (uv, Python 3.12, dipendenze doc 00 §2), `ruff.toml`, `mypy.ini` (strict), `.gitignore` (`data/`, `.venv/`, `*.sqlite`).
-- [ ] T0.2 `config/default.toml` con TUTTE le chiavi indicate con ⟨chiave=valore⟩ e nelle sezioni "Config" dei documenti; `config.py` che la carica in dataclass tipizzate (errore se manca una chiave).
-- [ ] T0.3 `db/schema.sql` (doc 02, tabella `proposal` inclusa) + `connection.py` con migrazioni.
-- [ ] T0.3b `config/game_changers.txt` (un nome per riga, lista ufficiale Wizards corrente) — usata solo se Scryfall non espone `game_changer`.
-- [ ] T0.4 `domain/models.py` e `domain/parsing.py` (mana cost → pips, gestione ibridi/phyrexiani/X).
-- [ ] T0.5 CLI vuota con `mtgtool --version`.
+## Fase A — Scheletro e carte (risultato: `mtgtool card "Sol Ring"`)
+1. **A1** `pyproject.toml` (uv, Python 3.12, dipendenze doc 00 §2), `ruff.toml`, `.gitignore` (`data/`, `.venv/`, `*.sqlite`).
+2. **A2** `config/default.toml` con TUTTE le chiavi ⟨chiave=valore⟩ dei documenti + `config.py`.
+3. **A3** `db/schema.sql` (doc 02, incl. `proposal`) + `connection.py`; `config/game_changers.txt`.
+4. **A4** `domain/models.py`, `domain/parsing.py` (pips, ibridi, phyrexiani, X).
+5. **A5** `sync/http.py` (rate limit, retry, cache su disco).
+6. **A6** `sync/scryfall.py` bulk → `card`, `printing` (doc 01 §1).
+7. **A7** `config/roles_rules.toml` + `classify/roles.py` (solo regex + override + modificatori) + feature + `classify/mechanics.py` (doc 03 §1–6).
+8. **A8** CLI: `sync --cards`, `classify`, `card NAME`.
 
-## M1 — Dati
-- [ ] T1.1 `sync/http.py` (rate limit, retry, cache su disco) + test con respx.
-- [ ] T1.2 `sync/scryfall.py` bulk oracle_cards + default_cards (ijson) → card, printing.
-- [ ] T1.3 `sync/edhrec.py` commander + temi; mappa nomi; `sync_unresolved`.
-- [ ] T1.4 `sync/spellbook.py` bulk combo (fallback API).
-- [ ] T1.5 `sync/cardmarket.py`, `sync/cardtrader.py`, `sync/prices.py` consolidamento.
-- [ ] T1.6 `sync/scryfall_tags.py`.
-- [ ] T1.7 `mtgtool sync --all` + riepilogo; prima esecuzione reale, risolvere le voci [VERIFY] e aggiornare OPEN_QUESTIONS.
+## Fase B — Mazzi e prime statistiche (risultato: `mtgtool deck stats liesa --no-sim`)
+9. **B1** `decks/io_text.py` import/export + validazioni (doc 07 §1–3).
+10. **B2** `decks/versioning.py`, `decks/diff.py`, slot (doc 07 §4–5).
+11. **B3** CLI `deck import/list/show/export/diff/history`.
+12. **B4** `metrics/curve.py`, `lands.py`, `castability.py`, `tutors.py`, interazione (doc 04 §1–5).
+13. **B5** `metrics/report.py` versione base + `deck stats --no-sim`.
 
-## M2 — Classificazione
-- [ ] T2.1 `config/roles_rules.toml` con le regole di doc 03 §2.3 e §4.
-- [ ] T2.2 `classify/roles.py` (otag + regex + override + modificatori) e feature.
-- [ ] T2.3 `classify/mechanics.py`.
-- [ ] T2.4 `classify/theme.py`.
-- [ ] T2.5 `mtgtool card NAME` e `mtgtool classify --card` per controllo manuale.
+## Fase C — EDHREC, tema, sinergia, combo (risultato: pilastri e power level)
+14. **C1** `sync/edhrec.py` commander + temi (doc 01 §3).
+15. **C2** `classify/theme.py` (doc 03 §7) + `deck theme`.
+16. **C3** `metrics/synergy.py` (doc 04 §6).
+17. **C4** `sync/spellbook.py` + `metrics/combos.py` (doc 01 §4, doc 04 §8).
+18. **C5** `metrics/drain.py` versione senza sim (doc 04 §7).
+19. **C6** `metrics/pillars.py`, `power.py` + `config/drivers.toml`, `bracket.py` (doc 04 §9–11).
+20. **C7** report completo (doc 07 §7) + salvataggio Stats in `deck_version_stats`.
 
-## M3 — Mazzi
-- [ ] T3.1 Parser/export testo (doc 07 §1–2) + validazioni.
-- [ ] T3.2 Versioning, hash, slot, diff.
-- [ ] T3.3 Comandi `deck import/list/show/export/diff/history`.
+## Fase D — Simulazione e modifiche (risultato: `deck edit --preview` con delta)
+21. **D1** `sim/goldfish.py` + SimStats (doc 05).
+22. **D2** integrazione sim → pilastri (keep_rate, land_drops) e drain (onboard).
+23. **D3** numeri casuali comuni tra versioni (slot) + delta nel report (doc 04 §14).
+24. **D4** `metrics/marginal.py` + `deck marginal` + `deck edit --preview`.
 
-## M4 — Metriche
-- [ ] T4.1 curve, lands, castability (+ tabella fonti consigliate).
-- [ ] T4.2 tutors, interaction, combos.
-- [ ] T4.3 synergy (interna + EDHREC), hubs/orphans.
-- [ ] T4.4 drain (versione senza sim).
-- [ ] T4.5 pillars, power, drivers (`config/drivers.toml`), bracket.
-- [ ] T4.6 report `deck stats` + golden test.
-- [ ] T4.7 marginal (`deck marginal`) e `deck edit --preview` con delta.
+## Fase E — Prezzi e ottimizzatore (risultato: `mtgtool optimize liesa --budget 200`)
+25. **E1** `sync/cardmarket.py`, `sync/cardtrader.py`, `sync/prices.py` (doc 01 §5–7).
+26. **E2** `optimize/candidates.py` + v_c (doc 06 §2–3).
+27. **E3** `optimize/model.py` CP-SAT + rilassamenti (doc 06 §4).
+28. **E4** `optimize/local_search.py` + proposta + `optimize`/`accept` (doc 06 §5–6).
+29. **E5** `deck suggest`.
+30. **E6** `sync/scryfall_tags.py` (otag) + priorità otag nella classificazione + `sync --all` completo; risolvere tutte le voci [VERIFY] e aggiornare OPEN_QUESTIONS.
 
-## M5 — Simulazione
-- [ ] T5.1 goldfish + SimStats + determinismo.
-- [ ] T5.2 integrazione con pilastri (keep_rate, land_drops) e drain (onboard).
-- [ ] T5.3 numeri casuali comuni tra versioni (slot) e delta nel report.
+## Fase F — Test e consolidamento (obbligatoria prima di considerare il tool "stabile")
+31. **F1** fixture (`tools/make_fixture.py`, `cards_mini.json`, `edhrec_liesa.json`, mazzo `liesa_v1.txt`), `conftest.py`.
+32. **F2** test classify, decks, metrics, sim, optimize: tutti i casi di doc 08 §2, doc 05 §8, doc 06 §7.
+33. **F3** golden test `liesa_v1_stats.json` + `tools/regen_golden.py`.
+34. **F4** test sync con respx; copertura ≥ 85% sui moduli indicati in doc 08.
+35. **F5** `mypy --strict src` pulito; correzione dei bug trovati.
 
-## M6 — Ottimizzatore
-- [ ] T6.1 candidates + v_c.
-- [ ] T6.2 modello CP-SAT + rilassamenti.
-- [ ] T6.3 ricerca locale + proposta + `optimize`/`accept`.
-- [ ] T6.4 `deck suggest`.
-
-## M7 — Interfaccia web locale (opzionale)
-- [ ] T7.1 FastAPI su `127.0.0.1:8765`, pagine: elenco mazzi, report (stesse sezioni di doc 07 §7), diff, editor con anteprima delta (htmx), ottimizzatore.
-- [ ] T7.2 Grafici: power nel tempo, curva, fonti per colore (Chart.js da CDN).
-
-## M8 — Taratura
-- [ ] T8.1 `tools/calibrate.py` (doc 04 §15).
-- [ ] T8.2 raccolta 15+ mazzi di confronto e prima taratura dei pesi.
+## Fase G — Extra
+36. **G1** Web UI locale (FastAPI + htmx): stesse sezioni del report, editor con anteprima delta, ottimizzatore, grafici.
+37. **G2** `tools/calibrate.py` (doc 04 §15) + taratura su 15+ mazzi.
