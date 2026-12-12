@@ -1,0 +1,39 @@
+# AGENTS.md — istruzioni per gli agenti di sviluppo (Codex, Claude Sonnet)
+
+Questo repository implementa **MTG.tool**: un tool locale per costruire, analizzare e
+ottimizzare mazzi Magic: The Gathering formato Commander.
+
+## Regole operative (obbligatorie)
+
+1. **La specifica è la fonte di verità.** Leggi `docs/00-overview.md`, poi il documento del
+   modulo su cui lavori. Non inventare formule, costanti o nomi: sono tutti nei documenti.
+   Se qualcosa manca o è ambiguo, NON improvvisare: aggiungi una voce in `docs/OPEN_QUESTIONS.md`
+   e implementa il comportamento più semplice indicato come "default" nel documento.
+2. **Lavora per milestone** nell'ordine di `docs/09-roadmap.md`. Una PR = un task della roadmap.
+3. **Tutte le costanti numeriche** vanno in `config/default.toml`, mai hardcoded nel codice.
+   I nomi delle chiavi sono quelli indicati nei documenti (sezioni "Config").
+4. **Nessuna AI/LLM a runtime.** Tutto il calcolo è deterministico. La rete serve solo al
+   comando `sync`. Nessun altro comando deve fare richieste HTTP.
+5. **Test prima del merge**: ogni funzione di calcolo ha test unitari con i casi indicati in
+   `docs/08-testing.md`. `uv run pytest` deve passare; `uv run ruff check` e
+   `uv run mypy src` senza errori.
+6. **Stile**: Python 3.12, type hints ovunque, dataclass `frozen=True, slots=True` per i
+   modelli di dominio, niente variabili globali mutabili, funzioni pure nei moduli `metrics/`.
+7. Commenti e identificatori in inglese; documentazione in italiano.
+8. Non modificare i file in `docs/` salvo richiesta esplicita, eccetto `OPEN_QUESTIONS.md`.
+
+## Mappa dei documenti
+
+| File | Contenuto |
+|---|---|
+| `docs/00-overview.md` | Architettura, stack, layout del repo, flusso dati |
+| `docs/01-data-sources.md` | Endpoint esterni, formati, rate limit, sync |
+| `docs/02-database.md` | Schema SQLite completo (DDL) |
+| `docs/03-classification.md` | Ruoli, meccaniche, tema del mazzo |
+| `docs/04-metrics.md` | Formule: castabilità, pilastri, drain, sinergia, power level, Δ marginale |
+| `docs/05-simulation.md` | Simulazione Monte Carlo (goldfish) |
+| `docs/06-optimizer.md` | Ricostruzione a budget (CP-SAT + ricerca locale) |
+| `docs/07-decks-io-cli.md` | Import/export, versioning, diff, comandi CLI |
+| `docs/08-testing.md` | Strategia di test, fixture, casi obbligatori |
+| `docs/09-roadmap.md` | Milestone e task in ordine |
+| `docs/OPEN_QUESTIONS.md` | Dubbi aperti da verificare |

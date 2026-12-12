@@ -1,0 +1,107 @@
+# 07 — Mazzi: import/export, versioning, diff, CLI
+
+## 1. Import testo (decks/io_text.py)
+
+Accetta il testo esportato da Moxfield o scritto a mano. Regole di parsing, riga per riga:
+
+1. Righe vuote e righe che iniziano con `//` o `#` → ignorate.
+2. Intestazioni di sezione (case-insensitive, con o senza `:` finale):
+   `commander`, `commanders` → board `commander`; `deck`, `main`, `mainboard` → `main`;
+   `sideboard`, `maybeboard`, `considering` → `maybe`; `companion` → `maybe`.
+   Board iniziale = `main`.
+3. Riga carta, regex:
+   ```
+   ^\s*(?P<qty>\d+)\s*x?\s+(?P<name>.+?)(\s+\((?P<set>[A-Za-z0-9]{2,6})\)(\s+(?P<num>[^\s*]+))?)?(\s+\*F\*|\s+\*E\*)?(\s+\*CMDR\*)?\s*$
+   ```
+   Se la riga contiene `*CMDR*` → board `commander`. Il set/numero si salva solo come
+   informazione (non usato per i prezzi).
+4. Risoluzione nome → oracle_id: `name_norm` esatto; poi `front_name_norm`; poi, se non trovato,
+   suggerire i 3 nomi più vicini (`difflib.get_close_matches`, cutoff 0.8) e fermare l'import
+   con errore elencando tutte le righe non risolte (nessun import parziale).
+5. Validazioni (errori bloccanti): 1 commander (o 2 se entrambi hanno "Partner"/"Background"/
+   "Friends forever" coerenti); main + commander = 100 carte; singleton (eccetto basi e carte con
+   testo `a deck can have any number of cards named`); identità di colore ⊆ quella del commander;
+   `legal_commander`. Avvisi (non bloccanti): carte senza prezzo.
+   Flag `--allow-invalid` per importare liste incomplete in costruzione (salva comunque).
+
+## 2. Export (formato per Moxfield)
+
+```
+1 Liesa, Shroud of Dusk
+
+1 Arcane Signet
+1 Swords to Plowshares
+...
+12 Plains
+```
+- Prima riga/e: commander; poi una riga vuota; poi main ordinato per nome (basi in fondo).
+- Opzione `--sections` che produce invece le intestazioni `Commander` / `Deck` **[VERIFY]**
+  quale formato Moxfield importa assegnando automaticamente il commander; il default resta quello
+  sopra e il README spiega di marcare il commander su Moxfield se necessario.
+- Maybeboard esportato solo con `--include-maybe`, dopo una riga `Maybeboard`.
+- Copia negli appunti con `--clip` (pyperclip ≥ 1.9, opzionale).
+
+## 3. Lista canonica e hash
+
+`canonical(list)` = righe `"<board>|<oracle_id>|<qty>"` ordinate, unite con `\n`.
+`list_hash = sha256(canonical).hexdigest()`. Due versioni con stesso hash = nessuna modifica
+(il comando `save` rifiuta di creare una versione identica alla precedente).
+
+## 4. Versioning (decks/versioning.py)
+
+- `create_deck(name, text, note)` → deck + versione 1, slot assegnati 0..98 in ordine di
+  `oracle_id` per il main.
+- `new_version(deck, cards, note, parent=latest)` → versione = max+1; slot ereditati (doc 05 §6):
+  per ogni coppia (rimossa, aggiunta) nell'ordine del diff, l'aggiunta prende lo slot della rimossa.
+- `data_snapshot` = JSON con `max(finished_at)` per sorgente da `sync_run` (riproducibilità).
+- Al salvataggio di una versione: calcolare Stats + SimStats e salvarli in `deck_version_stats`.
+- Mai cancellare versioni; `deck archive` nasconde il mazzo.
+
+## 5. Diff (decks/diff.py)
+
+`diff(v_old, v_new)` → `added: list[(oracle_id, qty)]`, `removed: …`, `qty_changed: …`,
+`board_moved: …`. Il report affianca il diff delle carte al delta delle metriche (doc 04 §14).
+
+## 6. CLI (cli.py, typer)
+
+Tutti i comandi accettano `--json` per output macchina e `--db PATH`.
+
+| comando | effetto |
+|---|---|
+| `mtgtool sync [--all\|--cards\|--tags\|--edhrec SLUG\|--combos\|--prices] [--reparse]` | doc 01 |
+| `mtgtool classify [--card NAME]` | ricalcola ruoli/feature/meccaniche; con `--card` stampa il dettaglio |
+| `mtgtool card NAME` | scheda carta: ruoli, intensità, meccaniche, prezzo, EDHREC per i commander dei miei mazzi |
+| `mtgtool deck import NAME FILE\|- [--note TEXT] [--allow-invalid]` | crea mazzo da file o stdin |
+| `mtgtool deck list` | mazzi con ultima versione, power, prezzo |
+| `mtgtool deck show NAME [--version N]` | lista carte raggruppata per ruolo |
+| `mtgtool deck stats NAME [--version N] [--no-sim]` | report completo (§7) |
+| `mtgtool deck edit NAME --add "Card" --remove "Card" [...] --note TEXT [--preview]` | con `--preview` mostra solo i delta senza salvare |
+| `mtgtool deck save NAME FILE --note TEXT` | nuova versione da lista completa |
+| `mtgtool deck diff NAME V1 V2` | diff carte + delta metriche |
+| `mtgtool deck history NAME` | versioni con nota, power, prezzo, sparkline del power |
+| `mtgtool deck marginal NAME [--top 15]` | Δ marginale per carta (doc 04 §13) |
+| `mtgtool deck suggest NAME [--role ROLE] [--max-price EUR]` | carte del pool con v_c più alto non nel mazzo, con Δ stimato |
+| `mtgtool deck theme NAME [--set THEME]` | mostra/forza il tema |
+| `mtgtool deck key NAME "Card"` / `lock NAME "Card"` | pezzo chiave / blocca per ottimizzatore |
+| `mtgtool deck export NAME [--version N] [--clip] [--sections]` | testo per Moxfield |
+| `mtgtool optimize NAME --budget EUR [...] [--apply]` | doc 06 |
+| `mtgtool deck accept NAME PROPOSAL_ID --note TEXT` | salva la proposta come nuova versione |
+
+## 7. Report `deck stats` (metrics/report.py)
+
+Sezioni, in quest'ordine (rich, tabelle compatte):
+1. Testata: nome, versione, nota, commander, tema primario (+ secondari), bracket (tool / Spellbook),
+   **Power X.X/10**, prezzo totale (e carte senza prezzo).
+2. Pilastri: 4 barre 0–100 con valore e, se c'è una versione precedente, delta con freccia.
+3. Motivazioni: driver ordinati per |applied_delta|, raggruppati "Alzano" / "Abbassano" / "Tetti".
+4. Come gira (sim): keep7, P(terre in curva) t1..t6, turno medio del commander, screw/flood,
+   P(pezzo chiave entro T4/T6).
+5. Mana: terre (base/non base/bicolor/tappate), L_rec e delta, fonti per colore vs consigliate,
+   castabilità media e 5 carte meno castabili.
+6. Curva: istogramma testuale, avg/median MV.
+7. Ruoli: tabella ruolo → conteggio, efficace, quota consigliata (doc 06 §4 (6)).
+8. Tutor: elenco con qualità. Interazione: conteggi + % istantanea.
+9. Drain: per round a T4/T6/T8, cumulato per avversario, turni per uccidere, top fonti.
+10. Sinergia: punteggio, hub, orfane.
+11. Combo: complete e "a una carta" (con prezzo del pezzo mancante).
+12. Prezzo: top 10 carte più care.

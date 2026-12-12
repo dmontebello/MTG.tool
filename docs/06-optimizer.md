@@ -1,0 +1,131 @@
+# 06 — Ottimizzatore a budget (optimize/)
+
+Comando: `mtgtool optimize <deck> --budget 200 [--max-changes 15] [--keep-theme] [--from-version N]`.
+Output: una **proposta** (nuova DeckVersion non ancora salvata) + report dei delta. L'utente
+conferma con `--apply` o `mtgtool deck accept <deck> <proposal_id>`.
+
+Il problema "vero" (massimizzare il power level) non è lineare. Si risolve in due fasi:
+1. **CP-SAT** su un modello lineare approssimato → buona soluzione ammissibile;
+2. **Ricerca locale** con le metriche vere (doc 04) → rifinitura.
+
+## 1. Input
+
+- Versione di partenza `V0`, commander `C`, identità di colore `I`.
+- `B` = budget totale in centesimi (comprende il commander, che non si può cambiare).
+- `max_changes` (default 20): numero massimo di carte tolte (= aggiunte).
+- `locked`: carte con `locked = 1` (sempre dentro); `banned_user`: lista in
+  `config/user_exclude.txt` (mai dentro).
+- Tema primario `θ` (doc 03 §7), se `--keep-theme` (default ON).
+
+## 2. Pool di candidati (optimize/candidates.py)
+
+Unione, filtrata per `legal_commander`, `color_identity ⊆ I`, prezzo noto:
+1. tutte le carte di `V0`;
+2. carte in `edhrec_card` del commander con `inclusion ≥ ⟨opt.min_inclusion=0.03⟩`;
+3. carte in `edhrec_theme_card` dei temi primario e secondari con `inclusion ≥ 0.05`;
+4. per ogni ruolo in {RAMP_ROCK, RAMP_LAND, DRAW, TUTOR, REMOVAL, BOARD_WIPE, PROTECTION}:
+   le ⟨opt.per_role_extra=40⟩ carte con intensità più alta e prezzo ≤ ⟨opt.cheap_cents=300⟩;
+5. terre: tutte le terre non base nel colore `I` con prezzo ≤ B/20, più le base dei colori di I.
+Escludere `banned_user`. Limitare il pool a ⟨opt.max_pool=1500⟩ carte (ordinando per valore v_c §3).
+
+## 3. Valore lineare approssimato di una carta (v_c)
+
+Calcolato UNA volta sul contesto di V0 (non cambia durante CP-SAT):
+
+```
+role_part(c)  = Σ_r ⟨opt.role_weight[r]⟩ × int(c,r) × castability_V0(c)^0.5
+edh_part(c)   = ⟨opt.w_incl=2.0⟩ × inclusion(c) + ⟨opt.w_syn=3.0⟩ × max(0, edh_syn(c))
+theme_part(c) = ⟨opt.w_theme=2.0⟩ × [is_on_theme(c)]
+syn_part(c)   = ⟨opt.w_internal=1.5⟩ × syn_card_V0(c)        # sinergia interna rispetto a V0
+gc_part(c)    = ⟨opt.w_gc=0.5⟩ × [is_game_changer(c)]
+v_c = role_part + edh_part + theme_part + syn_part + gc_part
+```
+
+`role_weight` default: FAST_MANA 3, TUTOR 2, DRAW 1.5, RAMP_* 1.5, REMOVAL 1.5,
+BOARD_WIPE 1.5, COUNTER 1, PROTECTION 1, FINISHER 2, DRAIN 1.5, altri 0.5. Terre base: v = 0.
+
+## 4. Modello CP-SAT (optimize/model.py, ortools.sat.python.cp_model)
+
+Variabili:
+- `x_c ∈ {0,1}` per ogni carta non base del pool;
+- `y_b ∈ {0..40}` intero per ogni terra base b dei colori di I.
+
+Costanti intere: `p_c` = prezzo in centesimi; `V_c = round(1000 × v_c)` (CP-SAT vuole interi).
+
+Vincoli:
+```
+(1) Σ x_c + Σ y_b = 99                                    # 99 carte nel main
+(2) Σ p_c x_c + Σ p_b y_b ≤ B − p_commander               # budget
+(3) x_c = 1 per c ∈ locked;  x_c = 0 per c ∈ banned_user
+(4) Σ_{c ∈ V0 non base} (1 − x_c) ≤ max_changes            # stabilità
+(5) Terre: L_min ≤ Σ_{c LAND} x_c + Σ y_b ≤ L_max
+        con L_min = floor(L_rec_V0) − 1, L_max = ceil(L_rec_V0) + 1
+(6) Quote per ruolo r con quota (q_min_r, q_max_r) in [opt.quota.<ROLE>]:
+        q_min_r ≤ Σ_c round(10 × int(c,r)) x_c / 10 ≤ q_max_r
+    (implementare moltiplicando per 10: Σ round(10·int) x_c ≥ 10·q_min)
+    default: RAMP_* totale [10, 16], DRAW [8, 15], REMOVAL [6, 12], BOARD_WIPE [2, 5],
+             TUTOR [0, 10], PROTECTION [2, 8], FINISHER [2, 8]
+    se V0 è già sotto la quota minima, usare q_min = min(q_min, valore V0) (non peggiorare)
+(7) Tema (se --keep-theme): Σ_{c on theme} x_c ≥ ⌈⟨opt.theme_keep=0.9⟩ × n_on_theme(V0)⌉
+(8) Fonti colore: per ogni colore col ∈ I:
+        Σ_{c land/rock con col} round(10·w_src(c)) x_c + Σ_{b di col} 10·y_b ≥ 10 × src_min(col)
+    con src_min(col) = fonti consigliate (doc 04 §3) per il massimo numero di pips di col nel mazzo V0
+(9) Bracket (opzionale --max-bracket K): se K ≤ 3: Σ_{GC} x_c ≤ 3; x_c = 0 per MASS_LAND_DENIAL;
+        se K ≤ 2: Σ_{GC} x_c = 0, Σ EXTRA_TURN x_c ≤ 1
+```
+
+Obiettivo:
+```
+maximize  Σ V_c x_c − ⟨opt.change_penalty=200⟩ × Σ_{c ∈ V0} (1 − x_c)
+```
+(la penalità evita cambi inutili a parità di valore).
+
+Solver: `solver.parameters.max_time_in_seconds = ⟨opt.time_limit_s=20⟩`,
+`num_search_workers = 8`, `random_seed = sim.seed`. Se `INFEASIBLE`: rilassare in ordine
+(7) → (6) → (8) → (4) aumentando max_changes di 10, riprovare, e riportare all'utente quale
+vincolo è stato rilassato. Se ancora infeasible: errore "Budget insufficiente: minimo stimato X €"
+calcolato come costo minimo con solo vincoli (1)(3)(5)(8).
+
+## 5. Ricerca locale con metriche vere (optimize/local_search.py)
+
+Partendo dalla soluzione CP-SAT `S0`:
+```
+best = S0; best_score = objective(best)
+repeat until no improvement or ⟨opt.ls_max_iter=200⟩ iterations:
+    out_candidates = 15 carte non locked di best con Δ_power più basso (doc 04 §13)
+    in_candidates  = 30 carte del pool fuori da best con v_c più alto e
+                     prezzo ≤ budget_residuo + prezzo(out)
+    per ogni coppia (out, in) [max 450]:
+        S' = best − out + in
+        if violates hard constraints (1)(2)(3)(5)(8)(9): skip
+        score' = objective(S')
+    prendi la coppia con score' più alto; se score' > best_score + ε: accetta
+objective(S) = power(S) (doc 04, senza ri-simulazione: riusa SimStats di V0)
+              + ⟨opt.ls_w_pillars=0.02⟩ × Σ pillars(S)
+              − ⟨opt.ls_w_changes=0.05⟩ × changes(S, V0)
+ε = 0.01
+```
+Alla fine: simulazione completa (doc 05) della proposta con lo stesso seed di V0.
+
+## 6. Output della proposta
+
+```
+Proposta #<id> per "<deck>" (budget 200 € → spesa 198,40 €, risparmio 87,10 €)
+Esce (12)                    | Entra (12)                 | Motivo
+Mana Crypt      78,00 €      | Arcane Signet   0,90 €     | ramp: stesso ruolo, −77,10 €
+...
+Delta: Power 7.4 → 6.9 ↓  Consistency 72 → 70 ↓  Efficiency 81 → 74 ↓  ...
+Vincoli rilassati: nessuno
+```
+
+"Motivo" = ruolo condiviso con intensità maggiore tra `out` e `in` + differenza di prezzo; se la
+carta entra per tema: "tema <θ>". La proposta si salva in tabella temporanea `proposal`
+(stessa struttura di deck_version_card + JSON del report) fino ad accept/discard.
+
+## 7. Test obbligatori
+
+- Budget enorme e max_changes = 0 → proposta identica a V0.
+- Budget minore del costo di V0 → spesa ≤ budget e `locked` sempre presenti.
+- Tutte le soluzioni rispettano (1) 99 carte, singleton (x binario), identità colore.
+- Con `--keep-theme`, #carte on-theme ≥ 90% di V0.
+- Determinismo: stesso input e seed → stessa proposta.
