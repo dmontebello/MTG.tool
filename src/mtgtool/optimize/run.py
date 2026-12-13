@@ -89,7 +89,7 @@ def optimize_deck(
         spent, cards_out, max_changes_used, iterations = base_cost, 0, 0, 0
         search_seconds, solver_seconds = 0.0, 0.0
         start_score = end_score = objective(base.report, 0, cfg)
-        prices = base.prices
+        prices: dict[str, int | None] = base.prices
         on_theme = set(base.report.theme.on_theme)
         final_ids = {e.card.oracle_id for e in base.entries if e.board != "maybe"}
         relaxed: tuple[str, ...] = ()
@@ -114,7 +114,7 @@ def optimize_deck(
         commanders = [e.card.oracle_id for e in base.entries if e.board == "commander"]
         pool_ids = [c.oracle_id for c in pool.candidates] + commanders
         pool_complete, pool_near = repo_combos.find_combos(conn, pool_ids, pool.identity)
-        prices: dict[str, int | None] = {c.oracle_id: c.price_cents for c in pool.candidates}
+        prices = {c.oracle_id: c.price_cents for c in pool.candidates}
         prices.update({b.entry.card.oracle_id: b.price_cents for b in pool.basics})
         prices.update({e.card.oracle_id: base.prices.get(e.card.oracle_id) for e in base.entries})
         evaluator = Evaluator(
@@ -140,7 +140,7 @@ def optimize_deck(
 
         final_entries = evaluator.entries(result.selection)
         new_cards = tuple(
-            DeckCard(e.card.oracle_id, e.qty, e.board, e.locked)  # type: ignore[arg-type]
+            DeckCard(e.card.oracle_id, e.qty, e.board, e.locked)
             for e in sorted(final_entries, key=lambda e: (e.board, e.card.oracle_id))
         )
         slots = versioning.inherit_slots(
@@ -178,7 +178,8 @@ def optimize_deck(
     changes = pair_changes(
         removed, added, {**base.prices, **prices}, base.report.theme.primary, on_theme
     )
-    kept_names, lost_names = [], []
+    kept_names: list[str] = []
+    lost_names: list[str] = []
     for combo in keep:
         label = " + ".join(combo.pieces)
         (kept_names if set(combo.piece_ids) <= final_ids else lost_names).append(label)

@@ -3,7 +3,7 @@ from __future__ import annotations
 from html import escape
 from typing import TYPE_CHECKING, Any
 
-from PySide6.QtCore import QModelIndex, QRect, Qt
+from PySide6.QtCore import QModelIndex, QPersistentModelIndex, QRect, Qt
 from PySide6.QtGui import QColor, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QComboBox,
@@ -35,29 +35,29 @@ def source(info: Any) -> str:
 class DeckPage(Page):
     def __init__(self, window: MainWindow, title: str) -> None:
         super().__init__(title)
-        self.window = window
+        self.main_window = window
         self.title = title
 
     def load(self, name: str, version: int) -> None:
-        self.window.jobs.start(
+        self.main_window.jobs.start(
             self.title,
             self.title,
             lambda s, p, c: live.view_report(s, name, version),
             self.display,
         )
 
-    def display(self, report: stats.DeckReport) -> None:
+    def display(self, report: Any) -> None:
         raise NotImplementedError
 
     def detail(self, name: str) -> None:
-        deck = self.window.name
-        self.window.jobs.start(
+        deck = self.main_window.name
+        self.main_window.jobs.start(
             "detail", name, lambda s, p, c: card_detail.detail(s, deck, name, c), self.show_detail
         )
 
     def show_detail(self, detail: card_detail.Detail) -> None:
         sheet = detail.sheet
-        dialog = QDialog(self.window)
+        dialog = QDialog(self.main_window)
         dialog.setWindowTitle(sheet.card.name)
         dialog.resize(920, 590)
         box = QHBoxLayout(dialog)
@@ -65,7 +65,10 @@ class DeckPage(Page):
             pic = QLabel()
             pic.setPixmap(
                 QPixmap(str(detail.image)).scaled(
-                    300, 450, Qt.KeepAspectRatio, Qt.SmoothTransformation
+                    300,
+                    450,
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.SmoothTransformation,
                 )
             )
             box.addWidget(pic)
@@ -113,7 +116,7 @@ class DeckPage(Page):
             table = Table(*headers)
             table.fill(rows)
             tabs.addTab(table, label)
-        self.window.show_dialog(dialog)
+        self.main_window.show_dialog(dialog)
 
 
 class Overview(DeckPage):
@@ -152,7 +155,7 @@ class Overview(DeckPage):
             list(pillars),
             list(pillars.values()),
             True,
-            [previous[k] for k in pillars] if previous else [],
+            [previous[k] for k in pillars] if isinstance(previous, dict) else [],
         )
         self.pillars.setXRange(0, 100, padding=0)
         lines = []
@@ -176,7 +179,12 @@ class Overview(DeckPage):
 
 
 class RoleChips(QStyledItemDelegate):
-    def paint(self, painter: QPainter, option: QStyleOptionViewItem, index: QModelIndex) -> None:
+    def paint(
+        self,
+        painter: QPainter,
+        option: QStyleOptionViewItem,
+        index: QModelIndex | QPersistentModelIndex,
+    ) -> None:
         painter.save()
         painter.setClipRect(option.rect)
         left = option.rect.left() + 3
@@ -186,10 +194,10 @@ class RoleChips(QStyledItemDelegate):
             width = option.fontMetrics.horizontalAdvance(role) + 10
             rect = QRect(left, option.rect.top() + 4, width, option.rect.height() - 8)
             painter.setBrush(QColor("#245f56"))
-            painter.setPen(Qt.NoPen)
+            painter.setPen(Qt.PenStyle.NoPen)
             painter.drawRoundedRect(rect, 4, 4)
-            painter.setPen(Qt.white)
-            painter.drawText(rect, Qt.AlignCenter, role)
+            painter.setPen(Qt.GlobalColor.white)
+            painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, role)
             left += width + 3
         painter.restore()
 
@@ -230,7 +238,7 @@ class Cards(DeckPage):
             p("marginal", 0, 0, "Calcolo dei valori marginali")
             return report, compute.run(s, "marginal", (name, version), p, c)
 
-        self.window.jobs.start(self.title, self.title, read, self.display)
+        self.main_window.jobs.start(self.title, self.title, read, self.display)
 
     def display(self, result: Any) -> None:
         report, marg = result
@@ -240,7 +248,7 @@ class Cards(DeckPage):
             oid = e.card.oracle_id
             price = a.price_info[oid]
             inc = a.context.edhrec.get(oid)
-            roles = sorted(e.roles, key=e.roles.get, reverse=True)
+            roles = sorted(e.roles, key=e.roles.__getitem__, reverse=True)
             self.rows.append(
                 (
                     e.card.name,
@@ -302,7 +310,7 @@ class Mana(DeckPage):
         }
         self.sources.bars(list(values), list(values.values()))
         names = {e.card.oracle_id: e.card.name for e in r.analysis.entries}
-        lowest = self.window.library.gui.lowest_castability
+        lowest = self.main_window.require_library().gui.lowest_castability
         self.table.fill(
             (names[k], f"{v:.1%}", f"●  Tra le {lowest} più difficili" if i < lowest else "")
             for i, (k, v) in enumerate(sorted(b.castability.by_card.items(), key=lambda kv: kv[1]))

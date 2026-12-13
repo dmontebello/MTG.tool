@@ -79,13 +79,13 @@ class Editor(DeckPage):
 
     def open(self, name: str, version: int, moves: list[tuple[str, str]]) -> None:
         self.base = (name, version)
-        self.preview_timer.setInterval(self.window.library.gui.edit_delay_ms)
-        self.search_timer.setInterval(self.window.library.gui.search_delay_ms)
+        self.preview_timer.setInterval(self.main_window.require_library().gui.edit_delay_ms)
+        self.search_timer.setInterval(self.main_window.require_library().gui.search_delay_ms)
         self.entries = []
         self.moves = list(moves)
         self.results.fill([])
         self.changed()
-        self.window.jobs.start(
+        self.main_window.jobs.start(
             self.title,
             "Lettura lista",
             lambda s, p, c: decks.load_deck(s, name, version),
@@ -98,7 +98,7 @@ class Editor(DeckPage):
         self.schedule_search()
 
     def schedule_search(self) -> None:
-        self.window.jobs.cancel("search")
+        self.main_window.jobs.cancel("search")
         self.results.fill([])
         self.search_timer.start()
 
@@ -112,7 +112,7 @@ class Editor(DeckPage):
             round(self.cap.value() * 100) if self.cap.value() else None,
             self.legal.isChecked(),
         )
-        self.window.jobs.start(
+        self.main_window.jobs.start(
             "search",
             "Ricerca carte",
             lambda s, p, c: editor.search(s, *args),
@@ -147,12 +147,13 @@ class Editor(DeckPage):
     def changed(self) -> None:
         self.generation += 1
         self.plan = None
-        self.window.jobs.cancel("preview")
-        self.window.jobs.cancel("edit-sim")
+        self.main_window.jobs.cancel("preview")
+        self.main_window.jobs.cancel("edit-sim")
         self.preview_timer.stop()
         self.pending.fill(self.moves)
         self.draw_list()
         self.delta.fill([])
+        assert self.base is not None
         self.summary.setText(
             f"{self.base[0]} · da v{self.base[1]}   ·   {len(self.moves)} modifiche"
         )
@@ -165,7 +166,7 @@ class Editor(DeckPage):
         name, version = self.base
         adds = [n for sign, n in self.moves if sign == "+"]
         cuts = [n for sign, n in self.moves if sign == "−"]
-        self.window.jobs.start(
+        self.main_window.jobs.start(
             "preview",
             "Calcolo delta",
             lambda s, p, c: decks.prepare_edit(
@@ -186,7 +187,7 @@ class Editor(DeckPage):
     def simulate(self) -> None:
         plan, gen = self.plan, self.generation
         if plan and plan.comparison:
-            self.window.jobs.start(
+            self.main_window.jobs.start(
                 "edit-sim",
                 "Simulazione con seed comuni",
                 lambda s, p, c: compute.run(
@@ -213,7 +214,7 @@ class Editor(DeckPage):
         note, ok = QInputDialog.getText(self, "Salva versione", "Nota obbligatoria")
         if ok and note.strip():
             self.plan = None
-            self.window.jobs.start(
+            self.main_window.jobs.start(
                 "edit-save",
                 "Salvataggio versione",
                 lambda s, p, c: decks.save_edit(s, plan, note.strip()),
@@ -221,6 +222,7 @@ class Editor(DeckPage):
             )
 
     def saved(self, version: int) -> None:
+        assert self.base is not None
         name = self.base[0]
         self.open(name, version, [])
-        self.window.reload(name)
+        self.main_window.reload(name)

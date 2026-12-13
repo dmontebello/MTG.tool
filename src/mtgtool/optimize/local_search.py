@@ -208,7 +208,7 @@ class Evaluator:
     def _soft_constraints_ok(self, sel: Selection, settings: Settings) -> bool:
         """(4) max changes, (6) quotas, (7) theme, (10) combo: the ones the model can relax."""
         cards = set(sel.cards)
-        checks = (
+        checks: tuple[tuple[str, Callable[[], bool]], ...] = (
             ("changes", lambda: self._changes_ok(cards)),
             ("quotas", lambda: self._quotas_ok(cards)),
             ("theme", lambda: self._theme_ok(cards, settings)),

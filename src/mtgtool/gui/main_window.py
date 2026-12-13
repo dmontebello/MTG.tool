@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from mtgtool.gui.analysis import Cards, Mana, Overview
+from mtgtool.gui.analysis import Cards, DeckPage, Mana, Overview
 from mtgtool.gui.dialogs import FirstRun, ImportDialog, Settings
 from mtgtool.gui.editor import Editor
 from mtgtool.gui.market import Combos, Optimize, Prices
@@ -80,7 +80,7 @@ class MainWindow(QMainWindow):
         self.stack = QStackedWidget()
         layout.addWidget(self.stack, 1)
         self.empty = QLabel("Importa un mazzo Commander per iniziare.")
-        self.empty.setAlignment(Qt.AlignCenter)
+        self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.stack.addWidget(self.empty)
         self.tabs = QTabWidget()
         self.stack.addWidget(self.tabs)
@@ -107,7 +107,7 @@ class MainWindow(QMainWindow):
             self.addAction(a)
         self.last_tick = perf_counter()
         self.heartbeat = QTimer(self)
-        self.heartbeat.setTimerType(Qt.PreciseTimer)
+        self.heartbeat.setTimerType(Qt.TimerType.PreciseTimer)
         self.heartbeat.setInterval(25)
         self.heartbeat.timeout.connect(self.tick)
         QTimer.singleShot(0, self.startup)
@@ -128,6 +128,10 @@ class MainWindow(QMainWindow):
         ):
             self.add_page(page.title, page)
         self.tabs.currentChanged.connect(self.load_page)
+
+    def require_library(self) -> desktop.Library:
+        assert self.library is not None
+        return self.library
 
     def startup(self) -> None:
         self.last_tick = perf_counter()
@@ -175,7 +179,7 @@ class MainWindow(QMainWindow):
                 f"{deck.name}   ·   v{deck.version}\n{commander}\n"
                 f"Power {power}   ·   {eur(deck.price_cents)}\n{profile}"
             )
-            item.setData(Qt.UserRole, (deck.name, deck.version))
+            item.setData(Qt.ItemDataRole.UserRole, (deck.name, deck.version))
             self.library_list.addItem(item)
             if deck.name == wanted:
                 selected = i
@@ -191,7 +195,7 @@ class MainWindow(QMainWindow):
     def selected(self, item: QListWidgetItem | None, previous: Any = None) -> None:
         for page in self.pages:
             self.jobs.cancel(page.title)
-        self.name, self.version = item.data(Qt.UserRole) if item else ("", 0)
+        self.name, self.version = item.data(Qt.ItemDataRole.UserRole) if item else ("", 0)
         for key in ("diff", "search", "preview", "edit-sim", "detail"):
             self.jobs.cancel(key)
         self.stack.setCurrentWidget(self.tabs if item else self.empty)
@@ -200,7 +204,7 @@ class MainWindow(QMainWindow):
 
     def load_page(self) -> None:
         page = self.tabs.currentWidget()
-        if self.name and page:
+        if self.name and isinstance(page, DeckPage):
             page.load(self.name, self.version)
 
     def open_editor(self, version: int, moves: list[tuple[str, str]] | None = None) -> None:
@@ -230,7 +234,7 @@ class MainWindow(QMainWindow):
             and QMessageBox.question(
                 self, "Archivia mazzo", f"Archiviare {name} conservando le sue versioni?"
             )
-            == QMessageBox.Yes
+            == QMessageBox.StandardButton.Yes
         ):
             self.jobs.start(
                 "archive",
@@ -283,7 +287,9 @@ class MainWindow(QMainWindow):
     @Slot(str, int, int)
     def activity(self, msg: str, done: int, total: int) -> None:
         self.status.setText(
-            self.status.fontMetrics().elidedText(msg, Qt.ElideRight, max(200, self.width() // 2))
+            self.status.fontMetrics().elidedText(
+                msg, Qt.TextElideMode.ElideRight, max(200, self.width() // 2)
+            )
         )
         self.status.setToolTip(msg)
         self.progress.show()
@@ -300,8 +306,8 @@ class MainWindow(QMainWindow):
             self.close()
 
     def error(self, msg: str) -> None:
-        box = QMessageBox(QMessageBox.Warning, "MTGtool", msg, parent=self)
-        box.setAttribute(Qt.WA_DeleteOnClose)
+        box = QMessageBox(QMessageBox.Icon.Warning, "MTGtool", msg, parent=self)
+        box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         box.open()
 
     def closeEvent(self, event: QCloseEvent) -> None:

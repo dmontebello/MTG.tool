@@ -12,6 +12,8 @@ import time
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
+import numpy as np
+
 INF = math.inf
 BACKENDS = ("highs", "ortools")
 OPTIMAL = "OPTIMAL"
@@ -102,7 +104,7 @@ def _solve_highs(model: MipModel, time_limit_s: float, seed: int) -> MipSolution
         import highspy
     except ImportError as exc:
         raise SolverUnavailableError("highspy is not installed (it is a core dependency)") from exc
-    highs = highspy.Highs()
+    highs = highspy.Highs()  # type: ignore[no-untyped-call]
     highs.setOptionValue("output_flag", False)  # silent
     highs.setOptionValue("threads", 1)  # determinism
     highs.setOptionValue("random_seed", seed % MAX_SEED)
@@ -113,7 +115,9 @@ def _solve_highs(model: MipModel, time_limit_s: float, seed: int) -> MipSolution
     int_cols = [i for i in range(n) if model.integer[i]]
     if int_cols:
         highs.changeColsIntegrality(
-            len(int_cols), int_cols, [highspy.HighsVarType.kInteger] * len(int_cols)
+            len(int_cols),
+            int_cols,
+            np.full(len(int_cols), int(highspy.HighsVarType.kInteger), dtype=np.uint8),
         )
     for i, cost in enumerate(model.obj):
         if cost:

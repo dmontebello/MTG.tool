@@ -118,11 +118,11 @@ def complete_setup(session: Session) -> None:
 
 
 def verify_token(session: Session, token: str) -> str:
-    token = token or read_secret(DEFAULT_TOKEN_NAME)
-    if not token:
+    credential = token or read_secret(DEFAULT_TOKEN_NAME)
+    if not credential:
         raise ServiceError("Inserisci un token CardTrader.")
     response = httpx.get(
-        f"{BASE_URL}/info", headers=auth_headers(token), timeout=session.cfg.sync.timeout_s
+        f"{BASE_URL}/info", headers=auth_headers(credential), timeout=session.cfg.sync.timeout_s
     )
     response.raise_for_status()
     return "Token verificato"

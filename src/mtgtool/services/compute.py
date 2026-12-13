@@ -34,8 +34,10 @@ def _child(
     try:
         session = open_session(db, create=False, cfg=cfg)
         try:
+            result: Any
             if operation == "goldfish":
-                result = live.run(session, *args, progress, cancel, update)
+                name, version, games, seed = args
+                result = live.run(session, name, version, games, seed, progress, cancel, update)
             elif operation == "marginal":
                 result = {
                     m.oracle_id: m.delta_base for m in stats.marginal_report(session, *args).values

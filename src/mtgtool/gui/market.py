@@ -30,7 +30,7 @@ class Combos(DeckPage):
         self.box.addWidget(button("Prova in modifica", self.edit))
 
     def load(self, name: str, version: int) -> None:
-        self.window.jobs.start(
+        self.main_window.jobs.start(
             self.title,
             self.title,
             lambda s, p, c: combos.combo_report(s, name, version, p, c),
@@ -63,7 +63,7 @@ class Combos(DeckPage):
 
     def edit(self) -> None:
         if record := self.near.selected():
-            self.window.open_editor(self.window.version, [("+", record[0])])
+            self.main_window.open_editor(self.main_window.version, [("+", record[0])])
 
 
 class Prices(DeckPage):
@@ -88,19 +88,20 @@ class Prices(DeckPage):
         self.box.addWidget(self.missing)
 
     def use(self, name: str) -> None:
-        self.window.jobs.start(
+        self.main_window.jobs.start(
             "profile",
             "Cambio profilo",
             lambda s, p, c: prices.use_profile(s, name),
-            lambda _: self.window.reload(),
+            lambda _: self.main_window.reload(),
         )
 
     def display(self, r: stats.DeckReport) -> None:
-        prefs = self.window.library.settings
+        prefs = self.main_window.require_library().settings
         self.profile.clear()
         self.profile.addItems([p.name for p in prefs.purchase_profile])
         self.profile.setCurrentText(prefs.active_purchase_profile)
-        values, roles, missing = [], Counter(), []
+        values, missing = [], []
+        roles: Counter[str] = Counter()
         total = estimated = 0
         for e in r.analysis.entries:
             if e.board == "maybe":
@@ -113,13 +114,15 @@ class Prices(DeckPage):
             total += amount
             estimated += amount if info.source == "cardmarket" else 0
             values.append((info.cents, e.card.name))
-            roles[max(e.roles, key=e.roles.get) if e.roles else "Altro"] += amount
+            roles[max(e.roles, key=e.roles.__getitem__) if e.roles else "Altro"] += amount
         self.total.setText(
             f"Totale   {eur(total)}      ·      di cui stimati Cardmarket   "
             f"{eur(estimated)}      ·      {len(missing)} senza prezzo"
         )
         self.missing.setText("Senza prezzo · " + (", ".join(missing) or "nessuna carta"))
-        top = sorted(values, reverse=True)[: self.window.library.gui.top_expensive][::-1]
+        top = sorted(values, reverse=True)[: self.main_window.require_library().gui.top_expensive][
+            ::-1
+        ]
         self.expensive.bars([n for _, n in top], [v / 100 for v, _ in top], True)
         groups = roles.most_common()[::-1]
         self.roles.bars([k for k, _ in groups], [v / 100 for _, v in groups], True)
@@ -169,10 +172,10 @@ class Optimize(DeckPage):
         self.context: tuple[str, int, str] | None = None
 
     def load(self, name: str, version: int) -> None:
-        prefs = self.window.library.settings
+        prefs = self.main_window.require_library().settings
         key = (name, version, prefs.active_purchase_profile)
         if self.context is None:
-            self.budget.setValue(self.window.library.gui.default_budget_eur)
+            self.budget.setValue(self.main_window.require_library().gui.default_budget_eur)
         if self.context != key:
             self.outcome = None
             self.swaps.fill([])
@@ -186,15 +189,15 @@ class Optimize(DeckPage):
         self.edit_button.setEnabled(self.outcome is not None)
 
     def use(self, name: str) -> None:
-        self.window.jobs.start(
+        self.main_window.jobs.start(
             "profile",
             "Cambio profilo",
             lambda s, p, c: prices.use_profile(s, name),
-            lambda _: self.window.reload(),
+            lambda _: self.main_window.reload(),
         )
 
     def start(self) -> None:
-        name, version = self.window.name, self.window.version
+        name, version = self.main_window.name, self.main_window.version
         budget = self.budget.value()
         options = {
             "from_version": version,
@@ -206,7 +209,7 @@ class Optimize(DeckPage):
         self.start_button.setEnabled(False)
         self.outcome = None
         self.load(name, version)
-        job = self.window.jobs.start(
+        job = self.main_window.jobs.start(
             self.title,
             "Costruzione pool",
             lambda s, p, c: compute.run(s, "optimize", (name, budget, options), p, c),
@@ -247,13 +250,13 @@ class Optimize(DeckPage):
             return
         note, ok = QInputDialog.getText(self, "Applica proposta", "Nota obbligatoria")
         if ok and note.strip():
-            r, name = self.outcome, self.window.name
+            r, name = self.outcome, self.main_window.name
             self.apply_button.setEnabled(False)
-            self.window.jobs.start(
+            self.main_window.jobs.start(
                 "accept",
                 "Salvataggio proposta",
                 lambda s, p, c: optimize.accept_proposal(s, name, r.proposal_id, note.strip()),
-                lambda _: self.window.reload(),
+                lambda _: self.main_window.reload(),
             )
 
     def edit(self) -> None:
@@ -267,4 +270,4 @@ class Optimize(DeckPage):
             ]
             for k, old, new in r.diff.qty_changed:
                 moves.extend([("+" if new > old else "−", r.names[k])] * abs(new - old))
-            self.window.open_editor(r.base_version, moves)
+            self.main_window.open_editor(r.base_version, moves)

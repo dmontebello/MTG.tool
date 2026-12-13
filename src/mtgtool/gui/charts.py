@@ -2,14 +2,14 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
-import pyqtgraph as pg
+import pyqtgraph as pg  # type: ignore[import-untyped]
 from PySide6.QtGui import QPalette
 
 TEAL = "#39ad99"
 GOLD = "#d6994c"
 
 
-class Chart(pg.PlotWidget):
+class Chart(pg.PlotWidget):  # type: ignore[misc]
     def __init__(self, title: str) -> None:
         super().__init__(background=None)
         self.caption = title
@@ -21,12 +21,12 @@ class Chart(pg.PlotWidget):
         self.recolor()
 
     def recolor(self) -> None:
-        ink = self.palette().color(QPalette.WindowText)
-        colors = (ink.name(), self.palette().color(QPalette.Base).name())
+        ink = self.palette().color(QPalette.ColorRole.WindowText)
+        colors = (ink.name(), self.palette().color(QPalette.ColorRole.Base).name())
         if self.ink == colors:
             return
         self.ink = colors
-        self.setBackground(self.palette().color(QPalette.Base))
+        self.setBackground(self.palette().color(QPalette.ColorRole.Base))
         self.setTitle(self.caption, color=ink.name(), size="10pt")
         for key in ("left", "bottom"):
             axis = self.getAxis(key)

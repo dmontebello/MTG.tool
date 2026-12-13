@@ -470,7 +470,7 @@ class Config:
 def _coerce(tp: Any, value: Any, path: str) -> Any:
     """Convert a TOML value to the annotated type, raising on mismatch."""
     origin = get_origin(tp)
-    if dataclasses.is_dataclass(tp):
+    if isinstance(tp, type) and dataclasses.is_dataclass(tp):
         if not isinstance(value, dict):
             raise ConfigError(f"{path}: expected a table")
         return _build(tp, value, path)
@@ -607,7 +607,7 @@ def data_dir(cfg: Config, config_file: Path | None = None) -> Path:
     dev = project_root(find_config_file(config_file)) / "data"
     if dev.is_dir():
         return dev
-    if sys.platform == "win32":
+    if str(sys.platform) == "win32":
         return _windows_dir("LOCALAPPDATA", "AppData/Local") / WINDOWS_APP_DIR
     xdg = os.environ.get("XDG_DATA_HOME")
     if xdg:
@@ -617,7 +617,7 @@ def data_dir(cfg: Config, config_file: Path | None = None) -> Path:
 
 def settings_dir() -> Path:
     """User settings folder: ``%APPDATA%\\MTGtool`` on Windows, ``~/.config/mtgtool`` elsewhere."""
-    if sys.platform == "win32":
+    if str(sys.platform) == "win32":
         return _windows_dir("APPDATA", "AppData/Roaming") / WINDOWS_APP_DIR
     xdg = os.environ.get("XDG_CONFIG_HOME")
     return (Path(xdg) if xdg else Path.home() / ".config") / APP_DIR_NAME

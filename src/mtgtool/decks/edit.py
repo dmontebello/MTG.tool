@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import replace
+from typing import Literal
 
 from mtgtool.domain.models import Card, DeckCard
 
@@ -20,6 +21,7 @@ def apply_edit(
     """
     rows = {(c.oracle_id, c.board): c for c in cards}
     errors: list[str] = []
+    key: tuple[str, Literal["main"]]
     for card in removes:
         key = (card.oracle_id, "main")
         row = rows.get(key)

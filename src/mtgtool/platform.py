@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+from importlib import import_module
 from pathlib import Path
 
 CF_UNICODETEXT = 13
@@ -21,11 +22,11 @@ def to_local_path(path: str | Path) -> Path:
 
 def copy_to_clipboard(text: str) -> None:
     """Copy text to the system clipboard (Win32 on Windows, ``pyperclip`` elsewhere)."""
-    if sys.platform == "win32":
+    if str(sys.platform) == "win32":
         _copy_windows(text)
         return
     try:
-        import pyperclip  # type: ignore[import-not-found,unused-ignore]
+        pyperclip = import_module("pyperclip")
     except ImportError as exc:
         raise ClipboardError("install pyperclip (`uv add pyperclip`) to use --clip") from exc
     pyperclip.copy(text)
@@ -67,7 +68,7 @@ def _copy_windows(text: str) -> None:
 
 def documents_dir() -> Path:
     """The user's Documents folder (honours OneDrive redirection on Windows)."""
-    if sys.platform == "win32":
+    if str(sys.platform) == "win32":
         import ctypes
         from ctypes import wintypes
 

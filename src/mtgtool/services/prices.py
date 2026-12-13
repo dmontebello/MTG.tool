@@ -5,7 +5,8 @@ from __future__ import annotations
 import dataclasses
 from dataclasses import dataclass
 
-from mtgtool.config import ConfigError, PurchaseProfile
+from mtgtool.config import ConfigError
+from mtgtool.config import PurchaseProfile as PurchaseProfile
 from mtgtool.db import repo_prices
 from mtgtool.db.repo_prices import PriceInfo
 from mtgtool.prices.profile import describe, validate_profile
@@ -13,7 +14,8 @@ from mtgtool.services.errors import ServiceError
 from mtgtool.services.session import Session
 from mtgtool.services.settings import store_settings, user_settings
 from mtgtool.settings import active_profile, with_profile, without_profile
-from mtgtool.sync.prices import ProfileSummary, compute_profile_prices
+from mtgtool.sync.prices import ProfileSummary as ProfileSummary
+from mtgtool.sync.prices import compute_profile_prices
 
 
 @dataclass(frozen=True, slots=True)

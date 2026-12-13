@@ -37,7 +37,7 @@ def iter_tags(path: Path) -> Iterator[dict[str, Any]]:
     with path.open("rb") as raw:
         gzipped = raw.read(2) == GZIP_MAGIC
     opener = gzip.open if gzipped else open
-    with opener(path, "rb") as fh:  # type: ignore[operator]
+    with opener(path, "rb") as fh:
         for line in fh:
             if line.strip():
                 yield json.loads(line)

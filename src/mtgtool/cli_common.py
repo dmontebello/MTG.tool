@@ -11,6 +11,7 @@ from typing import Annotated, Any, NoReturn
 import typer
 from rich.console import Console
 from rich.markup import escape
+from typer._click import Context
 from typer.core import TyperGroup
 
 from mtgtool.config import Config
@@ -102,9 +103,7 @@ def emit_json(data: Any) -> None:
 class DefaultShowGroup(TyperGroup):
     """A group whose default command is ``show``: ``card "Sol Ring"`` = ``card show "Sol Ring"``."""
 
-    def resolve_command(
-        self, ctx: typer.Context, args: list[str]
-    ) -> tuple[str | None, Any, list[str]]:
+    def resolve_command(self, ctx: Context, args: list[str]) -> tuple[str | None, Any, list[str]]:
         if args and args[0] not in self.commands and args[0] not in ctx.help_option_names:
             args = ["show", *args]
         return super().resolve_command(ctx, args)

@@ -7,7 +7,7 @@ from collections.abc import Callable
 from dataclasses import replace
 
 from mtgtool.decks.pipeline import analyze_cards, load_saved, save_stats, stats_payload, to_stats
-from mtgtool.domain.models import SimStats
+from mtgtool.domain.models import SimStats as SimStats
 from mtgtool.metrics.assemble import ALGO_VERSION
 from mtgtool.services import decks, sim, stats
 from mtgtool.services.progress import CancelToken, ProgressFn

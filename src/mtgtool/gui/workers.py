@@ -69,7 +69,7 @@ class Jobs(QObject):
         key: str,
         title: str,
         operation: Operation,
-        result: Callable[[Any], None] | None = None,
+        result: Callable[[Any], object] | None = None,
     ) -> Worker:
         self.cancel(key)
         job = Worker(title, operation)
