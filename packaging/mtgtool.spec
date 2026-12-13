@@ -51,6 +51,7 @@ DATAS = [
     (str(SRC / "db" / "schema.sql"), "mtgtool/db"),
     (str(SRC / "db" / "migrations" / "*.sql"), "mtgtool/db/migrations"),
     (str(SRC / "gui" / "assets" / "*"), "mtgtool/gui/assets"),
+    (str(ROOT / "docs" / "guida-utente.md"), "docs"),
 ]
 HIDDEN = ["keyring.backends.Windows", "keyring.backends.fail", "pyqtgraph"]
 EXCLUDES = ["ortools", "fastapi", "jinja2", "pytest", "tkinter", "mypy"]
