@@ -17,8 +17,14 @@ from mtgtool.domain.models import DeckCard
 from mtgtool.metrics.report import MetricDelta, metric_deltas, sim_deltas
 from mtgtool.optimize.candidates import build_pool, load_user_exclude
 from mtgtool.optimize.local_search import Evaluator, Selection, local_search, objective
-from mtgtool.optimize.model import OptimizerError, Settings, small_combos, solve
-from mtgtool.optimize.proposal import Change, pair_changes, save_proposal
+from mtgtool.optimize.model import (
+    OptimizerError,
+    Settings,
+    over_quota_roles,
+    small_combos,
+    solve,
+)
+from mtgtool.optimize.proposal import Change, ReasonContext, pair_changes, save_proposal
 from mtgtool.optimize.solver import backend_available
 
 Progress = Callable[[str], None]
@@ -94,6 +100,7 @@ def optimize_deck(
         search_seconds, solver_seconds = 0.0, 0.0
         start_score = end_score = objective(base.report, 0, cfg)
         prices: dict[str, int | None] = base.prices
+        values: dict[str, float] = {}
         on_theme = set(base.report.theme.on_theme)
         final_ids = {e.card.oracle_id for e in base.entries if e.board != "maybe"}
         relaxed: tuple[str, ...] = ()
@@ -112,6 +119,7 @@ def optimize_deck(
             banned,
         )
         say(f"pool: {len(pool.candidates)} candidates")
+        values = {c.oracle_id: c.value for c in pool.candidates}
         solution = solve(pool, base.entries, base.report, cfg, settings, base.context.complete)
         say(f"{cfg.opt.solver}: {solution.status} in {solution.solve_seconds:.1f} s")
 
@@ -179,8 +187,13 @@ def optimize_deck(
         (added if after > before else removed).append(
             (by_new[oid] if after > before else by_old[oid], abs(after - before))
         )
+    reasons = ReasonContext(
+        values=values,
+        avg_cents=settings.budget_cents // cfg.metrics.n_cards,
+        over_quota_roles=over_quota_roles(cfg, base.entries),
+    )
     changes = pair_changes(
-        removed, added, {**base.prices, **prices}, base.report.theme.primary, on_theme
+        removed, added, {**base.prices, **prices}, base.report.theme.primary, on_theme, reasons
     )
     kept_names: list[str] = []
     lost_names: list[str] = []

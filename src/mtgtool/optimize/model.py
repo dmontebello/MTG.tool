@@ -98,6 +98,19 @@ def quota_bounds(cfg: Config, entries: Sequence[DeckEntry]) -> dict[str, tuple[i
     return bounds
 
 
+def over_quota_roles(cfg: Config, entries: Sequence[DeckEntry]) -> frozenset[str]:
+    """Roles of the quotas whose configured maximum V0 already exceeds (for the report reasons)."""
+    over: set[str] = set()
+    for key, (_low, high) in cfg.opt.quota.items():
+        roles = _quota_roles(key)
+        base = sum(
+            e.qty * _coefficient(e, roles) for e in main_entries(entries) if not e.card.is_basic
+        )
+        if base > round(SCALE * high):
+            over.update(str(r) for r in roles)
+    return frozenset(over)
+
+
 def land_window(
     l_rec: float, entries: Sequence[DeckEntry], forced: int | None = None
 ) -> tuple[int, int]:
