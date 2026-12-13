@@ -67,7 +67,8 @@ non ce l'hanno) e il cambio di una base non costava nulla: con 150 € la propos
    che può cercare (`basic land card` generico = tutti i colori di I; tipi nominati = quei colori) e come
    `enters_tapped = 1` se la terra cercata entra tappata (Evolving Wilds, Terramorphic Expanse; non Fabled
    Passage, condizionata, né le fetch che pagano vita).
-4. `w_tapped` passa a 0.7. Effetto voluto: duale tappata o fetch tappata = 1.0 − 0.1 = 0.9 < base;
+4. `w_tapped` passa a 0.7. Effetto voluto: duale tappata o fetch tappata = 1.0 + 0.8 − 0.7 − 0.1 = 1.0 = base (corretto 2026-12-13: pareggio,
+   decide la penalità di cambio `d_b`, quindi la base resta);
    duale stappata (shock, check, fetch) = 1.7; Urborg/Cabal Coffers restano sopra per il ruolo.
 5. Cambio delle base nel modello: variabili `d_b ≥ y_b⁰ − y_b`, `d_b ≥ 0` (y_b⁰ = copie in V0) e
    nell'obiettivo `− opt.change_penalty × Σ_b d_b`. Le base NON entrano in `max_changes` (vincolo 4).
