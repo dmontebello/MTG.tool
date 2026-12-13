@@ -114,6 +114,11 @@ O4. **O4** report proposta con abbinamento indicativo e motivi (doc 06 §6), CLI
 O5. **O5** verifica su Liesa: `optimize --budget 150` e `--budget 300` prima/dopo (uscite, entrate,
     terre, pilastri, power, tempi) in `docs/OPEN_QUESTIONS.md`; test di doc 06 §7; pytest/mypy/ruff puliti.
 
+## Hotfix O6 (branch `fix-land-values` da main)
+O6. **O6** valore terre e cambio delle base (doc 06 §3 "Rev. O6", §7): chiavi `[opt.land]` (w_incl,
+    nonbasic_penalty, w_tapped 0.7), fetch di base, variabili `d_b` nel modello e nel report; ripetere il
+    confronto O5 su Liesa (150 e 300 €: terre, base tolte, pilastri) e aggiornare OPEN_QUESTIONS.
+
 ## Fase G — Extra
 36. ~~**G1** Web UI locale~~ — annullato (2026-12-12): sostituito dalla GUI desktop (fase U).
 37. **G2** `tools/calibrate.py` (doc 04 §15) + taratura su 15+ mazzi.
