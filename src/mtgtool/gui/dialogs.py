@@ -5,7 +5,7 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from PySide6.QtCore import QUrl
+from PySide6.QtCore import QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -39,6 +39,9 @@ def combo(options: list[str], selected: str) -> QComboBox:
     return box
 
 
+FROM_LIST = "(indicato nella lista)"
+
+
 class ImportForm(QWidget):
     def __init__(self, window: MainWindow) -> None:
         super().__init__()
@@ -46,11 +49,22 @@ class ImportForm(QWidget):
         self.name = QLineEdit()
         self.note = QLineEdit()
         self.text = QPlainTextEdit()
-        self.text.setPlaceholderText("Commander\n1 Liesa, Shroud of Dusk\n\n1 Sol Ring")
+        self.text.setPlaceholderText(
+            "Incolla qui l'export di Moxfield.\n"
+            "Se il comandante non è indicato, sceglilo nel campo Comandante."
+        )
         layout = QFormLayout(self)
         layout.addRow("Nome del mazzo", self.name)
         layout.addRow("Nota della versione", self.note)
         layout.addRow("Lista Moxfield", self.text)
+        self.commander = QComboBox()
+        self.commander.addItem(FROM_LIST)
+        layout.addRow("Comandante", self.commander)
+        self.candidates_timer = QTimer(self)
+        self.candidates_timer.setSingleShot(True)
+        self.candidates_timer.setInterval(600)
+        self.candidates_timer.timeout.connect(self.refresh_candidates)
+        self.text.textChanged.connect(self.candidates_timer.start)
         layout.addRow(button("Carica file…", self.file))
         self.error = QLabel()
         self.error.setWordWrap(True)
@@ -68,6 +82,25 @@ class ImportForm(QWidget):
                 self.text.setPlainText,
             )
 
+    def refresh_candidates(self) -> None:
+        text = self.text.toPlainText()
+        if not text.strip():
+            return
+        self.main_window.jobs.start(
+            "candidates",
+            "Ricerca comandanti",
+            lambda s, p, c: decks.commander_candidates(s, text),
+            self.set_candidates,
+        )
+
+    def set_candidates(self, names: tuple[str, ...]) -> None:
+        current = self.commander.currentText()
+        self.commander.clear()
+        self.commander.addItem(FROM_LIST)
+        self.commander.addItems(list(names))
+        if current in names:
+            self.commander.setCurrentText(current)
+
     def submit(self, done: Any) -> None:
         name, note, text = (
             self.name.text().strip(),
@@ -77,6 +110,8 @@ class ImportForm(QWidget):
         if not name or not text.strip():
             self.error.setText("Inserisci il nome del mazzo e la lista.")
             return
+        chosen = self.commander.currentText()
+        commanders = () if chosen == FROM_LIST else (chosen,)
 
         def imported(outcome: decks.ImportOutcome) -> None:
             if outcome.failure or not outcome.ok:
@@ -89,7 +124,13 @@ class ImportForm(QWidget):
             "import",
             "Importazione mazzo",
             lambda s, p, c: decks.import_deck(
-                s, name, text, note, allow_invalid=False, on_note=lambda m: p("import", 0, 0, m)
+                s,
+                name,
+                text,
+                note,
+                allow_invalid=False,
+                on_note=lambda m: p("import", 0, 0, m),
+                commanders=commanders,
             ),
             imported,
         )

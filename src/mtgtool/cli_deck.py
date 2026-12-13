@@ -79,13 +79,26 @@ def import_cmd(
     allow_invalid: Annotated[
         bool, typer.Option("--allow-invalid", help="Save incomplete lists (work in progress).")
     ] = False,
+    commander: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--commander",
+            help="Commander name (repeat for partners); overrides the list.",
+        ),
+    ] = None,
     db: DbOption = None,
     json_: JsonOption = False,
 ) -> None:
     """Create a deck from a Moxfield-style text list."""
     session = open_cli_session(db, create=False)
     outcome = decks_service.import_deck(
-        session, name, _read_text(file), note, allow_invalid=allow_invalid, on_note=_dim
+        session,
+        name,
+        _read_text(file),
+        note,
+        allow_invalid=allow_invalid,
+        on_note=_dim,
+        commanders=tuple(commander or ()),
     )
     _print_import_messages(outcome.errors, outcome.warnings)
     if not outcome.ok:

@@ -24,6 +24,11 @@ Accetta il testo esportato da Moxfield o scritto a mano. Regole di parsing, riga
    `legal_commander`. Avvisi (non bloccanti): carte senza prezzo.
    Flag `--allow-invalid` per importare liste incomplete in costruzione (salva comunque).
 
+Rev. 2026-12-14 (T01): `Nome A / Nome B` (export Moxfield) vale come `Nome A // Nome B`, poi come
+faccia frontale. Comandante: sezione `Commander`, `*CMDR*`, blocco di 1-2 carte all'inizio o alla
+fine, oppure scelto esplicitamente (`--commander` in CLI, campo "Comandante" nella GUI; mai
+pre-selezionato).
+
 ## 2. Export (formato per Moxfield)
 
 ```

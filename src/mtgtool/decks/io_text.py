@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import sqlite3
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from mtgtool.config import Config
@@ -103,16 +103,31 @@ def parse_text(text: str) -> ParseOutput:
             )
         )
     guessed = False
-    if not explicit_commander and raw:
-        first_block = raw[0][7]
-        in_first = [r for r in raw if r[7] == first_block]
-        if len(in_first) <= 2 and len(in_first) < len(raw) and all(r[3] == "main" for r in raw):
-            guessed = True
+    guessed_block = -1
+    if not explicit_commander and raw and all(r[3] == "main" for r in raw):
+        blocks = sorted({r[7] for r in raw})
+        if len(blocks) >= 2:
+            first = [r for r in raw if r[7] == blocks[0]]
+            last = [r for r in raw if r[7] == blocks[-1]]
+            if len(first) <= 2:
+                guessed, guessed_block = True, blocks[0]
+            elif len(last) <= 2:
+                guessed, guessed_block = True, blocks[-1]
     lines = tuple(
-        ParsedLine(ln, qty, name, "commander" if guessed and blk == raw[0][7] else brd, st, num)
+        ParsedLine(ln, qty, name, "commander" if guessed and blk == guessed_block else brd, st, num)
         for ln, qty, name, brd, st, num, _c, blk in raw
     )
     return ParseOutput(lines, tuple(errors), guessed)
+
+
+def can_be_commander(card: Card) -> bool:
+    """Legendary creature, Background, or a card that says it can be your commander."""
+    type_line = card.type_line
+    return (
+        ("Legendary" in type_line and "Creature" in type_line)
+        or ("Legendary" in type_line and "Background" in type_line)
+        or "can be your commander" in card.oracle_text.lower()
+    )
 
 
 def validate_deck(
@@ -127,7 +142,10 @@ def validate_deck(
     played = [(c, d) for c, d in entries if d.board != "maybe"]
     commanders = [c for c, d in played if d.board == "commander"]
     if len(commanders) == 0:
-        errors.append("no commander found (use a Commander section or *CMDR*)")
+        errors.append(
+            "no commander found: choose it in the 'Comandante' field (GUI)"
+            " or with --commander (CLI)"
+        )
     elif len(commanders) > 2:
         errors.append(f"too many commanders: {len(commanders)}")
     elif len(commanders) == 2 and not _partners_ok(commanders[0], commanders[1]):
@@ -169,13 +187,20 @@ def _partners_ok(a: Card, b: Card) -> bool:
 
 
 def import_text(
-    conn: sqlite3.Connection, text: str, cfg: Config, *, allow_invalid: bool = False
+    conn: sqlite3.Connection,
+    text: str,
+    cfg: Config,
+    *,
+    allow_invalid: bool = False,
+    commanders: Sequence[str] = (),
 ) -> ImportResult:
     """Parse, resolve names and validate. No partial import: any unresolved name blocks."""
     parsed = parse_text(text)
     warnings: list[str] = []
-    if parsed.commander_guessed:
-        warnings.append("no commander marked: the first block of the list was used as commander")
+    if parsed.commander_guessed and not commanders:
+        warnings.append(
+            "no commander marked: a block of 1-2 cards at the start or end was used as commander"
+        )
     resolved: list[tuple[Card, ParsedLine]] = []
     unresolved: list[str] = []
     for line in parsed.lines:
@@ -186,6 +211,30 @@ def import_text(
             unresolved.append(f"line {line.line_no}: unknown card {line.name!r}{suffix}")
         else:
             resolved.append((card, line))
+    if commanders:
+        wanted: dict[str, Card] = {}
+        for cmd_name in commanders:
+            cmd_card = repo_cards.find_card(conn, cmd_name)
+            if cmd_card is None:
+                unresolved.append(f"commander: unknown card {cmd_name!r}")
+            else:
+                wanted[cmd_card.oracle_id] = cmd_card
+        present: set[str] = set()
+        overridden: list[tuple[Card, ParsedLine]] = []
+        for card, line in resolved:
+            if card.oracle_id in wanted:
+                overridden.append((card, replace(line, board="commander")))
+                present.add(card.oracle_id)
+            elif line.board == "commander":
+                overridden.append((card, replace(line, board="main")))
+            else:
+                overridden.append((card, line))
+        for oracle_id, cmd_card in wanted.items():
+            if oracle_id not in present:
+                overridden.append(
+                    (cmd_card, ParsedLine(0, 1, cmd_card.name, "commander", None, None))
+                )
+        resolved = overridden
     if unresolved or parsed.errors:
         return ImportResult(
             errors=parsed.errors, unresolved=tuple(unresolved), warnings=tuple(warnings)

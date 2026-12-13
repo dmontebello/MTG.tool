@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from mtgtool.db.repo_cards import find_card
+from mtgtool.db.repo_cards import find_card, name_variants
 from mtgtool.decks import io_text, versioning
 from mtgtool.services import decks
 from mtgtool.services.session import Session
@@ -68,3 +68,41 @@ def test_roundtrip_and_slots(liesa: Session) -> None:
     new = next(e.card.oracle_id for e in after.entries if e.card.name == "Mortify")
     assert before.loaded.slots[old, "main"] == after.loaded.slots[new, "main"]
     assert decks.compare_versions(liesa, "liesa", 1, 2).diff.added == ((new, 1),)
+
+
+def test_name_variants_moxfield_dfc() -> None:
+    assert name_variants("Unholy Annex / Ritual Chamber") == [
+        "Unholy Annex / Ritual Chamber",
+        "Unholy Annex // Ritual Chamber",
+        "Unholy Annex",
+    ]
+    assert name_variants("Sol Ring") == ["Sol Ring"]
+    assert name_variants("Fire // Ice") == ["Fire // Ice"]
+
+
+def _main_only() -> str:
+    return DECK.read_text(encoding="utf-8").split("\n\n", 1)[1]
+
+
+def test_commander_in_last_block(session: Session) -> None:
+    text = _main_only() + "\n\n1 Liesa, Shroud of Dusk\n"
+    result = io_text.import_text(session.conn, text, session.cfg)
+    assert result.ok, result.errors
+    assert result.commander_names == ("Liesa, Shroud of Dusk",)
+
+
+def test_commander_last_line_needs_choice(session: Session) -> None:
+    text = _main_only().rstrip("\n") + "\n1 Liesa, Shroud of Dusk\n"
+    assert not io_text.import_text(session.conn, text, session.cfg).ok
+    chosen = io_text.import_text(
+        session.conn, text, session.cfg, commanders=("Liesa, Shroud of Dusk",)
+    )
+    assert chosen.ok, chosen.errors
+    assert chosen.commander_names == ("Liesa, Shroud of Dusk",)
+
+
+def test_commander_candidates(session: Session) -> None:
+    text = _main_only() + "\n1 Liesa, Shroud of Dusk\n"
+    names = decks.commander_candidates(session, text)
+    assert "Liesa, Shroud of Dusk" in names
+    assert "Sol Ring" not in names
