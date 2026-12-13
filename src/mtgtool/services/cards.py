@@ -5,10 +5,15 @@ from __future__ import annotations
 import sqlite3
 from dataclasses import dataclass
 
-from mtgtool.classify.pipeline import classify_all, classify_one
+from mtgtool.classify.pipeline import (
+    classification_is_stale,
+    classify_all,
+    classify_one,
+)
 from mtgtool.db import repo_cards
 from mtgtool.domain.models import Card
 from mtgtool.services.errors import CardNotFound
+from mtgtool.services.progress import CancelToken, ProgressFn, no_progress
 from mtgtool.services.session import Session
 
 
@@ -64,3 +69,23 @@ def search_cards(session: Session, text: str, limit: int = 20) -> list[SearchHit
         SearchHit(r["oracle_id"], r["name"], r["mana_cost"], r["type_line"], r["snippet"])
         for r in repo_cards.search_cards(session.conn, text, limit)
     ]
+
+
+def refresh_classification(
+    session: Session, progress: ProgressFn = no_progress, cancel: CancelToken | None = None
+) -> bool:
+    """Re-derive roles/features/mechanics if the rules or the app version changed (docs/03).
+
+    Runs once after an update (~20 s on the full card pool). Returns True if it ran.
+    """
+    if not classification_is_stale(session.conn, session.cfg):
+        return False
+    progress("classify", 0, 0, "Regole cambiate: aggiorno la classificazione delle carte…")
+
+    def checkpoint(done: int) -> None:
+        if cancel:
+            cancel.check()
+        progress("classify", done, 0, "Classificazione carte")
+
+    classify_all(session.conn, session.cfg, checkpoint)
+    return True

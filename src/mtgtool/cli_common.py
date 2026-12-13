@@ -14,6 +14,7 @@ from rich.markup import escape
 from typer.core import TyperGroup
 
 from mtgtool.config import Config
+from mtgtool.services import cards as cards_service
 from mtgtool.services.errors import (
     CardNotFound,
     ConfigProblem,
@@ -82,10 +83,17 @@ def load_cfg() -> Config:
         fail(exc)
 
 
-def open_cli_session(db: Path | None, *, create: bool = True) -> Session:
-    """Open the configured database for a command."""
+def open_cli_session(db: Path | None, *, create: bool = True, refresh: bool = True) -> Session:
+    """Open the configured database for a command.
+
+    ``refresh`` re-derives roles first when the rules or the app version changed since the last
+    classification (``sync`` and ``classify`` pass False: they classify on their own).
+    """
     try:
-        return open_session(db, create=create)
+        session = open_session(db, create=create)
+        if refresh:
+            cards_service.refresh_classification(session, progress_printer)
+        return session
     except ServiceError as exc:
         fail(exc)
 
