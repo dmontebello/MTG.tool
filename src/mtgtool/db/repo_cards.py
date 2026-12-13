@@ -43,13 +43,28 @@ def iter_cards(conn: sqlite3.Connection) -> Iterator[Card]:
         yield card_from_row(row)
 
 
+def name_variants(name: str) -> list[str]:
+    """Names to try for a deck-list line: as written, then Moxfield's ``A / B`` as ``A // B``
+    and its front face ``A``."""
+    variants = [name]
+    if " // " not in name and " / " in name:
+        variants.append(name.replace(" / ", " // "))
+        variants.append(name.split(" / ", 1)[0])
+    return variants
+
+
 def find_card(conn: sqlite3.Connection, name: str) -> Card | None:
-    """Exact ``name_norm`` match, then ``front_name_norm`` (docs/07 §1.4)."""
-    norm = normalize_name(name)
-    row = conn.execute("SELECT * FROM card WHERE name_norm = ?", (norm,)).fetchone()
-    if row is None:
-        row = conn.execute("SELECT * FROM card WHERE front_name_norm = ?", (norm,)).fetchone()
-    return card_from_row(row) if row else None
+    """Exact ``name_norm`` match, then ``front_name_norm`` (docs/07 §1.4), for every variant."""
+    for variant in name_variants(name):
+        norm = normalize_name(variant)
+        row = conn.execute("SELECT * FROM card WHERE name_norm = ?", (norm,)).fetchone()
+        if row is None:
+            row = conn.execute(
+                "SELECT * FROM card WHERE front_name_norm = ?", (norm,)
+            ).fetchone()
+        if row is not None:
+            return card_from_row(row)
+    return None
 
 
 def suggest_names(conn: sqlite3.Connection, name: str) -> list[str]:

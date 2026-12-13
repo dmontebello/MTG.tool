@@ -10,7 +10,7 @@ from typing import Any
 
 from mtgtool.classify.theme import ThemeResult
 from mtgtool.config import Config
-from mtgtool.db import repo_decks, repo_prices
+from mtgtool.db import repo_cards, repo_decks, repo_prices
 from mtgtool.decks import io_text, versioning
 from mtgtool.decks.analysis import theme_for_deck
 from mtgtool.decks.data import load_entries
@@ -166,10 +166,19 @@ def _total(session: Session, cards: Sequence[DeckCard]) -> int:
 
 # ------------------------------------------------------------------ import/save
 def import_deck(
-    session: Session, name: str, text: str, note: str, *, allow_invalid: bool, on_note: Note
+    session: Session,
+    name: str,
+    text: str,
+    note: str,
+    *,
+    allow_invalid: bool,
+    on_note: Note,
+    commanders: Sequence[str] = (),
 ) -> ImportOutcome:
     """Parse a Moxfield-style list and create the deck (version 1)."""
-    result = io_text.import_text(session.conn, text, session.cfg, allow_invalid=allow_invalid)
+    result = io_text.import_text(
+        session.conn, text, session.cfg, allow_invalid=allow_invalid, commanders=commanders
+    )
     errors = (*result.errors, *result.unresolved)
     if not result.ok:
         return ImportOutcome(errors, tuple(result.warnings), False)
@@ -185,11 +194,20 @@ def import_deck(
 
 
 def save_version(
-    session: Session, name: str, text: str, note: str, *, allow_invalid: bool, on_note: Note
+    session: Session,
+    name: str,
+    text: str,
+    note: str,
+    *,
+    allow_invalid: bool,
+    on_note: Note,
+    commanders: Sequence[str] = (),
 ) -> ImportOutcome:
     """Parse a complete list and save it as a new version of an existing deck."""
     deck = require_deck(session, name)
-    result = io_text.import_text(session.conn, text, session.cfg, allow_invalid=allow_invalid)
+    result = io_text.import_text(
+        session.conn, text, session.cfg, allow_invalid=allow_invalid, commanders=commanders
+    )
     errors = (*result.errors, *result.unresolved)
     if not result.ok:
         return ImportOutcome(errors, tuple(result.warnings), False)
@@ -435,3 +453,13 @@ __all__ = [
     "store_stats",
     "theme",
 ]
+
+
+def commander_candidates(session: Session, text: str) -> tuple[str, ...]:
+    """Cards of a pasted list that could be its commander (for the import form)."""
+    names: dict[str, str] = {}
+    for line in io_text.parse_text(text).lines:
+        card = repo_cards.find_card(session.conn, line.name)
+        if card is not None and io_text.can_be_commander(card):
+            names[card.oracle_id] = card.name
+    return tuple(sorted(names.values(), key=str.casefold))
