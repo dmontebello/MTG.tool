@@ -20,3 +20,6 @@ build/
 .coverage
 htmlcov/
 .venv-build/
+
+# Claude Code local state
+.claude/
