@@ -78,6 +78,13 @@ U3. **U3** Simulazione live e Drain (§5.4–5.5).
 U4. **U4** Versioni: storico, grafici, diff tra due versioni (§5.7).
 U5. **U5** Modifica: ricerca, modifiche in sospeso, delta automatico, simulazione delle modifiche, salvataggio versione (§5.8).
 U6. **U6** Combo, Ottimizza, Prezzi e gestione profili (§5.6, §5.9, §5.10).
+U7. **U7** rifiniture dopo review (2026-12-13):
+   - date e ore in formato locale italiano (`13/12/2026 11:14`) ovunque: barra di stato, Impostazioni → Dati, Versioni;
+   - grafici Versioni: asse X con soli numeri interi di versione (niente 0.6, 0.7…);
+   - Mana → "Fonti effettive e consigliate": due serie distinte con legenda (effettive per colore vs consigliate per 1/2/3 pip), non barre tutte dello stesso colore;
+   - Panoramica: cap e floor (es. "Combo a 2 carte veloce, minimo 7.0") vanno nel gruppo "Tetti", non in "Alzano";
+   - Impostazioni → Dati: elencare anche le date di sync di CardTrader e Cardmarket;
+   - Modifica: con la ricerca vuota mostrare i suggerimenti del commander (EDHREC, ordinati per synergy) invece di una tabella vuota.
 
 ## Fase F — Test e consolidamento (obbligatoria prima di considerare il tool "stabile")
 31. **F1** fixture (`tools/make_fixture.py`, `cards_mini.json`, `edhrec_liesa.json`, mazzo `liesa_v1.txt`), `conftest.py`.
@@ -85,6 +92,7 @@ U6. **U6** Combo, Ottimizza, Prezzi e gestione profili (§5.6, §5.9, §5.10).
 33. **F3** golden test `liesa_v1_stats.json` + `tools/regen_golden.py`.
 34. **F4** test sync con respx; copertura ≥ 85% sui moduli indicati in doc 08.
 35. **F5** `mypy --strict src` pulito; correzione dei bug trovati.
+35c. **F7** fix dopo review (2026-12-13): (a) test L_rec allineato a doc 08 (38.0, rimuovere l'xfail e chiudere la voce in OPEN_QUESTIONS); (b) `mypy --strict` pulito anche su Linux/macOS, non solo su Windows: guardie `if sys.platform == "win32":` attorno a `ctypes.WinDLL` in `platform.py` e API OR-Tools in snake_case (`new_int_var`, `add`, `maximize`) in `optimize/solver.py`.
 35b. **F6** test dei services, dei profili d'acquisto (doc 12 §6), equivalenza HiGHS/OR-Tools (doc 11 §8), smoke test GUI con pytest-qt (apertura di ogni pagina sul mazzo fixture, simulazione live breve).
 
 ## Fase P — Pacchettizzazione MSI (doc 11 §7)
