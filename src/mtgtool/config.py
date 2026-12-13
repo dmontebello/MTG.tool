@@ -375,6 +375,7 @@ class Opt:
     ls_max_pairs: int
     max_changes_default: int
     theme_min_inclusion: float
+    keep_suggestion_sets: int
     role_weight: dict[str, float]
     quota: dict[str, tuple[float, float]]
     land: OptLand

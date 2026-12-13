@@ -5,12 +5,27 @@ Tool locale per costruire, analizzare e ottimizzare mazzi Magic: The Gathering C
 - Statistiche deterministiche (curva, mana, castabilità, tutor, drain, sinergia, 4 pilastri, power level con motivazioni, bracket)
 - Simulazione Monte Carlo "goldfish"
 - Delta a ogni modifica, versioning locale con note
-- Ricostruzione a budget mantenendo il tema
+- Suggerimenti a budget mantenendo il tema: l'ottimizzatore propone, numerati e con il loro Δ; il mazzo lo costruisci tu
 - Import/export testo compatibile Moxfield
 
 Dati da Scryfall, EDHREC, Commander Spellbook, CardTrader, Cardmarket (solo durante `mtgtool sync`); tutto il calcolo è offline.
 
 Per sviluppatori e agenti: leggere `AGENTS.md` e la specifica in `docs/`.
+
+## Il tool suggerisce, non costruisce
+Nessuna funzione (CLI, GUI) crea o salva una versione di un mazzo senza una tua scelta esplicita, carta per
+carta (regola 9 di `AGENTS.md`). L'ottimizzatore produce un insieme di **suggerimenti numerati**, ciascuno con
+il proprio Δ di prezzo, power e pilastri se applicato da solo:
+
+```powershell
+mtgtool optimize liesa --budget 150                      # suggerimenti numerati, nessuna modifica
+mtgtool optimize list liesa                              # insiemi salvati (gli ultimi 5)
+mtgtool optimize show liesa 12                           # rivedi un insieme
+mtgtool deck edit liesa --suggestions 12 --pick 1,4,7    # anteprima dei SOLI suggerimenti scelti
+mtgtool deck edit liesa --suggestions 12 --pick 1,4,7 --save --note "scelte dal budget"
+```
+Nella GUI la pagina "Suggerimenti budget" ha una casella per riga, tutte vuote, e un solo pulsante d'azione:
+"Porta in Modifica", attivo con almeno un suggerimento selezionato.
 
 ## Taratura contro Commandersalt (`tools/calibrate.py`)
 

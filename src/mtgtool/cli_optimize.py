@@ -1,4 +1,4 @@
-"""``mtgtool optimize`` and ``mtgtool deck accept`` (docs/06 §6, docs/07 §6)."""
+"""``mtgtool optimize`` (suggestions, never a saved version) and ``deck suggest`` (doc 06 §6bis)."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from rich.table import Table
 
 from mtgtool.cli_common import (
     DbOption,
+    DefaultRunGroup,
     JsonOption,
     emit_json,
     handled,
@@ -19,72 +20,90 @@ from mtgtool.cli_common import (
 )
 from mtgtool.cli_deck import render_comparison
 from mtgtool.optimize.run import OptimizeResult
+from mtgtool.optimize.suggestions import Suggestion
 from mtgtool.services import decks as decks_service
 from mtgtool.services import optimize as optimize_service
-from mtgtool.services.session import Session
 from mtgtool.services.settings import purchase_profile_label
+
+PILLAR_LETTERS = (("Consistency", "C"), ("Efficiency", "E"), ("Interaction", "I"), ("Win", "W"))
+KIND_LABELS = {"swap": "scambio", "out": "uscita", "in": "entrata", "basic": "base"}
 
 
 def _eur(cents: int) -> str:
     return f"{cents / 100:.2f} €".replace(".", ",")
 
 
-def _qty_name(qty: int, name: str | None) -> str:
-    return f"{qty}× {name}" if qty > 1 else (name or "")
+def _signed_eur(cents: int) -> str:
+    return f"{cents / 100:+.2f} €".replace(".", ",")
 
 
-def _basics(basics: tuple[tuple[str, int], ...]) -> str:
-    return ", ".join(f"{qty}× {name}" for name, qty in basics) or "nessuna"
+def _suggestion_json(s: Suggestion) -> dict[str, object]:
+    return {
+        "number": s.number,
+        "kind": s.kind,
+        "out": s.out_name,
+        "out_qty": s.out_qty,
+        "in": s.in_name,
+        "in_qty": s.in_qty,
+        "reason": s.reason,
+        "delta_cents": s.delta_cents,
+        "delta_power": s.delta_power,
+        "delta_base": s.delta_base,
+        "delta_pillars": s.delta_pillars,
+        "delta_lands": s.delta_lands,
+        "delta_castability": s.delta_castability,
+        "delta_combos": s.delta_combos,
+        "with_base": s.with_base,
+    }
 
 
-def _render_proposal(name: str, result: OptimizeResult, profile_label: str) -> None:
+def _render_suggestions(suggestions: tuple[Suggestion, ...] | list[Suggestion]) -> None:
+    """The numbered table: what each suggestion would do if applied ALONE to the current version."""
+    table = Table(title="Suggerimenti (nessuno è selezionato né applicato)")
+    table.add_column("n°", justify="right", no_wrap=True)
+    table.add_column("tipo", no_wrap=True)
+    table.add_column("Esce")
+    table.add_column("Entra")
+    table.add_column("Motivo")
+    table.add_column("Δ prezzo", justify="right", no_wrap=True)
+    table.add_column("Δ power (base)", justify="right", no_wrap=True)
+    table.add_column("Δ C/E/I/W", justify="right", no_wrap=True)
+    table.add_column("Δ terre", justify="right", no_wrap=True)
+    table.add_column("Δ combo", justify="right", no_wrap=True)
+    for s in suggestions:
+        kind = KIND_LABELS[s.kind] + (" *" if s.with_base else "")
+        pillars = "/".join(f"{s.delta_pillars[p]:+.1f}" for p, _ in PILLAR_LETTERS)
+        table.add_row(
+            str(s.number),
+            kind,
+            f"{s.out_qty}× {s.out_name}" if s.out_name else "",
+            f"{s.in_qty}× {s.in_name}" if s.in_name else "",
+            s.reason,
+            _signed_eur(s.delta_cents),
+            f"{s.delta_power:+.2f} ({s.delta_base:+.2f})",
+            pillars,
+            f"{s.delta_lands:+.0f}",
+            f"{s.delta_combos:+d}",
+        )
+    out.print(table)
+    out.print(
+        "[dim]Ogni Δ vale per il suggerimento applicato DA SOLO alla versione di partenza "
+        "(* = valutato con una base che tiene il mazzo a 99 carte). Scegli con "
+        "`deck edit NAME --suggestions ID --pick N,N --preview`.[/dim]"
+    )
+
+
+def _render_run(name: str, result: OptimizeResult, profile_label: str) -> None:
     saving = result.base_cost_cents - result.spent_cents
     out.print(
-        f'[bold]Proposta #{result.proposal_id}[/bold] per "{escape(name)}" '
-        f"(budget {_eur(result.budget_cents)} → spesa {_eur(result.spent_cents)}, "
-        f"risparmio {_eur(saving)})"
+        f'[bold]Suggerimenti #{result.proposal_id}[/bold] per "{escape(name)}" '
+        f"(budget {_eur(result.budget_cents)}; se li applicassi tutti: spesa "
+        f"{_eur(result.spent_cents)}, risparmio {_eur(saving)})"
     )
     out.print(f"Prezzi: {escape(profile_label)}")
-    paired = [c for c in result.changes if c.out_name and c.in_name]
-    only_out = [c for c in result.changes if c.out_name and not c.in_name]
-    only_in = [c for c in result.changes if c.in_name and not c.out_name]
-    if paired:
-        table = Table(title="Esce / Entra (abbinamento indicativo)")
-        for col in ("Esce", "", "Entra", "", "Motivo"):
-            table.add_column(col, justify="right" if col == "" else "left")
-        for c in paired:
-            table.add_row(
-                _qty_name(c.out_qty, c.out_name),
-                _eur(c.out_cents * max(c.out_qty, 1)),
-                _qty_name(c.in_qty, c.in_name),
-                _eur(c.in_cents * max(c.in_qty, 1)),
-                c.reason,
-            )
-        out.print(table)
-    if only_out:
-        table = Table(title="Altre uscite")
-        for col in ("Esce", "", "Motivo"):
-            table.add_column(col, justify="right" if col == "" else "left")
-        for c in only_out:
-            table.add_row(
-                _qty_name(c.out_qty, c.out_name), _eur(c.out_cents * max(c.out_qty, 1)), c.reason
-            )
-        out.print(table)
-    if only_in:
-        table = Table(title="Altre entrate")
-        for col in ("Entra", "", "Motivo"):
-            table.add_column(col, justify="right" if col == "" else "left")
-        for c in only_in:
-            table.add_row(
-                _qty_name(c.in_qty, c.in_name), _eur(c.in_cents * max(c.in_qty, 1)), c.reason
-            )
-        out.print(table)
-    out.print(
-        f"Basi tolte: {_basics(result.basics_out)} · Basi aggiunte: {_basics(result.basics_in)}"
-    )
+    _render_suggestions(result.suggestions)
     relaxed = ", ".join(result.relaxed) if result.relaxed else "nessuno"
     out.print(f"Vincoli rilassati: {relaxed}")
-    out.print(f"Cambi: {result.cards_out} carte uscite (massimo {result.max_changes_used})")
     if result.combos_kept:
         out.print(f"Combo mantenute: {escape('; '.join(result.combos_kept))}", highlight=False)
     if result.combos_lost:
@@ -101,11 +120,17 @@ def _render_proposal(name: str, result: OptimizeResult, profile_label: str) -> N
 
 
 def register(app: typer.Typer, deck_app: typer.Typer) -> None:
-    """Attach ``optimize`` (top level) and ``deck accept``."""
+    """Attach the ``optimize`` group (top level) and ``deck suggest``."""
+    optimize_app = typer.Typer(
+        cls=DefaultRunGroup,
+        help="Budget suggestions (`optimize NAME --budget EUR`), `list`, `show`, `drop`.",
+        no_args_is_help=True,
+    )
+    app.add_typer(optimize_app, name="optimize")
 
-    @app.command("optimize")
+    @optimize_app.command("run")
     @handled
-    def optimize_cmd(
+    def run_cmd(
         name: Annotated[str, typer.Argument(help="Deck name.")],
         budget: Annotated[float, typer.Option("--budget", help="Total budget in EUR.")],
         max_changes: Annotated[
@@ -130,13 +155,10 @@ def register(app: typer.Typer, deck_app: typer.Typer) -> None:
         lands: Annotated[
             int | None, typer.Option("--lands", help="Force exactly this many lands.")
         ] = None,
-        apply: Annotated[
-            bool, typer.Option("--apply", help="Save the proposal as a version.")
-        ] = False,
         db: DbOption = None,
         json_: JsonOption = False,
     ) -> None:
-        """Rebuild the deck within a budget: a proposal with the deltas (nothing is saved)."""
+        """Numbered suggestions for a budget, each with its own delta. The deck is not changed."""
         session = open_cli_session(db, create=False)
         outcome = optimize_service.optimize(
             session,
@@ -153,31 +175,101 @@ def register(app: typer.Typer, deck_app: typer.Typer) -> None:
         result, cfg = outcome.result, session.cfg
         if json_:
             emit_json(
-                decks_service.comparison_payload(
-                    result.diff, result.old_stats, result.new_stats, result.deltas, cfg
-                )
-                | {
+                {
                     "proposal_id": result.proposal_id,
+                    "base_version": result.base_version,
+                    "budget_cents": result.budget_cents,
                     "relaxed": list(result.relaxed),
-                    "basics_out": [list(b) for b in result.basics_out],
-                    "basics_in": [list(b) for b in result.basics_in],
+                    "suggestions": [_suggestion_json(s) for s in result.suggestions],
+                    "all_applied": decks_service.comparison_payload(
+                        result.diff, result.old_stats, result.new_stats, result.deltas, cfg
+                    )
+                    | {"spent_cents": result.spent_cents},
                 }
             )
-        else:
-            _render_proposal(name, result, purchase_profile_label(cfg))
-            render_comparison(
-                f"[bold]{name}[/bold] v{outcome.deck.version} → proposta #{result.proposal_id}",
-                f"v{outcome.deck.version}",
-                "proposta",
-                result.diff,
-                result.names,
-                result.old_stats,
-                result.new_stats,
-                result.deltas,
-                cfg,
+            return
+        _render_run(name, result, purchase_profile_label(cfg))
+        render_comparison(
+            f"[bold]Se li applicassi tutti[/bold] (informativo, simulato): {escape(name)} "
+            f"v{outcome.deck.version}",
+            f"v{outcome.deck.version}",
+            "tutti",
+            result.diff,
+            result.names,
+            result.old_stats,
+            result.new_stats,
+            result.deltas,
+            cfg,
+        )
+
+    @optimize_app.command("list")
+    @handled
+    def list_cmd(
+        name: Annotated[str, typer.Argument(help="Deck name.")],
+        db: DbOption = None,
+        json_: JsonOption = False,
+    ) -> None:
+        """Saved suggestion sets of a deck (newest first)."""
+        session = open_cli_session(db, create=False)
+        sets = optimize_service.suggestion_sets(session, name)
+        if json_:
+            emit_json(
+                [
+                    {
+                        "id": s.proposal_id,
+                        "base_version": s.base_version,
+                        "budget_cents": s.budget_cents,
+                        "created_at": s.created_at,
+                        "suggestions": len(s.suggestions),
+                    }
+                    for s in sets
+                ]
             )
-        if apply:
-            _accept(session, name, result.proposal_id, f"optimize --budget {budget:g}")
+            return
+        table = Table(title=f"Insiemi di suggerimenti per {name}")
+        for col in ("id", "creato", "da versione", "budget", "suggerimenti"):
+            table.add_column(col)
+        for s in sets:
+            table.add_row(
+                str(s.proposal_id),
+                s.created_at[:16].replace("T", " "),
+                f"v{s.base_version}",
+                _eur(s.budget_cents),
+                str(len(s.suggestions)),
+            )
+        out.print(table)
+
+    @optimize_app.command("show")
+    @handled
+    def show_cmd(
+        name: Annotated[str, typer.Argument(help="Deck name.")],
+        set_id: Annotated[int, typer.Argument(help="Suggestion set id.")],
+        db: DbOption = None,
+        json_: JsonOption = False,
+    ) -> None:
+        """One saved suggestion set, with the delta of each suggestion."""
+        session = open_cli_session(db, create=False)
+        chosen = optimize_service.get_suggestion_set(session, name, set_id)
+        if json_:
+            emit_json([_suggestion_json(s) for s in chosen.suggestions])
+            return
+        out.print(
+            f'[bold]Suggerimenti #{chosen.proposal_id}[/bold] per "{escape(name)}" da '
+            f"v{chosen.base_version}, budget {_eur(chosen.budget_cents)}"
+        )
+        _render_suggestions(chosen.suggestions)
+
+    @optimize_app.command("drop")
+    @handled
+    def drop_cmd(
+        name: Annotated[str, typer.Argument(help="Deck name.")],
+        set_id: Annotated[int, typer.Argument(help="Suggestion set id.")],
+        db: DbOption = None,
+    ) -> None:
+        """Delete a saved suggestion set (the deck is not touched)."""
+        session = open_cli_session(db, create=False)
+        optimize_service.drop_suggestion_set(session, name, set_id)
+        out.print(f"suggestion set #{set_id} of [bold]{escape(name)}[/bold] deleted")
 
     @deck_app.command("suggest")
     @handled
@@ -199,22 +291,12 @@ def register(app: typer.Typer, deck_app: typer.Typer) -> None:
         report = optimize_service.suggest(
             session, name, role=role, max_price_eur=max_price, version=version, top=top
         )
-        _render_suggestions(name, report, json_)
-
-    @deck_app.command("accept")
-    @handled
-    def accept_cmd(
-        name: Annotated[str, typer.Argument(help="Deck name.")],
-        proposal_id: Annotated[int, typer.Argument(help="Proposal id.")],
-        note: Annotated[str, typer.Option("--note", help="Note of the new version.")] = "",
-        db: DbOption = None,
-    ) -> None:
-        """Save an optimizer proposal as a new version."""
-        session = open_cli_session(db, create=False)
-        _accept(session, name, proposal_id, note or f"proposal #{proposal_id}")
+        _render_card_suggestions(name, report, json_)
 
 
-def _render_suggestions(name: str, report: optimize_service.SuggestReport, json_: bool) -> None:
+def _render_card_suggestions(
+    name: str, report: optimize_service.SuggestReport, json_: bool
+) -> None:
     if json_:
         emit_json(
             [
@@ -251,10 +333,5 @@ def _render_suggestions(name: str, report: optimize_service.SuggestReport, json_
     out.print(table)
     out.print(
         "Δ stimato = valore(D − carta meno utile + suggerita) − valore(D), con la simulazione di D "
-        "riusata (pool: doc 06 §2, ordinato per v_c)."
+        "riusata (pool: doc 06 §2, ordinato per v_c). Nessuna modifica è applicata."
     )
-
-
-def _accept(session: Session, name: str, proposal_id: int, note: str) -> None:
-    version = optimize_service.accept_proposal(session, name, proposal_id, note)
-    out.print(f"proposal #{proposal_id} saved as [bold]{escape(name)}[/bold] v{version}")

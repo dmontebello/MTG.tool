@@ -1,15 +1,28 @@
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QInputDialog, QLabel
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QCheckBox,
+    QComboBox,
+    QDoubleSpinBox,
+    QLabel,
+    QTableWidget,
+    QTableWidgetItem,
+)
 
 from mtgtool.gui.analysis import DeckPage, source
 from mtgtool.gui.charts import Chart
-from mtgtool.gui.versions import DeltaTable
 from mtgtool.gui.widgets import Table, button, eur, row, spin
+from mtgtool.optimize.suggestions import Suggestion
 from mtgtool.services import combos, compute, decks, optimize, prices, stats, sync
+from mtgtool.services.progress import CancelToken, ProgressFn
+from mtgtool.services.session import Session
 
 if TYPE_CHECKING:
     from mtgtool.gui.main_window import MainWindow
@@ -128,9 +141,124 @@ class Prices(DeckPage):
         self.roles.bars([k for k, _ in groups], [v / 100 for _, v in groups], True)
 
 
+SUGGESTION_COLUMNS = (
+    "",
+    "n°",
+    "Tipo",
+    "Esce",
+    "Entra",
+    "Motivo",
+    "Δ prezzo",
+    "Δ power",
+    "Δ Consistency",
+    "Δ Efficiency",
+    "Δ Interaction",
+    "Δ Win",
+    "Δ terre",
+)
+KIND_LABELS = {"swap": "scambio", "out": "uscita", "in": "entrata", "basic": "base"}
+PICK_DELAY_MS = 300  # recalculation of the chosen suggestions after the last choice (doc 11 §5.9)
+
+
+class SortItem(QTableWidgetItem):
+    """A cell that sorts by a number while showing formatted text."""
+
+    def __init__(self, text: str, key: float) -> None:
+        super().__init__(text)
+        self.key = key
+
+    def __lt__(self, other: QTableWidgetItem) -> bool:
+        return self.key < other.key if isinstance(other, SortItem) else super().__lt__(other)
+
+
+class SuggestionTable(QTableWidget):
+    """Suggestions with a choice box each. NOTHING is checked when it is filled and there is no
+    "select all": the user picks card by card (AGENTS.md rule 9)."""
+
+    picked = Signal()
+
+    def __init__(self) -> None:
+        super().__init__(0, len(SUGGESTION_COLUMNS))
+        self.setHorizontalHeaderLabels(list(SUGGESTION_COLUMNS))
+        self.verticalHeader().hide()
+        self.setAlternatingRowColors(True)
+        self.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.setSortingEnabled(True)
+        self.setColumnWidth(0, 28)
+        self.setColumnWidth(3, 170)
+        self.setColumnWidth(4, 170)
+        self.setColumnWidth(5, 190)
+        self.itemChanged.connect(self.changed)
+
+    def changed(self, item: QTableWidgetItem) -> None:
+        if item.column() == 0:
+            self.picked.emit()
+
+    def text(self, row: int, column: int) -> str:
+        item = self.item(row, column)
+        return item.text() if item else ""
+
+    def fill(self, suggestions: Sequence[Suggestion]) -> None:
+        self.blockSignals(True)
+        self.setSortingEnabled(False)
+        self.setRowCount(len(suggestions))
+        for r, s in enumerate(suggestions):
+            box = SortItem("", 0)
+            box.setFlags(Qt.ItemFlag.ItemIsUserCheckable | Qt.ItemFlag.ItemIsEnabled)
+            box.setCheckState(Qt.CheckState.Unchecked)
+            cells: list[QTableWidgetItem] = [
+                box,
+                SortItem(str(s.number), s.number),
+                QTableWidgetItem(KIND_LABELS[s.kind] + (" *" if s.with_base else "")),
+                QTableWidgetItem(f"{s.out_qty} × {s.out_name}" if s.out_name else "—"),
+                QTableWidgetItem(f"{s.in_qty} × {s.in_name}" if s.in_name else "—"),
+                QTableWidgetItem(s.reason),
+                SortItem(f"{s.delta_cents / 100:+.2f} €", s.delta_cents),
+                SortItem(f"{s.delta_power:+.2f} ({s.delta_base:+.2f})", s.delta_power),
+                *(
+                    SortItem(f"{s.delta_pillars[p]:+.1f}", s.delta_pillars[p])
+                    for p in ("Consistency", "Efficiency", "Interaction", "Win")
+                ),
+                SortItem(f"{s.delta_lands:+.0f}", s.delta_lands),
+            ]
+            for c, item in enumerate(cells):
+                self.setItem(r, c, item)
+        self.setSortingEnabled(True)
+        self.blockSignals(False)
+        self.picked.emit()
+
+    def numbers(self) -> list[int]:
+        """The numbers of the suggestions the user ticked."""
+        return sorted(
+            int(self.text(r, 1))
+            for r in range(self.rowCount())
+            if (box := self.item(r, 0)) and box.checkState() == Qt.CheckState.Checked
+        )
+
+    def show_kind(self, kind: str | None) -> None:
+        labels = {v: k for k, v in KIND_LABELS.items()}
+        for r in range(self.rowCount()):
+            row_kind = labels[self.text(r, 2).removesuffix(" *")]
+            self.setRowHidden(r, kind is not None and row_kind != kind)
+
+
+@dataclass(frozen=True, slots=True)
+class Shown:
+    """The suggestion set on screen (a fresh run or a saved one)."""
+
+    proposal_id: int
+    base_version: int
+    budget_cents: int
+    suggestions: tuple[Suggestion, ...]
+    spent_cents: int
+    power: float
+    pillars: dict[str, float]
+
+
 class Optimize(DeckPage):
     def __init__(self, window: MainWindow) -> None:
-        super().__init__(window, "Ottimizza")
+        super().__init__(window, "Suggerimenti budget")
         self.budget = QDoubleSpinBox()
         self.budget.setRange(0, 100000)
         self.budget.setSuffix(" €")
@@ -154,31 +282,40 @@ class Optimize(DeckPage):
                 self.profile,
             )
         )
-        self.start_button = button("Avvia ottimizzazione", self.start)
+        self.start_button = button("Cerca suggerimenti", self.start)
         self.box.addLayout(row(self.theme, self.breaks, self.start_button))
+        self.saved = QComboBox()
+        self.saved.activated.connect(self.open_saved)
+        self.box.addLayout(
+            row(QLabel("Insiemi salvati"), self.saved, button("Elimina insieme", self.drop))
+        )
         self.summary = QLabel()
         self.summary.setWordWrap(True)
         self.box.addWidget(self.summary)
-        self.box.addWidget(QLabel("Esce / Entra (abbinamento indicativo)"))
-        self.swaps = Table("Esce", "Prezzo", "Entra", "Prezzo", "Motivo")
-        self.swaps.setColumnWidth(0, 190)
-        self.swaps.setColumnWidth(2, 190)
-        self.box.addWidget(self.swaps, 2)
-        self.box.addWidget(QLabel("Altre uscite"))
-        self.leaving = Table("Esce", "Prezzo", "Motivo")
-        self.leaving.setColumnWidth(0, 190)
-        self.box.addWidget(self.leaving, 1)
-        self.box.addWidget(QLabel("Altre entrate"))
-        self.entering = Table("Entra", "Prezzo", "Motivo")
-        self.entering.setColumnWidth(0, 190)
-        self.box.addWidget(self.entering, 1)
-        self.delta = DeltaTable()
-        self.box.addWidget(self.delta, 1)
-        self.apply_button = button("Applica come nuova versione…", self.accept)
-        self.edit_button = button("Apri in modifica", self.edit)
-        self.box.addLayout(row(self.apply_button, self.edit_button))
-        self.outcome: optimize.OptimizeResult | None = None
+        self.kind = QComboBox()
+        self.kind.addItem("Tutti i tipi", None)
+        for key, label in KIND_LABELS.items():
+            self.kind.addItem(label, key)
+        self.kind.currentIndexChanged.connect(self.refilter)
+        self.box.addLayout(row(QLabel("Mostra"), self.kind))
+        self.table = SuggestionTable()
+        self.table.picked.connect(self.schedule_pick)
+        self.box.addWidget(self.table, 3)
+        self.chosen = QLabel("Selezionati: 0")
+        self.chosen.setWordWrap(True)
+        self.box.addWidget(self.chosen)
+        self.all_applied = QLabel()
+        self.all_applied.setWordWrap(True)
+        self.box.addWidget(self.all_applied)
+        self.edit_button = button("Porta in Modifica", self.edit)
+        self.box.addLayout(row(self.edit_button))
+        self.pick_timer = QTimer(self, singleShot=True)
+        self.pick_timer.setInterval(PICK_DELAY_MS)
+        self.pick_timer.timeout.connect(self.pick_preview)
+        self.shown: Shown | None = None
+        self.sets: list[optimize.SuggestionSet] = []
         self.context: tuple[str, int, str] | None = None
+        self.edit_button.setEnabled(False)
 
     def load(self, name: str, version: int) -> None:
         prefs = self.main_window.require_library().settings
@@ -186,18 +323,26 @@ class Optimize(DeckPage):
         if self.context is None:
             self.budget.setValue(self.main_window.require_library().gui.default_budget_eur)
         if self.context != key:
-            self.outcome = None
-            self.swaps.fill([])
-            self.leaving.fill([])
-            self.entering.fill([])
-            self.delta.fill([])
-            self.summary.clear()
             self.context = key
+            self.clear()
             self.profile.clear()
             self.profile.addItems([p.name for p in prefs.purchase_profile])
             self.profile.setCurrentText(prefs.active_purchase_profile)
-        self.apply_button.setEnabled(self.outcome is not None)
-        self.edit_button.setEnabled(self.outcome is not None)
+            self.main_window.jobs.start(
+                "suggestion-sets",
+                "Insiemi di suggerimenti",
+                lambda s, p, c: optimize.suggestion_sets(s, name),
+                self.list_sets,
+            )
+
+    def refilter(self) -> None:
+        self.table.show_kind(self.kind.currentData())
+
+    def clear(self) -> None:
+        self.shown = None
+        self.table.fill([])
+        self.summary.clear()
+        self.all_applied.clear()
 
     def use(self, name: str) -> None:
         self.main_window.jobs.start(
@@ -218,8 +363,7 @@ class Optimize(DeckPage):
             "allow_break_combo": self.breaks.isChecked(),
         }
         self.start_button.setEnabled(False)
-        self.outcome = None
-        self.load(name, version)
+        self.clear()
         job = self.main_window.jobs.start(
             self.title,
             "Costruzione pool",
@@ -232,68 +376,133 @@ class Optimize(DeckPage):
         self.start_button.setEnabled(True)
 
     def proposal(self, r: optimize.OptimizeResult) -> None:
-        self.outcome = r
-        self.swaps.fill(
-            (
-                f"{c.out_qty} × {c.out_name}",
-                eur(c.out_cents),
-                f"{c.in_qty} × {c.in_name}",
-                eur(c.in_cents),
-                c.reason,
-            )
-            for c in r.changes
-            if c.out_name and c.in_name
+        self.show_set(
+            Shown(
+                r.proposal_id,
+                r.base_version,
+                r.budget_cents,
+                r.suggestions,
+                r.spent_cents,
+                float(r.new_stats["power"]),  # type: ignore[arg-type]
+                dict(r.new_stats["pillars"]),  # type: ignore[call-overload]
+            ),
+            f"Combo mantenute · {', '.join(r.combos_kept) or 'nessuna'}    Perse · "
+            f"{', '.join(r.combos_lost) or 'nessuna'}\nVincoli rilassati · "
+            f"{', '.join(r.relaxed) or 'nessuno'}",
         )
-        self.leaving.fill(
-            (f"{c.out_qty} × {c.out_name}", eur(c.out_cents), c.reason)
-            for c in r.changes
-            if c.out_name and not c.in_name
+        name = self.main_window.name
+        self.main_window.jobs.start(
+            "suggestion-sets",
+            "Insiemi di suggerimenti",
+            lambda s, p, c: optimize.suggestion_sets(s, name),
+            self.list_sets,
         )
-        self.entering.fill(
-            (f"{c.in_qty} × {c.in_name}", eur(c.in_cents), c.reason)
-            for c in r.changes
-            if c.in_name and not c.out_name
-        )
-        self.delta.comparison(decks.Comparison(r.diff, r.names, r.old_stats, r.new_stats, r.deltas))
-        self.summary.setText(
-            f"Proposta #{r.proposal_id}    {eur(r.base_cost_cents)} → "
-            f"{eur(r.spent_cents)}    ·    {r.cards_out} uscite\nCombo mantenute · "
-            + (", ".join(r.combos_kept) or "nessuna")
-            + "    Perse · "
-            + (", ".join(r.combos_lost) or "nessuna")
-            + "\nBasi tolte · "
-            + (", ".join(f"{q} × {n}" for n, q in r.basics_out) or "nessuna")
-            + "    Aggiunte · "
-            + (", ".join(f"{q} × {n}" for n, q in r.basics_in) or "nessuna")
-            + "\nVincoli rilassati · "
-            + (", ".join(r.relaxed) or "nessuno")
-        )
-        self.apply_button.setEnabled(True)
-        self.edit_button.setEnabled(True)
 
-    def accept(self) -> None:
-        if not self.outcome:
-            return
-        note, ok = QInputDialog.getText(self, "Applica proposta", "Nota obbligatoria")
-        if ok and note.strip():
-            r, name = self.outcome, self.main_window.name
-            self.apply_button.setEnabled(False)
-            self.main_window.jobs.start(
-                "accept",
-                "Salvataggio proposta",
-                lambda s, p, c: optimize.accept_proposal(s, name, r.proposal_id, note.strip()),
-                lambda _: self.main_window.reload(),
+    def show_set(self, shown: Shown, extra: str = "") -> None:
+        self.shown = shown
+        self.table.fill(shown.suggestions)
+        self.summary.setText(
+            f"Suggerimenti #{shown.proposal_id} da v{shown.base_version} · budget "
+            f"{eur(shown.budget_cents)}. Nessuno è selezionato né applicato: scegli tu, carta per "
+            f"carta. I Δ valgono per il singolo suggerimento applicato da solo; * = valutato con "
+            f"una base che tiene il mazzo a 99 carte." + (f"\n{extra}" if extra else "")
+        )
+        pillars = " · ".join(f"{p} {v:.1f}" for p, v in shown.pillars.items())
+        self.all_applied.setText(
+            f"Se li applicassi tutti (solo informativo, simulato): spesa {eur(shown.spent_cents)}"
+            f" · power {shown.power:.1f} · {pillars}"
+        )
+
+    def list_sets(self, sets: list[optimize.SuggestionSet]) -> None:
+        self.sets = sets
+        self.saved.clear()
+        for s in sets:
+            self.saved.addItem(
+                f"#{s.proposal_id} · {s.created_at[:16].replace('T', ' ')} · "
+                f"{eur(s.budget_cents)} · {len(s.suggestions)} suggerimenti",
+                s.proposal_id,
             )
+        self.saved.setCurrentIndex(-1)
+
+    def open_saved(self, index: int) -> None:
+        if 0 <= index < len(self.sets):
+            s = self.sets[index]
+            allp = s.report.get("all_applied", {})
+            self.show_set(
+                Shown(
+                    s.proposal_id,
+                    s.base_version,
+                    s.budget_cents,
+                    s.suggestions,
+                    int(allp.get("spent_cents", 0)),
+                    float(allp.get("power", 0.0)),
+                    dict(allp.get("pillars", {})),
+                )
+            )
+
+    def drop(self) -> None:
+        name, index = self.main_window.name, self.saved.currentIndex()
+        if 0 <= index < len(self.sets):
+            proposal_id = self.sets[index].proposal_id
+            if self.shown and self.shown.proposal_id == proposal_id:
+                self.clear()
+
+            def remove(s: Session, p: ProgressFn, c: CancelToken) -> list[optimize.SuggestionSet]:
+                optimize.drop_suggestion_set(s, name, proposal_id)
+                return optimize.suggestion_sets(s, name)
+
+            self.main_window.jobs.start(
+                "suggestion-drop", "Elimina insieme", remove, self.list_sets
+            )
+
+    # ------------------------------------------------------------------ the user's choice
+    def schedule_pick(self) -> None:
+        picks = self.table.numbers()
+        self.edit_button.setEnabled(bool(picks))
+        self.main_window.jobs.cancel("suggestion-pick")
+        if not picks:
+            self.chosen.setText("Selezionati: 0")
+            self.pick_timer.stop()
+            return
+        self.chosen.setText(f"Selezionati: {len(picks)} …")
+        self.pick_timer.start()
+
+    def pick_preview(self) -> None:
+        picks, shown = self.table.numbers(), self.shown
+        if not picks or shown is None:
+            return
+        name = self.main_window.name
+        by_number = {s.number: s for s in shown.suggestions}
+        saving = sum(by_number[n].delta_cents for n in picks if n in by_number)
+        self.main_window.jobs.start(
+            "suggestion-pick",
+            "Calcolo dei selezionati",
+            lambda s, p, c: optimize.edit_from_suggestions(
+                s, name, shown.proposal_id, picks, preview=True, allow_invalid=True, simulate=False
+            ),
+            lambda plan: self.show_pick(picks, saving, plan),
+        )
+
+    def show_pick(self, picks: list[int], cents: int, plan: decks.EditPlan) -> None:
+        if picks != self.table.numbers():
+            return
+        text = f"Selezionati: {len(picks)} · Δ prezzo {cents / 100:+.2f} €"
+        if plan.comparison:
+            old, new = plan.comparison.old_stats, plan.comparison.new_stats
+            text += f" · power {old['power']} → {new['power']}" + "".join(
+                f" · {p[0]} {float(new['pillars'][p]) - float(old['pillars'][p]):+.1f}"
+                for p in ("Consistency", "Efficiency", "Interaction", "Win")
+            )
+        text += "".join(f"\n{m}" for m in (*plan.problems, *plan.errors))
+        self.chosen.setText(text)
 
     def edit(self) -> None:
-        if self.outcome:
-            r = self.outcome
-            moves = [
-                (sign, r.names[k])
-                for sign, group in (("−", r.diff.removed), ("+", r.diff.added))
-                for k, qty in group
-                for _ in range(qty)
-            ]
-            for k, old, new in r.diff.qty_changed:
-                moves.extend([("+" if new > old else "−", r.names[k])] * abs(new - old))
-            self.main_window.open_editor(r.base_version, moves)
+        picks, shown = self.table.numbers(), self.shown
+        if not picks or shown is None:
+            return
+        by_number = {s.number: s for s in shown.suggestions}
+        moves: list[tuple[str, str]] = []
+        for n in picks:
+            adds, removes = by_number[n].edit()
+            moves += [("−", name) for name in removes] + [("+", name) for name in adds]
+        self.main_window.open_editor(shown.base_version, moves)

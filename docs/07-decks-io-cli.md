@@ -84,8 +84,13 @@ Tutti i comandi accettano `--json` per output macchina e `--db PATH`.
 | `mtgtool deck theme NAME [--set THEME]` | mostra/forza il tema |
 | `mtgtool deck key NAME "Card"` / `lock NAME "Card"` | pezzo chiave / blocca per ottimizzatore |
 | `mtgtool deck export NAME [--version N] [--clip] [--sections]` | testo per Moxfield |
-| `mtgtool optimize NAME --budget EUR [...] [--apply]` | doc 06 |
-| `mtgtool deck accept NAME PROPOSAL_ID --note TEXT` | salva la proposta come nuova versione |
+| `mtgtool optimize NAME --budget EUR [...]` | suggerimenti numerati con Δ (doc 06 §6bis); non modifica il mazzo |
+| `mtgtool optimize list NAME` / `optimize show NAME ID` / `optimize drop NAME ID` | insiemi di suggerimenti salvati |
+| `mtgtool deck edit NAME --suggestions ID --pick 1,4,7 [--add …] [--remove …] --preview` | parte dai suggerimenti scelti (si combinano con `--add/--remove`); salva SOLO con `--save --note TEXT` |
+
+Rev. 2026-12-13 (Fase S): rimossi `optimize --apply` e `deck accept` (AGENTS.md regola 9). `--pick`
+è obbligatorio con `--suggestions` (niente "tutti"); numeri inesistenti o in conflitto (stessa carta
+tolta due volte) → errore con l'elenco.
 
 ## 7. Report `deck stats` (metrics/report.py)
 

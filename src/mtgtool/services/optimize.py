@@ -1,23 +1,26 @@
-"""Budget optimizer, suggestions and proposal acceptance (docs/06)."""
+"""Budget optimizer, saved suggestion sets and card suggestions (docs/06). Saves no version."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import json
+import sqlite3
+from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any
 
 from mtgtool.config import resolve_path
 from mtgtool.db import repo_combos, repo_edhrec
-from mtgtool.decks import versioning
 from mtgtool.decks.pipeline import analyze
 from mtgtool.domain.models import Role
 from mtgtool.metrics.power import power_base
 from mtgtool.optimize.candidates import Pool, build_pool, load_user_exclude
 from mtgtool.optimize.local_search import Evaluator, Selection
 from mtgtool.optimize.model import OptimizerError, Settings
-from mtgtool.optimize.proposal import load_proposal, proposal_cards, set_status
+from mtgtool.optimize.proposal import delete_proposal, list_proposals, load_proposal
 from mtgtool.optimize.run import OptimizeResult as OptimizeResult
 from mtgtool.optimize.run import optimize_deck
-from mtgtool.services.decks import DeckVersion, load_deck, require_deck, store_stats
+from mtgtool.optimize.suggestions import Suggestion, picked_edit, suggestions_from_json
+from mtgtool.services.decks import DeckVersion, EditPlan, load_deck, prepare_edit, require_deck
 from mtgtool.services.errors import ServiceError, UnknownRole
 from mtgtool.services.progress import CancelToken, ProgressFn, no_progress
 from mtgtool.services.session import Session
@@ -61,8 +64,8 @@ def optimize(
     progress: ProgressFn = no_progress,
     cancel: CancelToken | None = None,
 ) -> OptimizeOutcome:
-    """Rebuild the deck within a budget: stores and returns a proposal (nothing is saved as a
-    version). ``cancel`` is honoured at every progress message."""
+    """Suggestions for a budget: stores a numbered set and returns it. The deck is NEVER changed
+    (AGENTS.md rule 9). ``cancel`` is honoured at every progress message."""
     deck = load_deck(session, name, from_version)
     settings = Settings(
         budget_cents=round(budget_eur * 100),
@@ -85,34 +88,86 @@ def optimize(
     return OptimizeOutcome(deck, result)
 
 
-def accept_proposal(
-    session: Session,
-    name: str,
-    proposal_id: int,
-    note: str,
-    on_note: Callable[[str], None] | None = None,
-) -> int:
-    """Save an open proposal as a new version of the deck; returns the version number."""
+@dataclass(frozen=True, slots=True)
+class SuggestionSet:
+    """A saved result of ``optimize``: numbered suggestions, never a deck version."""
+
+    proposal_id: int
+    base_version: int
+    budget_cents: int
+    created_at: str
+    suggestions: tuple[Suggestion, ...]
+    report: dict[str, Any]
+
+
+def _suggestion_set(row: sqlite3.Row) -> SuggestionSet:
+    report = json.loads(row["report"])
+    return SuggestionSet(
+        row["proposal_id"],
+        row["base_version"],
+        row["budget_cents"],
+        row["created_at"],
+        tuple(suggestions_from_json(report.get("suggestions", []))),
+        report,
+    )
+
+
+def suggestion_sets(session: Session, name: str) -> list[SuggestionSet]:
+    """The saved suggestion sets of a deck, newest first."""
+    deck = require_deck(session, name)
+    return [_suggestion_set(r) for r in list_proposals(session.conn, deck["deck_id"])]
+
+
+def get_suggestion_set(session: Session, name: str, proposal_id: int) -> SuggestionSet:
     deck = require_deck(session, name)
     row = load_proposal(session.conn, proposal_id)
     if row is None or row["deck_id"] != deck["deck_id"]:
-        raise ServiceError(f"Proposal #{proposal_id} not found for deck {name}")
-    if row["status"] != "open":
-        raise ServiceError(f"Proposal #{proposal_id} is {row['status']}")
-    try:
-        version = versioning.new_version(
-            session.conn,
-            deck["deck_id"],
-            proposal_cards(row),
-            note,
-            parent=row["base_version"],
-            budget_cents=row["budget_cents"],
+        raise ServiceError(f"Suggestion set #{proposal_id} not found for deck {name}")
+    return _suggestion_set(row)
+
+
+def drop_suggestion_set(session: Session, name: str, proposal_id: int) -> None:
+    """Delete a saved set (only suggestions are lost; no deck is touched)."""
+    get_suggestion_set(session, name, proposal_id)
+    delete_proposal(session.conn, proposal_id)
+
+
+def edit_from_suggestions(
+    session: Session,
+    name: str,
+    proposal_id: int,
+    picks: Sequence[int],
+    add: Sequence[str] = (),
+    remove: Sequence[str] = (),
+    *,
+    preview: bool = True,
+    allow_invalid: bool = False,
+    simulate: bool = True,
+) -> EditPlan:
+    """The edit made of the suggestions the user picked BY NUMBER plus their own ``add``/``remove``.
+
+    Nothing is pre-selected: ``picks`` must be non-empty. The result is an in-memory plan; only
+    ``decks.save_edit`` (an explicit user command) stores a version.
+    """
+    if not picks:
+        raise ServiceError(
+            "choose at least one suggestion (--pick N,N,...): nothing is pre-selected"
         )
-    except versioning.VersioningError as exc:
+    chosen = get_suggestion_set(session, name, proposal_id)
+    try:
+        adds, removes = picked_edit(chosen.suggestions, picks)
+    except ValueError as exc:
         raise ServiceError(str(exc)) from exc
-    set_status(session.conn, proposal_id, "accepted")
-    store_stats(session, name, version, on_note or (lambda _m: None))
-    return version
+    return prepare_edit(
+        session,
+        name,
+        [*adds, *add],
+        [*removes, *remove],
+        chosen.base_version,
+        preview=preview,
+        allow_invalid=allow_invalid,
+        simulate=simulate,
+    )
 
 
 def _locked(pool: Pool, oracle_id: str) -> bool:

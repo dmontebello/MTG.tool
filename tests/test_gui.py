@@ -47,7 +47,7 @@ def test_open_every_page_and_live_cli_equivalence(qtbot: QtBot, desktop_deck: Pa
         "Combo",
         "Versioni",
         "Modifica",
-        "Ottimizza",
+        "Suggerimenti budget",
         "Prezzi",
     }
     for page in window.pages:

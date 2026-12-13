@@ -29,6 +29,7 @@ from mtgtool.platform import ClipboardError, copy_to_clipboard, to_local_path
 from mtgtool.report_render import arrow as _arrow
 from mtgtool.report_render import render_report, render_sim_deltas
 from mtgtool.services import decks as decks_service
+from mtgtool.services import optimize as optimize_service
 from mtgtool.services import stats as stats_service
 from mtgtool.services.errors import CardNotFound, ServiceError
 
@@ -454,6 +455,15 @@ def marginal_cmd(
 
 
 # --------------------------------------------------------------------------- edit
+def _parse_picks(text: str | None) -> list[int]:
+    """``"1,4,7"`` → ``[1, 4, 7]``; empty or malformed is an error (nothing is pre-selected)."""
+    try:
+        return [int(part) for part in (text or "").replace(" ", "").split(",") if part]
+    except ValueError as exc:
+        err.print(f"[red]--pick expects numbers like 1,4,7, got {text!r}[/red]")
+        raise typer.Exit(code=2) from exc
+
+
 @deck_app.command("edit")
 @handled
 def edit_cmd(
@@ -471,17 +481,50 @@ def edit_cmd(
     from_version: Annotated[
         int | None, typer.Option("--from-version", help="Version to edit (default: latest).")
     ] = None,
+    suggestions: Annotated[
+        int | None,
+        typer.Option("--suggestions", help="Start from a saved suggestion set (optimize list)."),
+    ] = None,
+    pick: Annotated[
+        str | None,
+        typer.Option("--pick", help="Suggestion numbers you choose, e.g. 1,4,7 (no default)."),
+    ] = None,
+    save: Annotated[
+        bool,
+        typer.Option("--save", help="With --suggestions: store the result (needs --note)."),
+    ] = False,
     allow_invalid: Annotated[bool, typer.Option("--allow-invalid")] = False,
     db: DbOption = None,
     json_: JsonOption = False,
 ) -> None:
-    """Edit the list: save a new version, or with --preview only show the deltas."""
+    """Edit the list: save a new version, or with --preview only show the deltas.
+
+    With --suggestions ID --pick N,N the edit starts from the suggestions YOU picked; it is only
+    shown (preview) unless you also pass --save --note TEXT.
+    """
     session = open_cli_session(db, create=False)
+    if suggestions is None and (pick is not None or save):
+        err.print("[red]--pick and --save need --suggestions ID[/red]")
+        raise typer.Exit(code=2)
+    if suggestions is not None:
+        if from_version is not None:
+            err.print("[red]--from-version cannot be used with --suggestions[/red]")
+            raise typer.Exit(code=2)
+        if save and not note.strip():
+            err.print("[red]--save needs --note TEXT[/red]")
+            raise typer.Exit(code=2)
+        preview = preview or not save  # suggestions are never saved without an explicit --save
     try:
-        plan = decks_service.prepare_edit(
-            session, name, add or [], remove or [], from_version,
-            preview=preview, allow_invalid=allow_invalid,
-        )  # fmt: skip
+        if suggestions is not None:
+            plan = optimize_service.edit_from_suggestions(
+                session, name, suggestions, _parse_picks(pick), add or [], remove or [],
+                preview=preview, allow_invalid=allow_invalid,
+            )  # fmt: skip
+        else:
+            plan = decks_service.prepare_edit(
+                session, name, add or [], remove or [], from_version,
+                preview=preview, allow_invalid=allow_invalid,
+            )  # fmt: skip
     except CardNotFound as exc:
         hints = f" — did you mean: {', '.join(exc.suggestions)}" if exc.suggestions else ""
         err.print(f"[red]Card not found:[/red] {escape(exc.name)}{escape(hints)}", highlight=False)
