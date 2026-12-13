@@ -57,3 +57,22 @@ def test_empty_database_is_not_stale(cfg: Config) -> None:
 
     conn = open_db(":memory:")
     assert not classification_is_stale(conn, cfg)
+
+
+def test_reclassify_drops_cached_deck_stats(liesa: Session) -> None:
+    """Stats cached with the old roles must not survive a reclassification."""
+    from mtgtool.db import repo_decks
+    from mtgtool.decks.pipeline import ensure_stats, load_saved
+
+    conn = liesa.conn
+    deck = repo_decks.get_deck(conn, "liesa")
+    assert deck is not None
+    ensure_stats(conn, liesa.cfg, deck, 1, simulated=False)
+    assert load_saved(conn, deck["deck_id"], 1, simulated=False) is not None
+    with conn:
+        conn.execute("DELETE FROM meta")  # as left by 0.1.0
+    assert cards.refresh_classification(liesa)
+    assert conn.execute("SELECT COUNT(*) FROM deck_version_stats").fetchone()[0] == 0
+    assert load_saved(conn, deck["deck_id"], 1, simulated=False) is None
+    assert ensure_stats(conn, liesa.cfg, deck, 1, simulated=False)
+    assert load_saved(conn, deck["deck_id"], 1, simulated=False) is not None

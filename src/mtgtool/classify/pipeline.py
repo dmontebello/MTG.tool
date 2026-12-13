@@ -117,6 +117,8 @@ def classify_all(conn: sqlite3.Connection, cfg: Config,
             checkpoint(i)
         items.append(classifier.classify(card, otags.get(card.oracle_id, ())))
     store(conn, items, replace_all=True)
+    with conn:  # cached deck stats were computed with the old roles: drop them (lazy recompute)
+        conn.execute("DELETE FROM deck_version_stats")
     save_fingerprint(conn, classify_fingerprint(cfg))
     return len(items)
 
