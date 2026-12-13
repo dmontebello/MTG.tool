@@ -155,7 +155,7 @@ class Overview(DeckPage):
             list(pillars),
             list(pillars.values()),
             True,
-            [previous[k] for k in pillars] if isinstance(previous, dict) else [],
+            [previous[k] for k in pillars] if isinstance(previous, dict) and previous else [],
         )
         self.pillars.setXRange(0, 100, padding=0)
         lines = []

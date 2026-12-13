@@ -84,7 +84,11 @@ def optimize_deck(
     base = analyze(conn, cfg, deck, loaded)
     keep = small_combos(base.context.complete)
     base_cost = base.report.base.price_total_cents
-    if settings.max_changes == 0 and base_cost <= settings.budget_cents:
+    if (
+        settings.max_changes == 0
+        and settings.max_bracket is None
+        and base_cost <= settings.budget_cents
+    ):
         new_cards, slots, final = loaded.meta.cards, loaded.slots, base
         spent, cards_out, max_changes_used, iterations = base_cost, 0, 0, 0
         search_seconds, solver_seconds = 0.0, 0.0

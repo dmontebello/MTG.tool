@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 from mtgtool.services import decks, optimize
 from mtgtool.services.session import Session
 from mtgtool.services.stats import deck_report
@@ -10,6 +12,8 @@ def test_zero_swaps(liesa: Session) -> None:
 
 
 def test_budget_combo_and_legal_pool(liesa: Session) -> None:
+    # Bound the search by completed iterations so CPU speed cannot decide the result.
+    liesa.cfg = replace(liesa.cfg, opt=replace(liesa.cfg.opt, ls_max_iter=2))
     base = deck_report(liesa, "liesa", 1, simulate=False)
     lock = next(e.card.oracle_id for e in base.deck.entries if e.card.name == "Sol Ring")
     with liesa.conn:
@@ -17,6 +21,7 @@ def test_budget_combo_and_legal_pool(liesa: Session) -> None:
     budget = (base.payload["price_total_cents"] - 700) / 100
     first = optimize.optimize(liesa, "liesa", budget, max_changes=20).result
     second = optimize.optimize(liesa, "liesa", budget, max_changes=20).result
+    assert not first.ls_timed_out and not second.ls_timed_out
     assert first.cards == second.cards
     assert first.spent_cents <= first.budget_cents < first.base_cost_cents
     assert first.cards_out <= first.max_changes_used == 20

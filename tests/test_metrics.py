@@ -65,12 +65,34 @@ def test_liesa_synergy_combo_and_theme(liesa: Session) -> None:
     )
     assert {v.variant_id for v in complete} == {"life-loop"}
     assert "off-color" not in {v.variant_id for v in near}
+    optional = [decks.find_card(liesa, n).oracle_id for n in ("Heliod, Sun-Crowned", "Soul Warden")]
+    _, with_near = find_combos(liesa.conn, optional, ("W", "B"))
+    assert [v.missing_names for v in with_near] == [("Walking Ballista",)]
 
 
 def test_marginal_efficiency(liesa: Session) -> None:
     result = stats.marginal_report(liesa, "liesa", 1)
     assert not result.violations
     assert result.checked > 0
+
+
+def test_removing_basic_from_37_lands(liesa: Session) -> None:
+    plan = decks.prepare_edit(
+        liesa,
+        "liesa",
+        ["Plains"] * 5,
+        ["Despark", "Utter End", "Read the Bones", "Reanimate", "Night's Whisper"],
+        1,
+        preview=True,
+        allow_invalid=False,
+        simulate=False,
+    )
+    assert not plan.errors
+    version = decks.save_edit(liesa, plan, "37 lands")
+    report = stats.deck_report(liesa, "liesa", version, simulate=False)
+    assert report.analysis.report.base.lands.land_count == 37
+    marginal = stats.marginal_report(liesa, "liesa", version)
+    assert next(m.delta_power for m in marginal.values if m.name == "Plains") >= 0
 
 
 def test_report_delta_directions(liesa: Session) -> None:

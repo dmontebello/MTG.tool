@@ -86,3 +86,4 @@ Formato: `- [ ] (doc §) domanda — stato / decisione`.
 - [ ] (11 §5.4) Come distinguere nello storico le simulazioni con seed o numero di partite personalizzati? La GUI salva il risultato con suffisso `-live`, mostra quello più recente e mantiene separata la cache canonica della CLI.
 - [ ] (11 §5.10) Per le carte multiruolo la spesa va ripartita? La GUI assegna l’intero importo al ruolo di intensità maggiore affinché il totale per ruolo coincida con quello del mazzo.
 - [ ] (08 §2, F2) Il caso `L_rec = 38.01` riporta il risultato prima dell’arrotondamento. Il doc 04 §2 prescrive un decimale. Il test esatto del doc 08 è xfail e il test del risultato arrotondato verifica 38.0.
+- [ ] (06 §5 e §7, F) La scadenza a tempo reale della ricerca locale può interrompere due run dopo un numero diverso di valutazioni con lo stesso seed. Il test di determinismo termina con un limite di iterazioni e verifica che la scadenza non sia stata raggiunta.

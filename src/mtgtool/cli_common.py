@@ -6,12 +6,11 @@ import functools
 import json
 from collections.abc import Callable
 from pathlib import Path
-from typing import Annotated, Any, NoReturn
+from typing import TYPE_CHECKING, Annotated, Any, NoReturn
 
 import typer
 from rich.console import Console
 from rich.markup import escape
-from typer._click import Context
 from typer.core import TyperGroup
 
 from mtgtool.config import Config
@@ -27,6 +26,9 @@ from mtgtool.services.errors import (
 )
 from mtgtool.services.session import Session, open_session
 from mtgtool.services.session import load_cfg as services_cfg
+
+if TYPE_CHECKING:
+    from typer._click import Context
 
 out = Console()
 err = Console(stderr=True)
