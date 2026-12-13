@@ -292,3 +292,22 @@ Input CSV `calibration.csv`: `deck_name,version,cs_power,cs_consistency,cs_effic
    Commandersalt hanno riferimenti diversi: 100/100/140/200 → confrontare la correlazione, non il valore).
 4. Scrivere i pesi proposti in `config/calibrated.toml` (non sovrascrivere `default.toml`).
 Minimo consigliato: 15 mazzi diversi, idealmente coppie "stesso mazzo ± una carta" per isolare gli effetti.
+
+Rev. 2026-12-13 (G2, dettagli operativi):
+- Cartella `calibration/` versionata: `calibration.csv` + `decks/<deck_name>.txt` (liste nel formato di
+  import, doc 07 §2). Colonne CSV: `deck_name,list_file,cs_power,cs_consistency,cs_efficiency,
+  cs_interaction,cs_win,cs_bracket,note` (`cs_bracket` e `note` facoltativi; righe con `#` ignorate).
+- `uv run python tools/calibrate.py [--csv calibration/calibration.csv] [--sims 2000]` lavora su una COPIA
+  temporanea del DB (mai sul DB utente): importa ogni lista, calcola stats complete con simulazione
+  (seed fisso), poi butta la copia. Carte non riconosciute: elenco a video, riga esclusa se > 2.
+- Output: tabella per mazzo (tool vs CS per power e pilastri, scarti), MAE e Pearson per power e per ogni
+  pilastro, pesi del power proposti (con e senza la calibrazione) e MAE prima/dopo; inoltre per ogni
+  pilastro la retta `cs ≈ a + b × tool` (solo diagnostica). Scrive `config/calibrated.toml` (solo le chiavi
+  dei pesi in `[power]`/`[pillars]` effettivamente usate da `metrics/power.py`) e `calibration/report.md`.
+- Applicazione: SOLO manuale, copiando le chiavi in `%APPDATA%\MTGtool\config.override.toml` (doc 11 §3);
+  nessun caricamento automatico di `calibrated.toml`.
+- Pavimenti/tetti (doc 04 §10) restano fuori dal fit: si fitta il power *base* (prima di floor/cap) contro
+  `cs_power` solo per i mazzi in cui CS non è palesemente su un floor (riga con `note` contenente `floor`
+  esclusa dal fit, ma riportata).
+- Test: CSV sintetico di 6 mazzi della fixture con valori CS generati da pesi noti → i pesi stimati
+  coincidono entro 0,02.
