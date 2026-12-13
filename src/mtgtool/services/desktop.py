@@ -13,7 +13,7 @@ from threading import Lock
 import httpx
 
 from mtgtool.config import Gui, UserSettings, cache_path, data_dir, db_path, override_file
-from mtgtool.services import decks, maintenance
+from mtgtool.services import cards, decks, maintenance
 from mtgtool.services.errors import ServiceError
 from mtgtool.services.progress import CancelToken, ProgressFn
 from mtgtool.services.session import Session, load_cfg, open_session
@@ -67,6 +67,7 @@ class Library:
 
 def library(session: Session, progress: ProgressFn, cancel: CancelToken) -> Library:
     path = data_dir(session.cfg)
+    cards.refresh_classification(session, progress, cancel)
     rows = []
     for summary in decks.list_decks(session):
         cancel.check()

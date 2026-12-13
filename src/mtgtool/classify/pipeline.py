@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
 import sqlite3
 from collections import defaultdict
 from collections.abc import Callable, Collection, Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
+from mtgtool import __version__
 from mtgtool.classify.mechanics import TypalMatcher, assign_mechanics, creature_subtypes
 from mtgtool.classify.roles import RoleResult, apply_override, assign_roles, roles_from_otags
 from mtgtool.classify.rules import Override, Rules, load_overrides, load_rules
@@ -115,6 +117,9 @@ def classify_all(conn: sqlite3.Connection, cfg: Config,
             checkpoint(i)
         items.append(classifier.classify(card, otags.get(card.oracle_id, ())))
     store(conn, items, replace_all=True)
+    with conn:  # cached deck stats were computed with the old roles: drop them (lazy recompute)
+        conn.execute("DELETE FROM deck_version_stats")
+    save_fingerprint(conn, classify_fingerprint(cfg))
     return len(items)
 
 
@@ -124,3 +129,36 @@ def classify_one(conn: sqlite3.Connection, cfg: Config, card: Card) -> Classifie
     item = classifier.classify(card, load_otags(conn).get(card.oracle_id, ()))
     store(conn, [item], replace_all=False)
     return item
+
+
+FINGERPRINT_KEY = "classify_fingerprint"
+
+
+def classify_fingerprint(cfg: Config) -> str:
+    """Hash of everything that decides the derived data: rules, overrides, [classify], [drain], app.
+
+    The app version is included so that a new release (which may change the algorithm without
+    touching a rules file) re-derives roles once after the update.
+    """
+    digest = hashlib.sha256()
+    for path in (cfg.paths.roles_rules, cfg.paths.overrides):
+        digest.update(resolve_path(path).read_bytes())
+    digest.update(repr(asdict(cfg.classify)).encode())
+    digest.update(repr(asdict(cfg.drain)).encode())
+    digest.update(__version__.encode())
+    return digest.hexdigest()
+
+
+def save_fingerprint(conn: sqlite3.Connection, value: str) -> None:
+    with conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO meta(key, value) VALUES (?, ?)", (FINGERPRINT_KEY, value)
+        )
+
+
+def classification_is_stale(conn: sqlite3.Connection, cfg: Config) -> bool:
+    """True when cards exist but were classified with other rules (or by a pre-meta version)."""
+    if conn.execute("SELECT 1 FROM card LIMIT 1").fetchone() is None:
+        return False
+    row = conn.execute("SELECT value FROM meta WHERE key = ?", (FINGERPRINT_KEY,)).fetchone()
+    return row is None or row[0] != classify_fingerprint(cfg)

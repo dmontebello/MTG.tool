@@ -111,7 +111,7 @@ def sync(
         raise typer.Exit(code=2)
     if all_:
         err.print("[dim]--all runs: cards → tags → classify → edhrec → combos → prices.[/dim]")
-    session = open_cli_session(db)
+    session = open_cli_session(db, refresh=False)
     rows = run_sync(session, request, progress_printer)
     if json_:
         emit_json(rows)
@@ -135,7 +135,7 @@ def classify(
     json_: JsonOption = False,
 ) -> None:
     """Recompute roles, features and mechanics (deterministic, idempotent)."""
-    session = open_cli_session(db, create=False)
+    session = open_cli_session(db, create=False, refresh=False)
     if card is None:
         count = cards_service.classify_cards(session)
         if json_:
