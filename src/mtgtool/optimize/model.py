@@ -201,6 +201,11 @@ def _build_and_solve(
             obj[x[o]] += opt.change_penalty
         # a basic land is worth opt.land.base (docs/06 §3): a non-basic must beat it to enter
         obj.update({y[b.color]: float(round(VALUE_SCALE * opt.land.base)) for b in pool.basics})
+        for b in pool.basics:  # d_b >= y0_b - y_b: every basic taken out costs change_penalty (O6)
+            if b.in_base > 0:
+                d = model.add_var(f"d_{b.color}", 0, b.in_base, integer=False)
+                model.add_row({d: 1.0, y[b.color]: 1.0}, lo=float(b.in_base))
+                obj[d] = -float(opt.change_penalty)
         obj.update(dict.fromkeys(kept, float(opt.w_combo_kept)))
         model.set_objective(obj)
         offset = -float(opt.change_penalty * len(base_ids))

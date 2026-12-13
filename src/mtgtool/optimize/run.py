@@ -60,6 +60,8 @@ class OptimizeResult:
     combos_lost: tuple[str, ...]
     ls_timed_out: bool
     solver: str
+    basics_out: tuple[tuple[str, int], ...] = ()  # basic lands taken out: (name, copies)
+    basics_in: tuple[tuple[str, int], ...] = ()  # basic lands added: (name, copies)
 
 
 def _require_backend(backend: str) -> None:
@@ -187,6 +189,10 @@ def optimize_deck(
         (added if after > before else removed).append(
             (by_new[oid] if after > before else by_old[oid], abs(after - before))
         )
+    basics_out = tuple(sorted((e.card.name, q) for e, q in removed if e.card.is_basic))
+    basics_in = tuple(sorted((e.card.name, q) for e, q in added if e.card.is_basic))
+    removed = [(e, q) for e, q in removed if not e.card.is_basic]  # basics: own report line
+    added = [(e, q) for e, q in added if not e.card.is_basic]
     reasons = ReasonContext(
         values=values,
         avg_cents=settings.budget_cents // cfg.metrics.n_cards,
@@ -216,6 +222,8 @@ def optimize_deck(
         "max_changes": max_changes_used,
         "combos_kept": kept_names,
         "combos_lost": lost_names,
+        "basics_out": [list(b) for b in basics_out],
+        "basics_in": [list(b) for b in basics_in],
     }
     proposal_id = save_proposal(
         conn,
@@ -251,4 +259,6 @@ def optimize_deck(
         combos_lost=tuple(lost_names),
         ls_timed_out=timed_out,
         solver=cfg.opt.solver,
+        basics_out=basics_out,
+        basics_in=basics_in,
     )

@@ -54,7 +54,24 @@ v_land(c) = ⟨opt.land.base=1.0⟩
           + Σ_{r ≠ LAND, int(c,r) ≥ ⟨opt.land.role_min=0.6⟩} ⟨opt.role_weight[r]⟩ × int(c,r)
           + edh_part(c)
 ```
-Niente `theme_part` né `syn_part` per le terre. Una terra con un ruolo forte (es. Urborg, Cabal
+Niente `theme_part` né `syn_part` per le terre.
+
+**Rev. 2026-12-13 (O6, dopo la verifica O5).** Con la formula sopra le non base senza vantaggi reali
+(Evolving Wilds, Terramorphic Expanse, Exotic Orchard) battevano le base solo per `edh_part` (le base
+non ce l'hanno) e il cambio di una base non costava nulla: con 150 € la proposta toglieva 16 base per
+19 non base economiche e la Consistency scendeva sotto V0. Correzioni:
+1. Niente `edh_part` per le terre: al suo posto `+ ⟨opt.land.w_incl=0.5⟩ × inclusion(c)` SOLO se la terra
+   ha già un vantaggio (`n_colori_prodotti_in_I ≥ 2` oppure un ruolo ≥ `role_min`).
+2. Non base: `− ⟨opt.land.nonbasic_penalty=0.1⟩` (odio per le non base, nessun vantaggio = peggio di una base).
+3. Fetch di base: una terra che cerca una terra base e la mette sul campo conta come produttrice dei colori
+   che può cercare (`basic land card` generico = tutti i colori di I; tipi nominati = quei colori) e come
+   `enters_tapped = 1` se la terra cercata entra tappata (Evolving Wilds, Terramorphic Expanse; non Fabled
+   Passage, condizionata, né le fetch che pagano vita).
+4. `w_tapped` passa a 0.7. Effetto voluto: duale tappata o fetch tappata = 1.0 − 0.1 = 0.9 < base;
+   duale stappata (shock, check, fetch) = 1.7; Urborg/Cabal Coffers restano sopra per il ruolo.
+5. Cambio delle base nel modello: variabili `d_b ≥ y_b⁰ − y_b`, `d_b ≥ 0` (y_b⁰ = copie in V0) e
+   nell'obiettivo `− opt.change_penalty × Σ_b d_b`. Le base NON entrano in `max_changes` (vincolo 4).
+   Il report elenca le base tolte/aggiunte. Una terra con un ruolo forte (es. Urborg, Cabal
 Coffers, Bojuka Bog) resta preferibile; una base vale `opt.land.base`, quindi una non base tappata e
 monocolore vale MENO di una base.
 
@@ -176,6 +193,10 @@ Intestazione della tabella: "Esce / Entra (abbinamento indicativo)". La proposta
 - (O1) V0 sopra una quota massima e budget enorme → il ruolo non scende; V0 con 32 terre e
   L_rec 38,5 → la proposta può restare a 32 terre.
 - (O2) A parità di prezzo una base batte una terra non base tappata monocolore senza ruoli forti.
+- (O6) Budget enorme, V0 con sole base: Evolving Wilds, Terramorphic Expanse, Exotic Orchard e le duali
+  tappate senza ruolo non sostituiscono base; una shock/check land sì (se ammessa da max_changes).
+- (O6) Liesa `--budget 150`: base tolte ≤ terre non base aggiunte con `v_land ≥ base + 0.5`;
+  Consistency della proposta ≥ Consistency di V0 − 1.
 - (O4) Nessuna coppia del report abbina carte senza un ruolo condiviso ≥ 0.5.
 - (O5) Liesa, `--budget 150`: nessuna uscita sotto 1 € motivata solo da quota/terre; documentare
   in `docs/OPEN_QUESTIONS.md` le uscite e i pilastri prima/dopo.
