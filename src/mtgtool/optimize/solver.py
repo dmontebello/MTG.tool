@@ -160,7 +160,7 @@ def _solve_ortools(model: MipModel, time_limit_s: float, seed: int) -> MipSoluti
         raise ValueError("the OR-Tools backend needs integer variables only")
     cp = cp_model.CpModel()
     xs = [
-        cp.NewIntVar(round(model.lb[i]), round(model.ub[i]), model.var_names[i])
+        cp.new_int_var(round(model.lb[i]), round(model.ub[i]), model.var_names[i])
         for i in range(len(model.var_names))
     ]
     for idx, coef, lo, hi in model.rows:
@@ -168,10 +168,10 @@ def _solve_ortools(model: MipModel, time_limit_s: float, seed: int) -> MipSoluti
             raise ValueError("the OR-Tools backend needs integer coefficients")
         expr = sum(round(c) * xs[i] for i, c in zip(idx, coef, strict=True))
         if lo != -INF:
-            cp.Add(expr >= math.ceil(lo))
+            cp.add(expr >= math.ceil(lo))
         if hi != INF:
-            cp.Add(expr <= math.floor(hi))
-    cp.Maximize(sum(round(c) * xs[i] for i, c in enumerate(model.obj) if c))
+            cp.add(expr <= math.floor(hi))
+    cp.maximize(sum(round(c) * xs[i] for i, c in enumerate(model.obj) if c))
     solver = cp_model.CpSolver()
     solver.parameters.max_deterministic_time = float(time_limit_s)
     solver.parameters.max_time_in_seconds = float(time_limit_s) * OR_TOOLS_DET_TIME_FACTOR
@@ -179,7 +179,7 @@ def _solve_ortools(model: MipModel, time_limit_s: float, seed: int) -> MipSoluti
     solver.parameters.interleave_search = True
     solver.parameters.random_seed = seed % MAX_SEED
     started = time.perf_counter()
-    status = solver.Solve(cp)
+    status = solver.solve(cp)
     elapsed = time.perf_counter() - started
     if status == cp_model.OPTIMAL:
         label = OPTIMAL
@@ -190,5 +190,5 @@ def _solve_ortools(model: MipModel, time_limit_s: float, seed: int) -> MipSoluti
     else:
         return MipSolution(UNKNOWN, 0.0, [], elapsed)
     return MipSolution(
-        label, solver.ObjectiveValue(), [float(solver.Value(v)) for v in xs], elapsed
+        label, solver.objective_value, [float(solver.value(v)) for v in xs], elapsed
     )

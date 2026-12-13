@@ -25,23 +25,11 @@ def test_hypergeometric() -> None:
     assert sat(6, 6) == pytest.approx(1 - exp(-1), abs=1e-12)
 
 
-@pytest.mark.parametrize(
-    "recommendation",
-    [
-        38.0,
-        pytest.param(
-            38.01,
-            marks=pytest.mark.xfail(
-                strict=True, reason="OPEN_QUESTIONS.md (08 §2, F2): §04 requires one decimal"
-            ),
-        ),
-    ],
-)
-def test_lands_and_castability(liesa: Session, recommendation: float) -> None:
+def test_lands_and_castability(liesa: Session) -> None:
     entries = decks.load_deck(liesa, "liesa").entries
     ring = next(e for e in entries if e.card.name == "Sol Ring")
     cfg = liesa.cfg.metrics
-    assert compute_lands([replace(ring, qty=10)], 3, cfg).l_rec == pytest.approx(recommendation)
+    assert compute_lands([replace(ring, qty=10)], 3, cfg).l_rec == 38.0
     assert card_castability(replace(ring.card, cmc=2, mana_cost="{W}{W}"), {}, 37, cfg) == 0
     assert card_castability(replace(ring.card, cmc=0, mana_cost="{0}"), {}, 37, cfg) == 1
     tower = next(e for e in entries if e.card.name == "Command Tower")
