@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import sqlite3
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -82,6 +83,42 @@ def role_part(entry: DeckEntry, castability: float, opt: Opt) -> float:
     )
 
 
+_CONDITIONAL_TAPPED_RE = re.compile(r"\bunless\b|you may pay \d+ life|if you don't")
+
+
+def enters_tapped_always(entry: DeckEntry) -> bool:
+    """Enters tapped with no way around it (check/fast/shock/battle lands do not count)."""
+    if entry.feature("enters_tapped") <= 0:
+        return False
+    return not _CONDITIONAL_TAPPED_RE.search(entry.card.oracle_text.lower())
+
+
+def land_value(
+    entry: DeckEntry,
+    *,
+    identity: Sequence[str],
+    edhrec: tuple[float, float] | None,
+    opt: Opt,
+) -> float:
+    """``v_land`` of docs/06 §3: base + fixing − tapped + strong roles + EDHREC (no theme)."""
+    land = opt.land
+    produced = {c for c in entry.card.produced_mana if c in identity}
+    inclusion, synergy = edhrec if edhrec else (0.0, 0.0)
+    role_bonus = sum(
+        opt.role_weight.get(r, opt.role_weight["default"]) * i
+        for r, i in entry.roles.items()
+        if r != str(Role.LAND) and i >= land.role_min
+    )
+    return (
+        land.base
+        + land.w_fix * max(0, len(produced) - 1)
+        - land.w_tapped * (1.0 if enters_tapped_always(entry) else 0.0)
+        + role_bonus
+        + opt.w_incl * inclusion
+        + opt.w_syn * max(0.0, synergy)
+    )
+
+
 def card_value(
     entry: DeckEntry,
     *,
@@ -90,10 +127,14 @@ def card_value(
     on_theme: bool,
     syn_card: float,
     opt: Opt,
+    identity: Sequence[str] = (),
 ) -> float:
-    """Linear value ``v_c`` of a card in the context of V0 (docs/06 §3). Basic lands are 0."""
-    if entry.card.is_basic:
-        return 0.0
+    """Linear value ``v_c`` of a card in the context of V0 (docs/06 §3).
+
+    Lands (basic ones too) use :func:`land_value`, not the spell formula.
+    """
+    if entry.card.is_land:
+        return land_value(entry, identity=identity, edhrec=edhrec, opt=opt)
     inclusion, synergy = edhrec if edhrec else (0.0, 0.0)
     return (
         role_part(entry, castability, opt)
@@ -214,6 +255,7 @@ def build_pool(
             on_theme=on_theme,
             syn_card=sat(raw, cfg.metrics.syn_k),
             opt=opt,
+            identity=identity,
         )
         candidates.append(
             Candidate(

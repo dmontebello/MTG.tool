@@ -101,6 +101,19 @@ P2. **P2** `packaging/wix/Package.wxs` + `packaging/build.ps1`; MSI x64 e ARM64 
 P3. **P3** GitHub Actions `release.yml` su tag `v*`.
 P4. **P4** prova reale sul PC dell'utente: installazione, primo avvio, aggiornamento con dati mantenuti, disinstallazione.
 
+## Fase O — Qualità dell'ottimizzatore (rev. 2026-12-13; da `fix-optimizer-budget-notes` e P4(g))
+Branch `phase-o-optimizer` da main. Riferimenti: doc 06 §3–§7, doc 03 §2.1c, voci "analisi budget 150 €"
+in OPEN_QUESTIONS.
+O0. **O0** pulizia: integrare nel branch le note di `origin/fix-optimizer-budget-notes` (merge, conflitto
+    in OPEN_QUESTIONS = tenere entrambe le parti); `.claude/` in `.gitignore`; `build.ps1`: togliere
+    `-Version` (la versione viene SOLO da `pyproject.toml`, così MSI ed exe non divergono).
+O1. **O1** quote e finestra terre "non peggiorare" simmetriche (doc 06 §4 (5)(6)).
+O2. **O2** valore delle terre `v_land` (doc 06 §3) + chiavi `[opt.land]` in `default.toml`.
+O3. **O3** guardia mana condizionato (doc 03 §2.1c) + golden.
+O4. **O4** report proposta con abbinamento indicativo e motivi (doc 06 §6), CLI e GUI.
+O5. **O5** verifica su Liesa: `optimize --budget 150` e `--budget 300` prima/dopo (uscite, entrate,
+    terre, pilastri, power, tempi) in `docs/OPEN_QUESTIONS.md`; test di doc 06 §7; pytest/mypy/ruff puliti.
+
 ## Fase G — Extra
 36. ~~**G1** Web UI locale~~ — annullato (2026-12-12): sostituito dalla GUI desktop (fase U).
 37. **G2** `tools/calibrate.py` (doc 04 §15) + taratura su 15+ mazzi.

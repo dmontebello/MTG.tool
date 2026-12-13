@@ -336,6 +336,16 @@ class Sim:
 
 
 @dataclass(frozen=True, slots=True)
+class OptLand:
+    """``v_land`` of docs/06 §3: value of a land in the optimizer (basic lands included)."""
+
+    base: float
+    w_fix: float
+    w_tapped: float
+    role_min: float
+
+
+@dataclass(frozen=True, slots=True)
 class Opt:
     min_inclusion: float
     per_role_extra: int
@@ -365,6 +375,7 @@ class Opt:
     theme_min_inclusion: float
     role_weight: dict[str, float]
     quota: dict[str, tuple[float, float]]
+    land: OptLand
 
 
 @dataclass(frozen=True, slots=True)

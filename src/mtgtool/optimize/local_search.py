@@ -23,6 +23,7 @@ from mtgtool.optimize.model import (
     Settings,
     _coefficient,
     _quota_roles,
+    land_window,
     quota_bounds,
     recommended_minimums,
 )
@@ -193,7 +194,8 @@ class Evaluator:
             return False
         lands = sum(sel.basics.values()) + sum(1 for e in cards if e.card.is_land)
         l_rec = self.base_report.base.lands.l_rec  # (5): same window as the model
-        if not math.floor(l_rec) - 1 <= lands <= math.ceil(l_rec) + 1:
+        low, high = land_window(l_rec, self.base_entries, settings.lands)
+        if not low <= lands <= high:
             return False
         for color, need in self.minimums.items():  # (8)
             total = SCALE * sel.basics.get(color, 0) + sum(

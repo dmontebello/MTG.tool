@@ -68,6 +68,18 @@ Clay-Fired Bricks): contarle come TUTOR gonfia Consistency e fa proporre all'ott
 Test manuali: The Birth of Meletis, Clay-Fired Bricks, Land Tax, Knight of the White Orchid NON TUTOR;
 Demonic Tutor, Vampiric Tutor, Enlightened Tutor TUTOR.
 
+### 2.1c Guardia sul mana condizionato (rev. 2026-12-13, O3)
+
+Colossal Plow (Veicolo, crew 6: "Whenever this Vehicle attacks, add {W}{W}{W}") risultava FAST_MANA 1.0
+(regex) + RAMP_ROCK 1.0 (otag) ed era la carta nuova con v più alto. Regola, dopo regex e otag:
+una carta perde FAST_MANA, RAMP_ROCK e RAMP_DORK (qualunque sorgente) se OGNI frase `add {…}` /
+`add (one|two|three|x) mana` del testo sta in un'abilità innescata da `attacks`, `blocks`,
+`deals (combat )?damage`, `becomes tapped` oppure in un'abilità di un Veicolo che richiede crew.
+Restano validi: abilità `{T}: Add`, mana all'ETB, al mantenimento, rituali (istantanei/stregonerie).
+Le regex stanno in `[mana_guard]` di `roles_rules.toml`. Test: Colossal Plow NON FAST_MANA/RAMP_ROCK;
+Sol Ring, Arcane Signet, Birds of Paradise, Dark Ritual invariati. Rieseguire `classify` e
+`tests/golden` (rigenerare il golden se cambia, spiegando il diff nella PR).
+
 ### 2.2 Mappa otag → ruolo
 
 ```toml

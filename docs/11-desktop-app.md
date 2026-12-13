@@ -3,7 +3,7 @@
 Rev. 2026-12-12 — decisione dell'utente: MTGtool è un'**app desktop locale** (niente web-app) distribuita
 con **installer .msi**, in due versioni che condividono lo stesso motore:
 - **CLI** `mtgtool.exe` (come oggi);
-- **GUI** `MTGtool.exe` per vedere e lavorare i mazzi, le versioni, grafici, statistiche e simulazioni live.
+- **GUI** `MTGtoolGUI.exe` (rev. 2026-12-13: NTFS non distingue maiuscole, `MTGtool.exe` coinciderebbe con `mtgtool.exe`) per vedere e lavorare i mazzi, le versioni, grafici, statistiche e simulazioni live.
 
 Questo documento **sostituisce doc 10** (WSL): il tool gira **nativo su Windows** (x64 e ARM64).
 
@@ -179,11 +179,16 @@ niente `clip.exe`) e salva file `.txt`.
 
 ### 7.1 PyInstaller (`packaging/mtgtool.spec`)
 - Due `Analysis`: CLI (`src/mtgtool/__main__.py`) e GUI (`src/mtgtool/gui/__main__.py`); un solo
-  `COLLECT` → `dist/MTGtool/` con `mtgtool.exe` (console) e `MTGtool.exe` (windowed, icona).
+  `COLLECT` → `dist/MTGtool/` con `mtgtool.exe` (console) e `MTGtoolGUI.exe` (windowed, icona).
 - Dati inclusi: `config/*.toml`, `config/game_changers.txt`, `src/mtgtool/db/schema.sql`,
   `src/mtgtool/db/migrations/*.sql`, `src/mtgtool/gui/assets/*`.
 - Il codice risolve i file del pacchetto con `importlib.resources` / `sys._MEIPASS`, mai con percorsi
   relativi alla cartella corrente.
+- **multiprocessing**: `services/compute.py` usa processi figli con contesto `spawn`. In un eseguibile
+  PyInstaller è obbligatorio chiamare `multiprocessing.freeze_support()` come **prima istruzione** dentro
+  `if __name__ == "__main__":` sia in `gui/__main__.py` sia nel `__main__` della CLI, altrimenti ogni
+  processo figlio riapre la GUI. Test di accettazione P: avviare la simulazione e l'ottimizzatore dall'exe
+  e verificare con Task Manager che non compaiano finestre o processi `MTGtoolGUI.exe` in più dopo la fine.
 - Versione file Windows (VSVersionInfo) = `project.version` di `pyproject.toml`.
 
 ### 7.2 WiX (`packaging/wix/Package.wxs`)
@@ -191,7 +196,7 @@ niente `clip.exe`) e salva file `.txt`.
   `UpgradeCode` = GUID fisso generato una volta e scritto nel file (MAI cambiarlo), `MajorUpgrade`
   con messaggio di downgrade.
 - Cartella `LocalAppDataFolder\Programs\MTGtool`; file da `dist\MTGtool\**` (elemento `Files` di WiX ≥ 5).
-- Collegamento nel menu Start "MTGtool" → `MTGtool.exe`; collegamento sul desktop opzionale (feature).
+- Collegamento nel menu Start "MTGtool" → `MTGtoolGUI.exe`; collegamento sul desktop opzionale (feature).
 - Variabile `PATH` utente: aggiunta della cartella di installazione (per `mtgtool` da terminale).
 - Disinstallazione: rimuove il programma, **non** i dati in `%LOCALAPPDATA%\MTGtool` (scriverlo nel README).
 - Comando: `wix build packaging/wix/Package.wxs -arch x64|arm64 -d Version=<v> -o dist/MTGtool-<v>-<arch>.msi`.

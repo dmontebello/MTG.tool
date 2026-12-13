@@ -44,6 +44,7 @@ class Settings:
     keep_theme: bool = True
     max_bracket: int | None = None
     allow_break_combo: bool = False
+    lands: int | None = None  # --lands N: force exactly N lands (L_min = L_max = N)
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,15 +83,42 @@ def recommended_minimums(entries: Sequence[DeckEntry], report: FullReport) -> di
 
 
 def quota_bounds(cfg: Config, entries: Sequence[DeckEntry]) -> dict[str, tuple[int, int]]:
-    """Quota ``(min, max)`` on ``Σ round(10·int)``; a V0 below its minimum may not get worse."""
+    """Quota ``(min, max)`` on ``Σ round(10·int)`` (docs/06 §4 (6)), "do not get worse" both ways.
+
+    A V0 below its minimum may not get worse (``min(q_min, V0)``); a V0 above its maximum may not
+    grow, but is not forced to shrink either (``max(q_max, V0)``).
+    """
     bounds: dict[str, tuple[int, int]] = {}
     for key, (low, high) in cfg.opt.quota.items():
         roles = _quota_roles(key)
         base = sum(
             e.qty * _coefficient(e, roles) for e in main_entries(entries) if not e.card.is_basic
         )
-        bounds[key] = (min(round(SCALE * low), base), round(SCALE * high))
+        bounds[key] = (min(round(SCALE * low), base), max(round(SCALE * high), base))
     return bounds
+
+
+def over_quota_roles(cfg: Config, entries: Sequence[DeckEntry]) -> frozenset[str]:
+    """Roles of the quotas whose configured maximum V0 already exceeds (for the report reasons)."""
+    over: set[str] = set()
+    for key, (_low, high) in cfg.opt.quota.items():
+        roles = _quota_roles(key)
+        base = sum(
+            e.qty * _coefficient(e, roles) for e in main_entries(entries) if not e.card.is_basic
+        )
+        if base > round(SCALE * high):
+            over.update(str(r) for r in roles)
+    return frozenset(over)
+
+
+def land_window(
+    l_rec: float, entries: Sequence[DeckEntry], forced: int | None = None
+) -> tuple[int, int]:
+    """Allowed land count ``(L_min, L_max)`` (docs/06 §4 (5)); V0's own count is always allowed."""
+    if forced is not None:
+        return forced, forced
+    l0 = sum(e.qty for e in main_entries(entries) if e.card.is_land)
+    return min(l0, math.floor(l_rec) - 1), max(l0, math.ceil(l_rec) + 1)
 
 
 def _build_and_solve(
@@ -131,7 +159,7 @@ def _build_and_solve(
     l_rec = report.base.lands.l_rec  # (5)
     land_terms = {x[c.oracle_id]: 1.0 for c in cands if c.entry.card.is_land}
     land_terms.update(dict.fromkeys(y.values(), 1.0))
-    model.add_row(land_terms, math.floor(l_rec) - 1, math.ceil(l_rec) + 1)
+    model.add_row(land_terms, *land_window(l_rec, entries, settings.lands))
     if "quotas" in active:  # (6)
         for key, (low, high) in quota_bounds(cfg, entries).items():
             roles = _quota_roles(key)
@@ -171,6 +199,8 @@ def _build_and_solve(
         obj = {x[c.oracle_id]: float(round(VALUE_SCALE * c.value)) for c in cands}
         for o in base_ids:
             obj[x[o]] += opt.change_penalty
+        # a basic land is worth opt.land.base (docs/06 §3): a non-basic must beat it to enter
+        obj.update({y[b.color]: float(round(VALUE_SCALE * opt.land.base)) for b in pool.basics})
         obj.update(dict.fromkeys(kept, float(opt.w_combo_kept)))
         model.set_objective(obj)
         offset = -float(opt.change_penalty * len(base_ids))

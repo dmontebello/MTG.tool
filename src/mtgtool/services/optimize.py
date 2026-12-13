@@ -57,6 +57,7 @@ def optimize(
     from_version: int | None = None,
     max_bracket: int | None = None,
     allow_break_combo: bool = False,
+    lands: int | None = None,
     progress: ProgressFn = no_progress,
     cancel: CancelToken | None = None,
 ) -> OptimizeOutcome:
@@ -69,6 +70,7 @@ def optimize(
         keep_theme=keep_theme,
         max_bracket=max_bracket,
         allow_break_combo=allow_break_combo,
+        lands=lands,
     )
 
     def say(message: str) -> None:

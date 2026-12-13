@@ -61,6 +61,17 @@ class TutorGuard:
 
 
 @dataclass(frozen=True, slots=True)
+class ManaGuard:
+    """Detects mana that is only added under a condition (docs/03 §2.1c)."""
+
+    add: re.Pattern[str]
+    conditional: re.Pattern[str]
+    vehicle_type: str
+    vehicle_crew: re.Pattern[str]
+    tap_ability: re.Pattern[str]
+
+
+@dataclass(frozen=True, slots=True)
 class Rules:
     roles: tuple[RoleRule, ...]
     mechanics: tuple[MechanicRule, ...]
@@ -68,6 +79,7 @@ class Rules:
     finisher_text: tuple[re.Pattern[str], ...]
     otag_to_role: dict[str, str]
     tutor_guard: TutorGuard | None = None
+    mana_guard: ManaGuard | None = None
 
 
 def _compile(pattern: str, where: str) -> re.Pattern[str]:
@@ -131,7 +143,19 @@ def load_rules(path: Path) -> Rules:
         if guard_raw
         else None
     )
-    return Rules(roles, tuple(mechanics), triggers, finisher, otag_to_role, guard)
+    mana_raw = raw.get("mana_guard")
+    mana_guard = (
+        ManaGuard(
+            _compile(mana_raw["add"], "mana_guard.add"),
+            _compile(mana_raw["conditional"], "mana_guard.conditional"),
+            str(mana_raw["vehicle_type"]),
+            _compile(mana_raw["vehicle_crew"], "mana_guard.vehicle_crew"),
+            _compile(mana_raw["tap_ability"], "mana_guard.tap_ability"),
+        )
+        if mana_raw
+        else None
+    )
+    return Rules(roles, tuple(mechanics), triggers, finisher, otag_to_role, guard, mana_guard)
 
 
 def load_overrides(path: Path) -> dict[str, Override]:

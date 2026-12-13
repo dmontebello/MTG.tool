@@ -11,7 +11,7 @@ from collections.abc import Collection
 from dataclasses import dataclass, field
 
 from mtgtool.classify import features as feat
-from mtgtool.classify.rules import Override, RoleRule, Rules, TutorGuard
+from mtgtool.classify.rules import ManaGuard, Override, RoleRule, Rules, TutorGuard
 from mtgtool.config import Classify
 from mtgtool.domain.models import Card, Role
 
@@ -133,6 +133,23 @@ def searches_only_lands(text: str, guard: TutorGuard | None) -> bool:
     return bool(objects) and all(guard.land_object.fullmatch(o) for o in objects)
 
 
+def only_conditional_mana(card: Card, text: str, guard: ManaGuard | None) -> bool:
+    """True if EVERY mana-adding effect needs an attack/block/damage/tap (docs/03 §2.1c).
+
+    ``{T}: Add``, ETB mana, upkeep mana and rituals are not conditional, so they never match.
+    """
+    if guard is None:
+        return False
+    lines = [line for line in text.split("\n") if guard.add.search(line)]
+    if not lines:
+        return False
+    crewed = guard.vehicle_type in card.type_line and bool(guard.vehicle_crew.search(text))
+    return all(
+        guard.conditional.search(line) or (crewed and not guard.tap_ability.search(line))
+        for line in lines
+    )
+
+
 def excluded_by_rules(role: str, text: str, type_line: str, rules: Rules) -> bool:
     """A regex rule of ``role`` matches only in the form its own ``exclude_match`` rules out."""
     for rule in rules.roles:
@@ -247,6 +264,11 @@ def assign_roles(
         else:
             put(role, max(b for b, _ in pairs), source)
 
+    conditional_mana = only_conditional_mana(card, text, rules.mana_guard)
+    if conditional_mana:  # docs/03 §2.1c: mana only when attacking is not ramp
+        for role in (Role.FAST_MANA, Role.RAMP_ROCK, Role.RAMP_DORK):
+            result.roles.pop(str(role), None)
+
     if str(Role.TUTOR) in result.roles and searches_only_lands(text, rules.tutor_guard):
         del result.roles[str(Role.TUTOR)]  # fetching only lands is ramp, not a tutor
         result.features.pop("tutor_scope", None)
@@ -275,7 +297,12 @@ def assign_roles(
 
     # ---- FAST_MANA (docs/03 §3.1): usable mana on the turn it enters; lands excluded
     net = result.features.get("mana_net_first_turn", 0.0)
-    if not card.is_land and produced >= 1 and (net >= cfg.fast_mana_net_min or cmc == 0):
+    if (
+        not card.is_land
+        and not conditional_mana
+        and produced >= 1
+        and (net >= cfg.fast_mana_net_min or cmc == 0)
+    ):
         put(Role.FAST_MANA, cfg.fast_mana_intensity)
 
     _assign_finisher(card, text, cfg, rules, result)

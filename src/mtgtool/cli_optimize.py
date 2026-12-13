@@ -29,6 +29,10 @@ def _eur(cents: int) -> str:
     return f"{cents / 100:.2f} €".replace(".", ",")
 
 
+def _qty_name(qty: int, name: str | None) -> str:
+    return f"{qty}× {name}" if qty > 1 else (name or "")
+
+
 def _render_proposal(name: str, result: OptimizeResult, profile_label: str) -> None:
     saving = result.base_cost_cents - result.spent_cents
     out.print(
@@ -37,20 +41,40 @@ def _render_proposal(name: str, result: OptimizeResult, profile_label: str) -> N
         f"risparmio {_eur(saving)})"
     )
     out.print(f"Prezzi: {escape(profile_label)}")
-    table = Table()
-    for col in ("Esce", "", "Entra", "", "Motivo"):
-        table.add_column(col, justify="right" if col == "" else "left")
-    for c in result.changes:
-        left = f"{c.out_qty}× {c.out_name}" if c.out_qty > 1 else (c.out_name or "")
-        right = f"{c.in_qty}× {c.in_name}" if c.in_qty > 1 else (c.in_name or "")
-        table.add_row(
-            left,
-            _eur(c.out_cents * max(c.out_qty, 1)) if c.out_name else "",
-            right,
-            _eur(c.in_cents * max(c.in_qty, 1)) if c.in_name else "",
-            c.reason,
-        )
-    out.print(table)
+    paired = [c for c in result.changes if c.out_name and c.in_name]
+    only_out = [c for c in result.changes if c.out_name and not c.in_name]
+    only_in = [c for c in result.changes if c.in_name and not c.out_name]
+    if paired:
+        table = Table(title="Esce / Entra (abbinamento indicativo)")
+        for col in ("Esce", "", "Entra", "", "Motivo"):
+            table.add_column(col, justify="right" if col == "" else "left")
+        for c in paired:
+            table.add_row(
+                _qty_name(c.out_qty, c.out_name),
+                _eur(c.out_cents * max(c.out_qty, 1)),
+                _qty_name(c.in_qty, c.in_name),
+                _eur(c.in_cents * max(c.in_qty, 1)),
+                c.reason,
+            )
+        out.print(table)
+    if only_out:
+        table = Table(title="Altre uscite")
+        for col in ("Esce", "", "Motivo"):
+            table.add_column(col, justify="right" if col == "" else "left")
+        for c in only_out:
+            table.add_row(
+                _qty_name(c.out_qty, c.out_name), _eur(c.out_cents * max(c.out_qty, 1)), c.reason
+            )
+        out.print(table)
+    if only_in:
+        table = Table(title="Altre entrate")
+        for col in ("Entra", "", "Motivo"):
+            table.add_column(col, justify="right" if col == "" else "left")
+        for c in only_in:
+            table.add_row(
+                _qty_name(c.in_qty, c.in_name), _eur(c.in_cents * max(c.in_qty, 1)), c.reason
+            )
+        out.print(table)
     relaxed = ", ".join(result.relaxed) if result.relaxed else "nessuno"
     out.print(f"Vincoli rilassati: {relaxed}")
     out.print(f"Cambi: {result.cards_out} carte uscite (massimo {result.max_changes_used})")
@@ -96,6 +120,9 @@ def register(app: typer.Typer, deck_app: typer.Typer) -> None:
                 help="Allow losing every small combo of the deck (bonus only).",
             ),
         ] = False,
+        lands: Annotated[
+            int | None, typer.Option("--lands", help="Force exactly this many lands.")
+        ] = None,
         apply: Annotated[
             bool, typer.Option("--apply", help="Save the proposal as a version.")
         ] = False,
@@ -113,6 +140,7 @@ def register(app: typer.Typer, deck_app: typer.Typer) -> None:
             from_version=from_version,
             max_bracket=max_bracket,
             allow_break_combo=allow_break_combo,
+            lands=lands,
             progress=progress_printer,
         )
         result, cfg = outcome.result, session.cfg

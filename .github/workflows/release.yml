@@ -4,6 +4,9 @@
 # Limited"): `windows-latest` = x64; `windows-11-arm` = Windows ARM64. NOTE: the standard hosted
 # `windows-11-arm` runner is free only for PUBLIC repositories; on a private repository it needs a
 # larger runner created with the "Windows 11 Desktop (arm64)" image and its own label.
+# The arm64 job runs ONLY when the repository variable ARM64_RUNNER is set (Settings > Secrets and
+# variables > Actions > Variables); its value is used as `runs-on` (e.g. `windows-11-arm`, or the
+# label of a larger runner). Without it only the x64 MSI is built and released.
 name: release
 
 on:
@@ -14,15 +17,25 @@ permissions:
   contents: write  # attach the MSI files to the GitHub release
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - id: m
+        shell: bash
+        env:
+          ARM64_RUNNER: ${{ vars.ARM64_RUNNER }}
+        run: |
+          m='{"include":[{"arch":"x64","runner":"windows-latest"}'
+          if [ -n "$ARM64_RUNNER" ]; then m="$m"',{"arch":"arm64","runner":"'"$ARM64_RUNNER"'"}'; fi
+          echo "matrix=$m]}" >> "$GITHUB_OUTPUT"
+
   msi:
+    needs: plan
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - arch: x64
-            runner: windows-latest
-          - arch: arm64
-            runner: windows-11-arm
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4

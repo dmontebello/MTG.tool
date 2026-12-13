@@ -42,7 +42,21 @@ v_c = role_part + edh_part + theme_part + syn_part + gc_part
 ```
 
 `role_weight` default: FAST_MANA 3, TUTOR 2, DRAW 1.5, RAMP_* 1.5, REMOVAL 1.5,
-BOARD_WIPE 1.5, COUNTER 1, PROTECTION 1, FINISHER 2, DRAIN 1.5, altri 0.5. Terre base: v = 0.
+BOARD_WIPE 1.5, COUNTER 1, PROTECTION 1, FINISHER 2, DRAIN 1.5, altri 0.5.
+
+**Terre (rev. 2026-12-13, O2).** Le terre NON usano la formula sopra: le "gain 1 life" (Blighted Steppe,
+terre tematiche di set) risultavano on-theme per LIFEGAIN e battevano sempre le base (v = 0), così il
+modello sceglieva terre tappate qualunque. Per ogni terra (base comprese):
+```
+v_land(c) = ⟨opt.land.base=1.0⟩
+          + ⟨opt.land.w_fix=0.8⟩ × max(0, n_colori_prodotti_in_I(c) − 1)
+          − ⟨opt.land.w_tapped=0.6⟩ × enters_tapped(c)            # 0 se entra stappata a condizione (check/fast/shock)
+          + Σ_{r ≠ LAND, int(c,r) ≥ ⟨opt.land.role_min=0.6⟩} ⟨opt.role_weight[r]⟩ × int(c,r)
+          + edh_part(c)
+```
+Niente `theme_part` né `syn_part` per le terre. Una terra con un ruolo forte (es. Urborg, Cabal
+Coffers, Bojuka Bog) resta preferibile; una base vale `opt.land.base`, quindi una non base tappata e
+monocolore vale MENO di una base.
 
 ## 4. Modello (optimize/model.py)
 
@@ -64,13 +78,18 @@ Vincoli:
 (3) x_c = 1 per c ∈ locked;  x_c = 0 per c ∈ banned_user
 (4) Σ_{c ∈ V0 non base} (1 − x_c) ≤ max_changes            # stabilità
 (5) Terre: L_min ≤ Σ_{c LAND} x_c + Σ y_b ≤ L_max
-        con L_min = floor(L_rec_V0) − 1, L_max = ceil(L_rec_V0) + 1
+        con L_min = min(L0, floor(L_rec_V0) − 1), L_max = max(L0, ceil(L_rec_V0) + 1),
+        L0 = terre di V0 (rev. 2026-12-13, O1: "non peggiorare", come le quote; prima la finestra
+        37–40 obbligava a +5 terre un mazzo a 32 terre e molto ramp). `--lands N` forza L_min = L_max = N.
 (6) Quote per ruolo r con quota (q_min_r, q_max_r) in [opt.quota.<ROLE>]:
         q_min_r ≤ Σ_c round(10 × int(c,r)) x_c / 10 ≤ q_max_r
     (implementare moltiplicando per 10: Σ round(10·int) x_c ≥ 10·q_min)
     default: RAMP_* totale [10, 16], DRAW [8, 15], REMOVAL [6, 12], BOARD_WIPE [2, 5],
              TUTOR [0, 10], PROTECTION [2, 8], FINISHER [2, 8]
-    se V0 è già sotto la quota minima, usare q_min = min(q_min, valore V0) (non peggiorare)
+    se V0 è già sotto la quota minima, usare q_min = min(q_min, valore V0) (non peggiorare);
+    simmetrico (rev. 2026-12-13, O1): se V0 è già sopra la quota massima, q_max = max(q_max, valore V0).
+    Le quote massime servono a non AUMENTARE un ruolo oltre il sensato, non a obbligare a tagliare
+    (con FINISHER [2, 8] e V0 = 10,6 il modello toglieva 4 drain da pochi centesimi senza motivo).
 (7) Tema (se --keep-theme): Σ_{c on theme} x_c ≥ ⌈⟨opt.theme_keep=0.9⟩ × n_on_theme(V0)⌉
 (8) Fonti colore: per ogni colore col ∈ I:
         Σ_{c land/rock con col} round(10·w_src(c)) x_c + Σ_{b di col} 10·y_b ≥ 10 × src_min(col)
@@ -136,7 +155,15 @@ Vincoli rilassati: nessuno
 ```
 
 "Motivo" = ruolo condiviso con intensità maggiore tra `out` e `in` + differenza di prezzo; se la
-carta entra per tema: "tema <θ>". La proposta si salva in tabella temporanea `proposal`
+carta entra per tema: "tema <θ>".
+
+Rev. 2026-12-13 (O4): le uscite e le entrate sono una scelta d'insieme del solver, non sostituzioni
+1:1. Il report (CLI e GUI) affianca `out`/`in` SOLO se condividono un ruolo con intensità ≥ 0.5 in
+entrambe (abbinamento greedy per intensità, poi prezzo); le carte rimaste vanno in due elenchi separati
+"Altre uscite" / "Altre entrate", ognuna con il motivo proprio:
+- uscita: `budget` (prezzo > quota media disponibile), `quota <ruolo>`, `terre`, `valore basso (v=…)`;
+- entrata: ruolo principale, `tema <θ>`, `terre`, `fonti <colore>`.
+Intestazione della tabella: "Esce / Entra (abbinamento indicativo)". La proposta si salva in tabella temporanea `proposal`
 (stessa struttura di deck_version_card + JSON del report) fino ad accept/discard.
 
 ## 7. Test obbligatori
@@ -146,3 +173,9 @@ carta entra per tema: "tema <θ>". La proposta si salva in tabella temporanea `p
 - Tutte le soluzioni rispettano (1) 99 carte, singleton (x binario), identità colore.
 - Con `--keep-theme`, #carte on-theme ≥ 90% di V0.
 - Determinismo: stesso input e seed → stessa proposta.
+- (O1) V0 sopra una quota massima e budget enorme → il ruolo non scende; V0 con 32 terre e
+  L_rec 38,5 → la proposta può restare a 32 terre.
+- (O2) A parità di prezzo una base batte una terra non base tappata monocolore senza ruoli forti.
+- (O4) Nessuna coppia del report abbina carte senza un ruolo condiviso ≥ 0.5.
+- (O5) Liesa, `--budget 150`: nessuna uscita sotto 1 € motivata solo da quota/terre; documentare
+  in `docs/OPEN_QUESTIONS.md` le uscite e i pilastri prima/dopo.

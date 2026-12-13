@@ -159,10 +159,19 @@ class Optimize(DeckPage):
         self.summary = QLabel()
         self.summary.setWordWrap(True)
         self.box.addWidget(self.summary)
+        self.box.addWidget(QLabel("Esce / Entra (abbinamento indicativo)"))
         self.swaps = Table("Esce", "Prezzo", "Entra", "Prezzo", "Motivo")
         self.swaps.setColumnWidth(0, 190)
         self.swaps.setColumnWidth(2, 190)
         self.box.addWidget(self.swaps, 2)
+        self.box.addWidget(QLabel("Altre uscite"))
+        self.leaving = Table("Esce", "Prezzo", "Motivo")
+        self.leaving.setColumnWidth(0, 190)
+        self.box.addWidget(self.leaving, 1)
+        self.box.addWidget(QLabel("Altre entrate"))
+        self.entering = Table("Entra", "Prezzo", "Motivo")
+        self.entering.setColumnWidth(0, 190)
+        self.box.addWidget(self.entering, 1)
         self.delta = DeltaTable()
         self.box.addWidget(self.delta, 1)
         self.apply_button = button("Applica come nuova versione…", self.accept)
@@ -179,6 +188,8 @@ class Optimize(DeckPage):
         if self.context != key:
             self.outcome = None
             self.swaps.fill([])
+            self.leaving.fill([])
+            self.entering.fill([])
             self.delta.fill([])
             self.summary.clear()
             self.context = key
@@ -224,13 +235,24 @@ class Optimize(DeckPage):
         self.outcome = r
         self.swaps.fill(
             (
-                f"{c.out_qty} × {c.out_name}" if c.out_name else "—",
+                f"{c.out_qty} × {c.out_name}",
                 eur(c.out_cents),
-                f"{c.in_qty} × {c.in_name}" if c.in_name else "—",
+                f"{c.in_qty} × {c.in_name}",
                 eur(c.in_cents),
                 c.reason,
             )
             for c in r.changes
+            if c.out_name and c.in_name
+        )
+        self.leaving.fill(
+            (f"{c.out_qty} × {c.out_name}", eur(c.out_cents), c.reason)
+            for c in r.changes
+            if c.out_name and not c.in_name
+        )
+        self.entering.fill(
+            (f"{c.in_qty} × {c.in_name}", eur(c.in_cents), c.reason)
+            for c in r.changes
+            if c.in_name and not c.out_name
         )
         self.delta.comparison(decks.Comparison(r.diff, r.names, r.old_stats, r.new_stats, r.deltas))
         self.summary.setText(
