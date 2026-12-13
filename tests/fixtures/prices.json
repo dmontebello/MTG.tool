@@ -1,0 +1,10 @@
+{
+  "default": 100,
+  "basic": 10,
+  "overrides": {
+    "Demonic Tutor": 2200,
+    "Imperial Seal": 1600,
+    "Vampiric Tutor": 2000,
+    "Sol Ring": 90
+  }
+}

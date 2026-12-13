@@ -227,7 +227,7 @@ def load_saved(
         "WHERE deck_id = ? AND version = ? AND algo_version = ?",
         (deck_id, version, algo),
     ).fetchone()
-    return json.loads(row[0]) if row else None
+    return dict(json.loads(row[0])) if row else None
 
 
 def ensure_stats(
@@ -246,4 +246,4 @@ def ensure_stats(
     result = analyze(conn, cfg, deck, loaded, simulate_games=simulated)
     stats = to_stats(result.report, result.entries)
     save_stats(conn, deck["deck_id"], loaded.meta.version, stats, result.report.sim)
-    return json.loads(json.dumps(stats_payload(stats, result.report.sim), default=str))
+    return dict(json.loads(json.dumps(stats_payload(stats, result.report.sim), default=str)))

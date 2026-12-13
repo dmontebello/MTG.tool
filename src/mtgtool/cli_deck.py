@@ -253,8 +253,8 @@ def render_comparison(
         out.print(f"[green]+ {qty} {names[oid]}[/green]", highlight=False)
     for oid, a, b in diff.qty_changed:
         out.print(f"[yellow]~ {names[oid]}: {a} → {b}[/yellow]", highlight=False)
-    for oid, a, b in diff.board_moved:
-        out.print(f"[yellow]~ {names[oid]}: {a} → {b}[/yellow]", highlight=False)
+    for oid, origin, destination in diff.board_moved:
+        out.print(f"[yellow]~ {names[oid]}: {origin} → {destination}[/yellow]", highlight=False)
     if diff.empty:
         out.print("no card changes")
     limits = cfg.report.thresholds

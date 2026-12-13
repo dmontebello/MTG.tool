@@ -235,7 +235,7 @@ class HttpClient:
             if retry_after:
                 with contextlib.suppress(ValueError):
                     delay = max(delay, float(retry_after))
-        return delay
+        return float(delay)
 
     def _send_with_retry(
         self,
@@ -296,7 +296,8 @@ class HttpClient:
                                 done += len(chunk)
                                 if on_progress:
                                     on_progress(done, total)
-                        return response.headers.get("etag")
+                        etag = response.headers.get("etag")
+                        return str(etag) if etag is not None else None
                     last = f"HTTP {response.status_code}"
                     if response.status_code not in RETRY_STATUSES:
                         raise HttpError(f"GET {url} failed: {last}")

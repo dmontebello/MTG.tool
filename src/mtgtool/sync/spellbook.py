@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-import ijson
+import ijson  # type: ignore[import-untyped]
 
 from mtgtool.config import Config
 from mtgtool.domain.models import Card, DeckCard
@@ -41,7 +41,7 @@ def iter_variants(path: Path) -> Iterator[dict[str, Any]]:
     with path.open("rb") as raw:
         gzipped = raw.read(2) == GZIP_MAGIC
     opener = gzip.open if gzipped else open
-    with opener(path, "rb") as fh:  # type: ignore[operator]
+    with opener(path, "rb") as fh:
         yield from ijson.items(fh, "variants.item", use_float=True)
 
 

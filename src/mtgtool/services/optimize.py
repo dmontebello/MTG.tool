@@ -15,7 +15,8 @@ from mtgtool.optimize.candidates import Pool, build_pool, load_user_exclude
 from mtgtool.optimize.local_search import Evaluator, Selection
 from mtgtool.optimize.model import OptimizerError, Settings
 from mtgtool.optimize.proposal import load_proposal, proposal_cards, set_status
-from mtgtool.optimize.run import OptimizeResult, optimize_deck
+from mtgtool.optimize.run import OptimizeResult as OptimizeResult
+from mtgtool.optimize.run import optimize_deck
 from mtgtool.services.decks import DeckVersion, load_deck, require_deck, store_stats
 from mtgtool.services.errors import ServiceError, UnknownRole
 from mtgtool.services.progress import CancelToken, ProgressFn, no_progress

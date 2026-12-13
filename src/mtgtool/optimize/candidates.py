@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import sqlite3
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -76,7 +77,9 @@ def role_part(entry: DeckEntry, castability: float, opt: Opt) -> float:
     """``Σ_r role_weight[r] × int(c,r) × castability^0.5`` (lands count with castability 1)."""
     cast = 1.0 if entry.card.is_land else castability
     default = opt.role_weight["default"]
-    return sum(opt.role_weight.get(r, default) * i * cast**0.5 for r, i in entry.roles.items())
+    return sum(
+        opt.role_weight.get(r, default) * i * math.sqrt(cast) for r, i in entry.roles.items()
+    )
 
 
 def card_value(
@@ -162,8 +165,12 @@ def build_pool(
             wanted.setdefault(r["oracle_id"], None)
     wanted.pop(commander.card.oracle_id, None)
 
-    prices = repo_prices.reference_prices(conn, cfg, list(wanted))
-    ids = [o for o in wanted if prices[o] is not None]
+    prices = {
+        oid: cents
+        for oid, cents in repo_prices.reference_prices(conn, cfg, list(wanted)).items()
+        if cents is not None
+    }
+    ids = [o for o in wanted if o in prices]
     entries = load_entries(conn, [DeckCard(o, 1, "main") for o in ids])
     sources = report.base.lands.sources
     mana_sources = report.base.castability.land_slots

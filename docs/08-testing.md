@@ -43,7 +43,9 @@ uno script `tools/make_fixture.py` dal bulk), che includono almeno:
 - `P_atleast`: confronto con valori calcolati a mano (es. K=37, N=99, n=10, k=3 → valore con 6 decimali
   calcolato in test con `math.comb` indipendente) e somma delle probabilità = 1.
 - `sat(k,k) = 1 − e^-1` con tolleranza 1e-12.
-- L_rec: avg_mv=3.0, cheap_ramp_draw=10 → 31.42 + 9.39 − 2.8 = 38.01.
+- L_rec: avg_mv=3.0, cheap_ramp_draw=10 → valore grezzo 31.42 + 9.39 − 2.8 = 38.01; il valore restituito
+  dalle metriche è arrotondato a 1 decimale (doc 04 §2) → **38.0**. Il test verifica 38.0 (rev. 2026-12-13,
+  risolve l'incoerenza tra doc 04 e doc 08: niente xfail).
 - Castabilità: carta {W}{W} con 0 fonti bianche → 0; carta incolore cmc 0 → 1.
 - Sinergia: Exquisite Blood + Sanguine Bond nel mazzo → s(i,j) > 0 per entrambe le direzioni.
 - Combo: Exquisite Blood + Sanguine Bond (se presente nel dump fixture) → two_card_combos = 1.

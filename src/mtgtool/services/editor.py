@@ -9,7 +9,8 @@ from mtgtool.decks.data import load_entries
 from mtgtool.decks.pipeline import simulation_deck
 from mtgtool.domain.models import Role
 from mtgtool.metrics.common import commander_identity
-from mtgtool.metrics.report import MetricDelta, sim_deltas
+from mtgtool.metrics.report import MetricDelta as MetricDelta
+from mtgtool.metrics.report import sim_deltas
 from mtgtool.services import decks, live, settings
 from mtgtool.services.progress import CancelToken, ProgressFn
 from mtgtool.services.session import Session

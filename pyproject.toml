@@ -35,6 +35,8 @@ dev = [
     { include-group = "desktop" },
     "pytest>=8",
     "pytest-cov>=5",
+    "pytest-qt>=4.4",
+    "respx>=0.21",
     "hypothesis>=6",
     "ruff>=0.5",
     "mypy>=1.10",
@@ -49,5 +51,7 @@ build-backend = "hatchling.build"
 packages = ["src/mtgtool"]
 
 [tool.pytest.ini_options]
+pythonpath = ["."]
+qt_api = "pyside6"
 testpaths = ["tests"]
 addopts = "-q"

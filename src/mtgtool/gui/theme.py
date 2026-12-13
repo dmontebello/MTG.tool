@@ -5,12 +5,13 @@ from PySide6.QtWidgets import QApplication, QLabel
 def heading(label: QLabel, size: int) -> None:
     font = QFont(label.font())
     font.setPointSize(size)
-    font.setWeight(QFont.DemiBold)
+    font.setWeight(QFont.Weight.DemiBold)
     label.setFont(font)
 
 
 def apply_theme(name: str) -> None:
     app = QApplication.instance()
+    assert isinstance(app, QApplication)
     previous = app.property("appliedTheme")
     if name == previous:
         return
@@ -25,16 +26,16 @@ def apply_theme(name: str) -> None:
     base = "#181e1f" if dark else "#ffffff"
     palette = QPalette()
     for role, value in (
-        (QPalette.Window, surface),
-        (QPalette.Base, base),
-        (QPalette.AlternateBase, surface),
-        (QPalette.Button, surface),
-        (QPalette.WindowText, ink),
-        (QPalette.Text, ink),
-        (QPalette.ButtonText, ink),
-        (QPalette.Highlight, "#257b6c"),
-        (QPalette.HighlightedText, "#ffffff"),
-        (QPalette.Link, "#39ac96" if dark else "#166c5c"),
+        (QPalette.ColorRole.Window, surface),
+        (QPalette.ColorRole.Base, base),
+        (QPalette.ColorRole.AlternateBase, surface),
+        (QPalette.ColorRole.Button, surface),
+        (QPalette.ColorRole.WindowText, ink),
+        (QPalette.ColorRole.Text, ink),
+        (QPalette.ColorRole.ButtonText, ink),
+        (QPalette.ColorRole.Highlight, "#257b6c"),
+        (QPalette.ColorRole.HighlightedText, "#ffffff"),
+        (QPalette.ColorRole.Link, "#39ac96" if dark else "#166c5c"),
     ):
         palette.setColor(role, QColor(value))
     app.setPalette(palette)

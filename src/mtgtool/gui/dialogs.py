@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import fields
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -16,6 +17,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMessageBox,
     QPlainTextEdit,
+    QSpinBox,
     QTabWidget,
     QVBoxLayout,
     QWidget,
@@ -40,7 +42,7 @@ def combo(options: list[str], selected: str) -> QComboBox:
 class ImportForm(QWidget):
     def __init__(self, window: MainWindow) -> None:
         super().__init__()
-        self.window = window
+        self.main_window = window
         self.name = QLineEdit()
         self.note = QLineEdit()
         self.text = QPlainTextEdit()
@@ -59,7 +61,7 @@ class ImportForm(QWidget):
             self, "Lista Moxfield", "", "Liste (*.txt);;Tutti (*)"
         )
         if path:
-            self.window.jobs.start(
+            self.main_window.jobs.start(
                 "file",
                 "Lettura lista",
                 lambda s, p, c: Path(path).read_text(encoding="utf-8-sig"),
@@ -80,10 +82,10 @@ class ImportForm(QWidget):
             if outcome.failure or not outcome.ok:
                 self.error.setText(outcome.failure or "\n".join(outcome.errors))
             else:
-                self.window.reload(name)
+                self.main_window.reload(name)
                 done()
 
-        self.window.jobs.start(
+        self.main_window.jobs.start(
             "import",
             "Importazione mazzo",
             lambda s, p, c: decks.import_deck(
@@ -126,10 +128,10 @@ class ProfileForm(QWidget):
     def __init__(self, profile: prices.PurchaseProfile) -> None:
         super().__init__()
         self.form = QFormLayout(self)
-        self.inputs: dict[str, QWidget] = {}
+        self.inputs: dict[str, QCheckBox | QLineEdit | QSpinBox] = {}
         for label, field in zip(self.labels, fields(profile), strict=True):
             value = getattr(profile, field.name)
-            widget: QWidget
+            widget: QCheckBox | QLineEdit | QSpinBox
             if isinstance(value, bool):
                 widget = QCheckBox()
                 widget.setChecked(value)
@@ -154,8 +156,8 @@ class ProfileForm(QWidget):
 class Settings(QDialog):
     def __init__(self, window: MainWindow) -> None:
         super().__init__(window)
-        self.window = window
-        lib = window.library
+        self.main_window = window
+        lib = window.require_library()
         current = lib.settings
         self.setWindowTitle("Impostazioni")
         self.resize(610, 630)
@@ -184,7 +186,7 @@ class Settings(QDialog):
         )
         ct = tab("CardTrader")
         self.token = QLineEdit()
-        self.token.setEchoMode(QLineEdit.Password)
+        self.token.setEchoMode(QLineEdit.EchoMode.Password)
         ct.addRow("Token", self.token)
         ct.addRow(button("Verifica", self.verify), button("Salva token", self.save_token))
         ct.addRow(
@@ -221,6 +223,10 @@ class Settings(QDialog):
         appearance.addRow("Tema", self.theme)
         appearance.addRow(self.images)
         advanced = tab("Avanzate")
+
+        def open_path(path: Path) -> bool:
+            return QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
+
         for title, path in (
             ("Cartella dati", lib.directory),
             ("Log", lib.directory / "logs"),
@@ -228,7 +234,7 @@ class Settings(QDialog):
             advanced.addRow(
                 button(
                     title,
-                    lambda path=path: QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))),
+                    partial(open_path, path),
                 )
             )
         advanced.addRow(
@@ -238,7 +244,7 @@ class Settings(QDialog):
                     "override",
                     "Apertura configurazione",
                     lambda s, p, c: desktop.override_path(),
-                    lambda path: QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))),
+                    open_path,
                 ),
             )
         )
@@ -253,7 +259,7 @@ class Settings(QDialog):
 
     def verify(self) -> None:
         value = self.token.text()
-        self.window.jobs.start(
+        self.main_window.jobs.start(
             "token",
             "Verifica CardTrader",
             lambda s, p, c: desktop.verify_token(s, value),
@@ -263,7 +269,7 @@ class Settings(QDialog):
     def save_token(self) -> None:
         value = self.token.text().strip()
         if value:
-            self.window.jobs.start(
+            self.main_window.jobs.start(
                 "token",
                 "Salvataggio token",
                 lambda s, p, c: settings.store_secret(settings.DEFAULT_TOKEN_NAME, value),
@@ -273,13 +279,17 @@ class Settings(QDialog):
     def change_profile(self, name: str) -> None:
         old = self.profile
         self.profile = ProfileForm(self.profiles[name])
-        old.parentWidget().layout().replaceWidget(old, self.profile)
+        parent = old.parentWidget()
+        assert parent is not None
+        layout = parent.layout()
+        assert layout is not None
+        layout.replaceWidget(old, self.profile)
         old.deleteLater()
 
     def save_profile(self) -> None:
         base = self.profiles[self.selector.currentText()]
         values = self.profile.values()
-        self.window.jobs.start(
+        self.main_window.jobs.start(
             "profiles",
             "Calcolo prezzi profilo",
             lambda s, p, c: prices.save_profile(
@@ -290,7 +300,7 @@ class Settings(QDialog):
 
     def delete_profile(self) -> None:
         name = self.selector.currentText()
-        self.window.jobs.start(
+        self.main_window.jobs.start(
             "profiles",
             "Eliminazione profilo",
             lambda s, p, c: prices.delete_profile(s, name),
@@ -300,9 +310,9 @@ class Settings(QDialog):
     def clear(self) -> None:
         if (
             QMessageBox.question(self, "Cache", "Cancellare i download in cache?")
-            == QMessageBox.Yes
+            == QMessageBox.StandardButton.Yes
         ):
-            self.window.jobs.start(
+            self.main_window.jobs.start(
                 "cache", "Pulizia cache", lambda s, p, c: desktop.clear_cache(s, c), self.saved
             )
 
@@ -314,9 +324,9 @@ class Settings(QDialog):
             or QMessageBox.question(
                 self, "Ripristino", "Sostituire il database attivo con il backup?"
             )
-            == QMessageBox.Yes
+            == QMessageBox.StandardButton.Yes
         ):
-            self.window.jobs.start(
+            self.main_window.jobs.start(
                 "backup",
                 "Copia database",
                 lambda s, p, c: desktop.database_copy(s, path, restore, p, c),
@@ -331,7 +341,7 @@ class Settings(QDialog):
             self.batch.value(),
             self.seed.value(),
         )
-        self.window.jobs.start(
+        self.main_window.jobs.start(
             "settings",
             "Salvataggio impostazioni",
             lambda s, p, c: desktop.preferences(s, *args),
@@ -340,13 +350,13 @@ class Settings(QDialog):
 
     def saved(self, _: Any) -> None:
         self.accept()
-        self.window.reload()
+        self.main_window.reload()
 
 
 class FirstRun(QWizard):
     def __init__(self, window: MainWindow) -> None:
         super().__init__(window)
-        self.window = window
+        self.main_window = window
         self.setWindowTitle("Primo avvio")
         self.resize(600, 560)
 
@@ -374,10 +384,10 @@ class FirstRun(QWizard):
         window.jobs.status.connect(self.show_progress)
         data.addWidget(button("Annulla download", lambda: window.jobs.cancel("sync")))
         self.token = QLineEdit()
-        self.token.setEchoMode(QLineEdit.Password)
+        self.token.setEchoMode(QLineEdit.EchoMode.Password)
         self.token.setPlaceholderText("Lascia vuoto per saltare")
         page("Token CardTrader facoltativo").addWidget(self.token)
-        settings_ = window.library.settings
+        settings_ = window.require_library().settings
         self.base = next(
             p for p in settings_.purchase_profile if p.name == settings_.active_purchase_profile
         )
@@ -405,7 +415,7 @@ class FirstRun(QWizard):
             desktop.complete_setup(s)
 
         def finish() -> None:
-            self.window.jobs.start("setup", "Salvataggio preferenze", setup, self.completed)
+            self.main_window.jobs.start("setup", "Salvataggio preferenze", setup, self.completed)
 
         if self.form.text.toPlainText().strip() or self.form.name.text().strip():
             self.form.submit(finish)
@@ -415,4 +425,4 @@ class FirstRun(QWizard):
     def completed(self, _: Any) -> None:
         self.committing = True
         super().accept()
-        self.window.reload()
+        self.main_window.reload()

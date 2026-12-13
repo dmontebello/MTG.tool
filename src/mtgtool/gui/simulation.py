@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-import pyqtgraph as pg
+import pyqtgraph as pg  # type: ignore[import-untyped]
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QGridLayout, QLabel
 
@@ -73,8 +73,11 @@ class Simulation(DeckPage):
                 line.setData([], [])
             self.hist.setOpts(x=[], height=[])
             self.indicators.setText("Avvia la simulazione per vedere le stime cumulative.")
-        prefs = self.window.library.settings.sim
-        self.games.setRange(self.window.library.gui.min_games, self.window.library.gui.max_games)
+        prefs = self.main_window.require_library().settings.sim
+        self.games.setRange(
+            self.main_window.require_library().gui.min_games,
+            self.main_window.require_library().gui.max_games,
+        )
         for chart in self.charts:
             chart.recolor()
         self.games.setValue(prefs.n_games_default)
@@ -90,7 +93,7 @@ class Simulation(DeckPage):
         self.last = None
         self.run_button.setEnabled(False)
         self.cancel_button.setEnabled(True)
-        job = self.window.jobs.start(
+        job = self.main_window.jobs.start(
             self.title,
             "Simulazione live",
             lambda s, p, c: compute.run(
@@ -107,7 +110,7 @@ class Simulation(DeckPage):
 
     def cancel(self) -> None:
         self.generation += 1
-        self.window.jobs.cancel(self.title)
+        self.main_window.jobs.cancel(self.title)
         self.finished()
 
     def finished(self) -> None:
@@ -157,7 +160,7 @@ class Drain(DeckPage):
         self.box.addWidget(self.table, 1)
 
     def load(self, name: str, version: int) -> None:
-        self.window.jobs.start(
+        self.main_window.jobs.start(
             self.title,
             self.title,
             lambda s, p, c: live.view_report(s, name, version, full_drain=True),

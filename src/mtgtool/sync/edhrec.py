@@ -211,7 +211,7 @@ def _store(
                     cv.trend_zscore,
                 )
             )
-    theme_rows = []
+    theme_rows: list[tuple[str, str, str, float, float]] = []
     for theme, theme_page in theme_pages.items():
         best: dict[str, tuple[float, float]] = {}
         for cv in parse_cardviews(theme_page):

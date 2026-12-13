@@ -77,8 +77,8 @@ class Versions(DeckPage):
         )
 
     def load(self, name: str, version: int) -> None:
-        self.window.jobs.cancel("diff")
-        self.window.jobs.start(
+        self.main_window.jobs.cancel("diff")
+        self.main_window.jobs.start(
             self.title,
             self.title,
             lambda s, p, c: history.revisions(s, name, p, c),
@@ -113,9 +113,9 @@ class Versions(DeckPage):
 
     def diff(self) -> None:
         a, b = self.before.currentData(), self.after.currentData()
-        name = self.window.name
+        name = self.main_window.name
         if a and b:
-            self.window.jobs.start(
+            self.main_window.jobs.start(
                 "diff",
                 "Confronto versioni",
                 lambda s, p, c: history.compare(s, name, a, b),
@@ -132,8 +132,8 @@ class Versions(DeckPage):
 
     def edit(self) -> None:
         if self.after.currentData():
-            self.window.open_editor(self.after.currentData())
+            self.main_window.open_editor(self.after.currentData())
 
     def export(self) -> None:
         if self.after.currentData():
-            self.window.export(self.after.currentData(), file=True)
+            self.main_window.export(self.after.currentData(), file=True)

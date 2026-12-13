@@ -22,7 +22,9 @@ def revisions(s: Session, name: str, progress: ProgressFn, cancel: CancelToken) 
     for i, v in enumerate(versions, 1):
         cancel.check()
         payload = ensure_stats(s.conn, s.cfg, deck, v.version)
-        rows.append(Revision(v, payload["pillars"]))
+        pillars = payload["pillars"]
+        assert isinstance(pillars, dict)
+        rows.append(Revision(v, pillars))
         progress("history", i, len(versions), f"Versione {v.version}")
     return sorted(rows, key=lambda x: x.meta.version)
 
