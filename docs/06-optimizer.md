@@ -4,6 +4,11 @@ Comando: `mtgtool optimize <deck> --budget 200 [--max-changes 15] [--keep-theme]
 Output: una **proposta** (nuova DeckVersion non ancora salvata) + report dei delta. L'utente
 conferma con `--apply` o `mtgtool deck accept <deck> <proposal_id>`.
 
+> **Rev. 2026-12-13 (Fase S) — sostituisce le righe sopra e la parte "accept/discard" di §6.**
+> Principio (AGENTS.md regola 9): il tool suggerisce, l'utente costruisce. L'ottimizzatore NON produce
+> una versione da accettare ma un **insieme di suggerimenti** (§6bis). `--apply` e `deck accept` sono
+> rimossi. Il calcolo (§2–§5) resta identico: cambia solo l'output.
+
 Il problema "vero" (massimizzare il power level) non è lineare. Si risolve in due fasi:
 1. **CP-SAT** su un modello lineare approssimato → buona soluzione ammissibile;
 2. **Ricerca locale** con le metriche vere (doc 04) → rifinitura.
@@ -184,6 +189,25 @@ entrambe (abbinamento greedy per intensità, poi prezzo); le carte rimaste vanno
 Intestazione della tabella: "Esce / Entra (abbinamento indicativo)". La proposta si salva in tabella temporanea `proposal`
 (stessa struttura di deck_version_card + JSON del report) fino ad accept/discard.
 
+## 6bis. Suggerimenti (rev. 2026-12-13, Fase S)
+
+L'esito del solver + ricerca locale (insieme S*) si scompone in **suggerimenti numerati** 1..n:
+- **scambio** `esce X → entra Y` per ogni coppia dell'abbinamento indicativo di §6 (ruolo condiviso ≥ 0.5);
+- **uscita** singola e **entrata** singola per le carte rimaste fuori dalle coppie;
+- **base**: `−k Plains` / `+k Swamp` come suggerimenti a sé.
+Per ognuno: motivo (§6), Δ prezzo, e **Δ se applicato DA SOLO a V0** su power, pilastri, terre,
+castabilità, combo (calcolo deterministico senza simulazione, come `deck marginal`, doc 04 §13). Per i
+suggerimenti singoli il conteggio a 100 si mantiene con una base: un'uscita singola è valutata come
+"X → base del colore più richiesto", un'entrata singola come "base meno necessaria → Y"; la colonna lo
+dice ("con base").
+Ordinamento predefinito: Δ power del singolo decrescente, poi risparmio. In fondo, solo informativo:
+"Se li applicassi tutti: spesa …, power …, pilastri … (simulato, stesso seed di V0)".
+Salvataggio: tabella `proposal` (stessa struttura, nessuna migrazione) con `suggestions_json`
+(elenco numerato) nel JSON del report; resta finché l'utente non la elimina o fa un nuovo `optimize`
+sullo stesso mazzo (si tengono le ultime ⟨opt.keep_suggestion_sets=5⟩ per mazzo).
+Applicazione: SOLO tramite la modifica normale (doc 07 §6 `deck edit`, doc 11 §5.8), con i suggerimenti
+scelti esplicitamente dall'utente per numero; nulla è pre-selezionato.
+
 ## 7. Test obbligatori
 
 - Budget enorme e max_changes = 0 → proposta identica a V0.
@@ -199,5 +223,7 @@ Intestazione della tabella: "Esce / Entra (abbinamento indicativo)". La proposta
 - (O6) Liesa `--budget 150`: base tolte ≤ terre non base aggiunte con `v_land ≥ base + 0.5`;
   Consistency della proposta ≥ Consistency di V0 − 1.
 - (O4) Nessuna coppia del report abbina carte senza un ruolo condiviso ≥ 0.5.
+- (S) `optimize` (CLI e service) non scrive mai in `deck_version`/`deck_version_card` (conteggio righe
+  invariato). L'unione dei suggerimenti applicati tutti dà esattamente S*. Ogni suggerimento ha un Δ.
 - (O5) Liesa, `--budget 150`: nessuna uscita sotto 1 € motivata solo da quota/terre; documentare
   in `docs/OPEN_QUESTIONS.md` le uscite e i pilastri prima/dopo.

@@ -119,6 +119,17 @@ O6. **O6** valore terre e cambio delle base (doc 06 §3 "Rev. O6", §7): chiavi 
     nonbasic_penalty, w_tapped 0.7), fetch di base, variabili `d_b` nel modello e nel report; ripetere il
     confronto O5 su Liesa (150 e 300 €: terre, base tolte, pilastri) e aggiornare OPEN_QUESTIONS.
 
+## Fase S — Suggerimenti, non modifiche (rev. 2026-12-13; AGENTS.md regola 9)
+Branch `phase-s-suggestions` da main.
+S1. **S1** services: `optimize` restituisce l'insieme di suggerimenti numerati con Δ del singolo (doc 06
+    §6bis); salvataggio in `proposal`; rimuovere accept/apply dai services.
+S2. **S2** CLI: `optimize` (stampa suggerimenti), `optimize list/show/drop`, `deck edit --suggestions ID
+    --pick …` (doc 07); rimuovere `--apply` e `deck accept`.
+S3. **S3** GUI: pagina "Suggerimenti budget" (doc 11 §5.9 rev. S) e passaggio a Modifica; verificare che
+    nessuna pagina abbia azioni "applica/accetta/seleziona tutti" (anche wizard e suggerimenti EDHREC).
+S4. **S4** test (doc 06 §7 "(S)", test GUI: nessuna casella spuntata all'apertura, "Porta in Modifica"
+    disattivo con 0 selezionati), aggiornare README e la sezione ottimizzatore di calibration/report.
+
 ## Fase G — Extra
 36. ~~**G1** Web UI locale~~ — annullato (2026-12-12): sostituito dalla GUI desktop (fase U).
 37. **G2** `tools/calibrate.py` (doc 04 §15) + taratura su 15+ mazzi.

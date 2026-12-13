@@ -140,6 +140,15 @@ Avvio in worker con progress (pool, solver, ricerca locale). Risultato: tabella 
 delta metriche, combo mantenute/perse, vincoli rilassati. Pulsanti "Applica come nuova versione" (chiede
 nota) e "Apri in modifica" (porta la proposta nel pannello §5.8 per ritocchi).
 
+**Rev. 2026-12-13 (Fase S) — sostituisce i pulsanti sopra.** La pagina si chiama "Suggerimenti budget".
+Risultato = tabella dei suggerimenti (doc 06 §6bis): casella di scelta, n°, tipo, esce, entra, motivo,
+Δ prezzo, Δ power e Δ pilastri del singolo; ordinabile e filtrabile per tipo/ruolo. **Nessuna casella
+pre-spuntata, nessun "seleziona tutti", nessun "applica".** Sotto la tabella: "Selezionati: n — spesa,
+Δ stimati" (ricalcolo deterministico 300 ms dopo l'ultima scelta) e, solo informativo, il riquadro "Se li
+applicassi tutti". Unico pulsante d'azione: "Porta in Modifica" (attivo con ≥ 1 selezionato), che apre
+§5.8 con i suggerimenti scelti nel pannello "Modifiche in sospeso", dove l'utente li rivede, aggiunge
+altro e salva con la nota. Elenco degli insiemi salvati (data, budget) con "Elimina".
+
 ### 5.10 Prezzi
 Profilo attivo (menu a tendina) e pulsante "Gestisci profili" (§5.12). Totale, quota stimata
 Cardmarket, carte senza prezzo, top 15 carte più care (barre), spesa per ruolo (barre).

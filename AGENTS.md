@@ -9,7 +9,7 @@ ottimizzare mazzi Magic: The Gathering formato Commander.
    modulo su cui lavori. Non inventare formule, costanti o nomi: sono tutti nei documenti.
    Se qualcosa manca o è ambiguo, NON improvvisare: aggiungi una voce in `docs/OPEN_QUESTIONS.md`
    e implementa il comportamento più semplice indicato come "default" nel documento.
-2. **Lavora nell'ordine** di `docs/09-roadmap.md` (fasi A→E, H, U, F, P, O, G). Un commit per task, una PR per fase (vedi "Workflow git").
+2. **Lavora nell'ordine** di `docs/09-roadmap.md` (fasi A→E, H, U, F, P, O, G2, S, …). Un commit per task, una PR per fase (vedi "Workflow git").
 3. **Tutte le costanti numeriche** vanno in `config/default.toml`, mai hardcoded nel codice.
    I nomi delle chiavi sono quelli indicati nei documenti (sezioni "Config").
 4. **Nessuna AI/LLM a runtime.** Tutto il calcolo è deterministico. La rete serve solo al sync
@@ -23,6 +23,13 @@ ottimizzare mazzi Magic: The Gathering formato Commander.
    modelli di dominio, niente variabili globali mutabili, funzioni pure nei moduli `metrics/`.
 7. Commenti e identificatori in inglese; documentazione in italiano.
 8. Non modificare i file in `docs/` salvo richiesta esplicita, eccetto `OPEN_QUESTIONS.md`.
+9. **Il tool suggerisce e valuta, non costruisce** (principio di prodotto, 2026-12-13). Il mazzo lo fa
+   l'utente: nessuna funzione (CLI, GUI, services) crea o salva una versione di un mazzo se non per un
+   comando esplicito dell'utente su modifiche che ha scelto lui, carta per carta (import della sua lista,
+   modifica manuale, ripristino di una versione). Ottimizzatore, `deck suggest`, suggerimenti EDHREC e
+   ogni funzione futura producono **suggerimenti con la loro valutazione**, mai modifiche applicate.
+   Vietati: "applica tutto", "accetta proposta", selezioni pre-spuntate, "seleziona tutti", salvataggi
+   automatici.
 
 ## Workflow git (obbligatorio)
 
