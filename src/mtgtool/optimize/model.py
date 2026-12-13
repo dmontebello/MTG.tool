@@ -186,6 +186,8 @@ def _build_and_solve(
         obj = {x[c.oracle_id]: float(round(VALUE_SCALE * c.value)) for c in cands}
         for o in base_ids:
             obj[x[o]] += opt.change_penalty
+        # a basic land is worth opt.land.base (docs/06 §3): a non-basic must beat it to enter
+        obj.update({y[b.color]: float(round(VALUE_SCALE * opt.land.base)) for b in pool.basics})
         obj.update(dict.fromkeys(kept, float(opt.w_combo_kept)))
         model.set_objective(obj)
         offset = -float(opt.change_penalty * len(base_ids))

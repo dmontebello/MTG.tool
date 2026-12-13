@@ -442,6 +442,12 @@ FINISHER = 2.0
 DRAIN = 1.5
 default = 0.5
 
+[opt.land]                   # v_land (doc 06 §3): valore di una terra, basi comprese
+base = 1.0                   # valore di partenza (una base vale esattamente questo)
+w_fix = 0.8                  # per ogni colore prodotto in più (nell'identità) oltre il primo
+w_tapped = 0.6               # penalità se entra sempre tappata (0 se a condizione)
+role_min = 0.6               # intensità minima di un ruolo (≠ LAND) per contare nel valore
+
 [opt.quota]                  # [min, max]
 RAMP = [10, 16]
 DRAW = [8, 15]
