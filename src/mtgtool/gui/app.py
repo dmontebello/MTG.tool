@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import logging
 import sys
+from importlib import resources
 
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QFont, QIcon
 from PySide6.QtWidgets import QApplication
 
 from mtgtool.gui.main_window import MainWindow
@@ -15,6 +16,9 @@ def application() -> QApplication:
     sys.setswitchinterval(0.001)
     app = QApplication(sys.argv)
     app.setApplicationName("MTGtool")
+    icon = resources.files("mtgtool.gui") / "assets" / "mtgtool.png"
+    with resources.as_file(icon) as path:
+        app.setWindowIcon(QIcon(str(path)))
     app.setStyle("Fusion")
     app.setFont(QFont("Segoe UI", 10))
     return app

@@ -534,6 +534,9 @@ def find_config_file(explicit: str | Path | None = None) -> Path:
     env = os.environ.get(CONFIG_ENV_VAR)
     if env:
         return Path(env)
+    bundled = getattr(sys, "_MEIPASS", None)  # PyInstaller: read-only copy shipped with the exe
+    if bundled:
+        return Path(bundled) / "config" / "default.toml"
     here = Path.cwd().resolve()
     for folder in (here, *here.parents):
         candidate = folder / "config" / "default.toml"
