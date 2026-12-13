@@ -1,0 +1,16 @@
+toggleable elements: 15
+0: ControlType.CheckBox | Mantieni tema | On
+1: ControlType.CheckBox | Consenti di rompere combo | Off
+2: ControlType.DataItem |  | Off
+3: ControlType.DataItem |  | Off
+4: ControlType.DataItem |  | Off
+5: ControlType.DataItem |  | Off
+6: ControlType.DataItem |  | Off
+7: ControlType.DataItem |  | Off
+8: ControlType.DataItem |  | Off
+9: ControlType.DataItem |  | Off
+10: ControlType.DataItem |  | Off
+11: ControlType.DataItem |  | Off
+12: ControlType.DataItem |  | Off
+13: ControlType.DataItem |  | Off
+14: ControlType.DataItem |  | Off

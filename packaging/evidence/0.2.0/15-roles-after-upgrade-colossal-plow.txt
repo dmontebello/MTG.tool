@@ -1,0 +1,25 @@
+## mtgtool --version 
+mtgtool 0.2.0
+## mtgtool card "Colossal Plow" (roles in the DB classified by 0.1.0, before running classify) 
+Colossal Plow  {2}  (cmc 2)
+Artifact — Vehicle
+Whenever this Vehicle attacks, add {W}{W}{W} and you gain 3 life. Until end of 
+turn, you don't lose this mana as steps and phases end.
+Crew 6 (Tap any number of creatures you control with total power 6 or more: 
+This Vehicle becomes an artifact creature until end of turn.)
+6/3
+identity: W · commander legal: yes · EDHREC rank 9148
+price (cheapest printing, Scryfall): 0.07 €
+              roles               
+┌───────────┬───────────┬────────┐
+│ role      │ intensity │ source │
+├───────────┼───────────┼────────┤
+│ FAST_MANA │      1.00 │ regex  │
+│ RAMP_ROCK │      1.00 │ otag   │
+│ LIFEGAIN  │      0.80 │ otag   │
+└───────────┴───────────┴────────┘
+features: drain_trigger=8, is_repeatable=1, lifegain_amount=3, 
+mana_net_first_turn=1, mana_produced=3
+produce: ARTIFACTS (0.3), LIFEGAIN
+consume: ATTACK
+done 
