@@ -96,6 +96,9 @@ def register(app: typer.Typer, deck_app: typer.Typer) -> None:
                 help="Allow losing every small combo of the deck (bonus only).",
             ),
         ] = False,
+        lands: Annotated[
+            int | None, typer.Option("--lands", help="Force exactly this many lands.")
+        ] = None,
         apply: Annotated[
             bool, typer.Option("--apply", help="Save the proposal as a version.")
         ] = False,
@@ -113,6 +116,7 @@ def register(app: typer.Typer, deck_app: typer.Typer) -> None:
             from_version=from_version,
             max_bracket=max_bracket,
             allow_break_combo=allow_break_combo,
+            lands=lands,
             progress=progress_printer,
         )
         result, cfg = outcome.result, session.cfg
