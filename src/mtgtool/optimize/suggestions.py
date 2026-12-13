@@ -55,7 +55,14 @@ class Suggestion:
 
 
 def suggestions_from_json(items: Sequence[Mapping[str, Any]]) -> list[Suggestion]:
-    return [Suggestion(**{**item, "delta_pillars": dict(item["delta_pillars"])}) for item in items]
+    """Suggestions stored in a saved set; an item that does not match the format is dropped."""
+    result: list[Suggestion] = []
+    for item in items:
+        try:
+            result.append(Suggestion(**{**item, "delta_pillars": dict(item["delta_pillars"])}))
+        except (TypeError, KeyError):
+            continue
+    return result
 
 
 def _need_order(evaluator: Evaluator, colors: Sequence[str]) -> list[str]:

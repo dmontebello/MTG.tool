@@ -102,6 +102,15 @@ def emit_json(data: Any) -> None:
     typer.echo(json.dumps(data, ensure_ascii=False, indent=2, default=str))
 
 
+class DefaultRunGroup(TyperGroup):
+    """A group whose default command is ``run``: ``optimize NAME …`` = ``optimize run NAME …``."""
+
+    def resolve_command(self, ctx: Context, args: list[str]) -> tuple[str | None, Any, list[str]]:
+        if args and args[0] not in self.commands and args[0] not in ctx.help_option_names:
+            args = ["run", *args]
+        return super().resolve_command(ctx, args)
+
+
 class DefaultShowGroup(TyperGroup):
     """A group whose default command is ``show``: ``card "Sol Ring"`` = ``card show "Sol Ring"``."""
 
