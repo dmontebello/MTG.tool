@@ -1,0 +1,5 @@
+
+Button | Importa | QPushButton | enabled=True
+Text | Selezionati: 3 · Δ prezzo -24.68 € · power 7.0 → 7.0 · C +7.1 · E +2.2 · I +1.8 · W +1.9 | QLabel | enabled=True
+Button | Porta in Modifica | QPushButton | enabled=True
+

@@ -1,0 +1,71 @@
+## mtgtool deck edit liesa --suggestions 3 --pick 1 --preview 
+invalid: deck has 101 cards, expected 100 (commander included)
+liesa v2 → anteprima
++ 1 Sol Talisman
+Power 7.0 → 7.0 = (+0.0)
+  Consistency   57.4 →  58.3 = (+0.8)
+  Efficiency    55.8 →  61.6 ↑ (+5.8)
+  Interaction   50.0 →  50.5 = (+0.5)
+  Win           57.2 →  57.2 = (+0.0)
+  vs v2 (same seed and shuffles):
+    keep7_rate           0.596 → 0.594 ↓ -0.002
+    avg_mulligans        0.561 → 0.563 ↑ +0.002
+    p_land_drops_t4      0.759 → 0.738 ↓ -0.021
+    mana_spent_ratio     0.909 → 0.907 ↓ -0.002
+    commander_mean_turn  4.923 → 4.772 ↓ -0.151
+    screw_rate           0.041 → 0.048 ↑ +0.007
+    flood_rate           0.008 → 0.007 ↓ -0.001
+    cards_cast_by_t6     6.682 → 6.944 ↑ +0.262
+    p_key_t4             0.811 → 0.799 ↓ -0.012
+    p_combo_t4           0.193 → 0.192 ↓ -0.001
+    p_key_t6             0.889 → 0.879 ↓ -0.011
+    p_combo_t6           0.265 → 0.265 ↑ +0.000
+    p_key_t8             0.938 → 0.931 ↓ -0.007
+    p_combo_t8           0.349 → 0.347 ↓ -0.002
+                  metric deltas                   
+┌──────────────────┬────────┬────────┬───────┬───┐
+│ metric           │     v2 │   edit │ delta │   │
+├──────────────────┼────────┼────────┼───────┼───┤
+│ avg_mv           │   3.26 │   3.21 │ -0.05 │ = │
+│ land_count       │  34.00 │  34.00 │ +0.00 │ = │
+│ castability_mean │   0.70 │   0.72 │ +0.02 │ ↑ │
+│ ramp_eff         │   9.27 │  10.35 │ +1.08 │ ↑ │
+│ tutor_count      │   5.00 │   5.00 │ +0.00 │ = │
+│ removal_eff      │   9.52 │   9.52 │ +0.00 │ = │
+│ board_wipe_eff   │   4.40 │   4.40 │ +0.00 │ = │
+│ counter_eff      │   0.00 │   0.00 │ +0.00 │ = │
+│ instant_ratio    │   0.50 │   0.50 │ +0.00 │ = │
+│ price_eur        │ 688.16 │ 689.05 │ +0.89 │ = │
+└──────────────────┴────────┴────────┴───────┴───┘
+simulazione: 0.93 s
+--preview: nothing was saved.
+## exit code 0 
+## deck history (no new version) 
+                                history — liesa                                
+┌─────────┬──────────────────┬─────────────────────────────┬───────┬──────────┐
+│ version │ date             │ note                        │ power │ price    │
+├─────────┼──────────────────┼─────────────────────────────┼───────┼──────────┤
+│ v1      │ 2026-12-13T12:41 │ v1 lista di prova           │ 7.0   │ 712.84 € │
+│ v2      │ 2026-12-13T22:39 │ Release 0.2.0 prova: 3      │ 7.0   │ 688.16 € │
+│         │                  │ scelte dai suggerimenti     │       │          │
+│         │                  │ budget                      │       │          │
+└─────────┴──────────────────┴─────────────────────────────┴───────┴──────────┘
+power: ▁▁
+price: █▁
+## deck edit without --pick (must refuse) 
+choose at least one suggestion (--pick N,N,...): nothing is pre-selected
+## exit code 1 
+## removed commands 
+Usage: mtgtool deck [OPTIONS] COMMAND [ARGS]...
+Try 'mtgtool deck --help' for help.
+┌─ Error ─────────────────────────────────────────────────────────────────────┐
+│ No such command 'accept'.                                                   │
+└─────────────────────────────────────────────────────────────────────────────┘
+## exit code 2 
+Usage: mtgtool optimize run [OPTIONS] {name}
+Try 'mtgtool optimize run --help' for help.
+┌─ Error ─────────────────────────────────────────────────────────────────────┐
+│ No such option: --apply                                                     │
+└─────────────────────────────────────────────────────────────────────────────┘
+## exit code 2 
+done 
