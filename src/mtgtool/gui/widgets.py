@@ -16,6 +16,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from mtgtool.gui.theme import heading as style_heading
+
 
 def button(text: str, action: Callable[[], Any]) -> QPushButton:
     b = QPushButton(text)
@@ -54,7 +56,7 @@ class Rows(QAbstractTableModel):
         return 0 if parent.isValid() else len(self.headers)
 
     def data(self, index: QModelIndex, role: int = Qt.DisplayRole) -> Any:
-        if index.isValid() and role == Qt.DisplayRole:
+        if index.isValid() and role in (Qt.DisplayRole, Qt.ToolTipRole):
             value = self.rows[index.row()][index.column()]
             return "—" if value is None else str(value)
         return None
@@ -92,5 +94,6 @@ class Page(QWidget):
         super().__init__()
         self.box = QVBoxLayout(self)
         heading = QLabel(title)
+        style_heading(heading, 18)
         heading.setObjectName("heading")
         self.box.addWidget(heading)

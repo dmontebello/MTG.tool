@@ -157,7 +157,13 @@ def run_sync(
                 progress("warn", 0, 0, f"otags not in the bulk file: {', '.join(ts.missing)}")
         if do_cards or do_tags:  # classification uses the otags, so it runs after both
             check()
-            rows["classified"] = classify_all(conn, cfg)
+            total = conn.execute("SELECT COUNT(*) FROM card").fetchone()[0]
+
+            def checkpoint(done: int) -> None:
+                check()
+                progress("classify",done,total,"Classificazione carte")
+
+            rows["classified"] = classify_all(conn, cfg,checkpoint if cancel else None)
         for slug in _edhrec_slugs(conn, request.edhrec, all_decks=request.all):
             check()
             es = sync_edhrec(conn, http, cfg, slug, say)

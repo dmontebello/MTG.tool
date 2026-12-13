@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QInputDialog
 from mtgtool.gui.analysis import DeckPage
 from mtgtool.gui.versions import DeltaTable
 from mtgtool.gui.widgets import Table, button, eur, row
-from mtgtool.services import decks, editor
+from mtgtool.services import compute, decks, editor
 
 if TYPE_CHECKING:
     from mtgtool.gui.main_window import MainWindow
@@ -60,9 +60,9 @@ class Editor(DeckPage):
                 button("Salva versione…", self.save),
             )
         )
-        self.preview_timer = QTimer(self, singleShot=True, interval=300)
+        self.preview_timer = QTimer(self, singleShot=True)
         self.preview_timer.timeout.connect(self.preview)
-        self.search_timer = QTimer(self, singleShot=True, interval=200)
+        self.search_timer = QTimer(self, singleShot=True)
         self.search_timer.timeout.connect(self.search)
         for signal in (
             self.query.textChanged,
@@ -79,6 +79,8 @@ class Editor(DeckPage):
 
     def open(self, name: str, version: int, moves: list[tuple[str, str]]) -> None:
         self.base = (name, version)
+        self.preview_timer.setInterval(self.window.library.gui.edit_delay_ms)
+        self.search_timer.setInterval(self.window.library.gui.search_delay_ms)
         self.entries = []
         self.moves = list(moves)
         self.results.fill([])
@@ -187,8 +189,13 @@ class Editor(DeckPage):
             self.window.jobs.start(
                 "edit-sim",
                 "Simulazione con seed comuni",
-                lambda s, p, c: editor.simulate_edit(
-                    s, plan, p, c, lambda delta: self.samples.emit(gen, delta)
+                lambda s, p, c: compute.run(
+                    s,
+                    "edit",
+                    (plan.base.name, plan.base.version, plan.new_cards),
+                    p,
+                    c,
+                    lambda delta: self.samples.emit(gen, delta),
                 ),
             )
 

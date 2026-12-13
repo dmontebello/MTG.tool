@@ -13,6 +13,7 @@ class Chart(pg.PlotWidget):
     def __init__(self, title: str) -> None:
         super().__init__(background=None)
         self.caption = title
+        self.ink: tuple[str, str] | None = None
         self.setMouseEnabled(x=False, y=False)
         self.setMenuEnabled(False)
         self.hideButtons()
@@ -21,6 +22,11 @@ class Chart(pg.PlotWidget):
 
     def recolor(self) -> None:
         ink = self.palette().color(QPalette.WindowText)
+        colors = (ink.name(), self.palette().color(QPalette.Base).name())
+        if self.ink == colors:
+            return
+        self.ink = colors
+        self.setBackground(self.palette().color(QPalette.Base))
         self.setTitle(self.caption, color=ink.name(), size="10pt")
         for key in ("left", "bottom"):
             axis = self.getAxis(key)

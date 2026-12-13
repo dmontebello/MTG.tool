@@ -102,6 +102,7 @@ class ImportDialog(QDialog):
         self.form = ImportForm(window)
         box.addWidget(self.form)
         box.addWidget(button("Importa", lambda: self.form.submit(self.accept)))
+        box.addWidget(button("Annulla operazione", lambda: window.jobs.cancel("import")))
 
 
 class ProfileForm(QWidget):
@@ -208,8 +209,8 @@ class Settings(QDialog):
             button("Elimina profilo", self.delete_profile),
         )
         sim = tab("Simulazione")
-        self.games = spin(500, 20000, current.sim.n_games_default)
-        self.batch = spin(1, 20000, current.sim.live_batch)
+        self.games = spin(lib.gui.min_games, lib.gui.max_games, current.sim.n_games_default)
+        self.batch = spin(1, lib.gui.max_games, current.sim.live_batch)
         self.seed = spin(0, 2147483647, current.sim.seed)
         for label, w in (("Partite", self.games), ("Batch live", self.batch), ("Seed", self.seed)):
             sim.addRow(label, w)
@@ -223,19 +224,28 @@ class Settings(QDialog):
         for title, path in (
             ("Cartella dati", lib.directory),
             ("Log", lib.directory / "logs"),
-            ("config.override.toml", lib.override),
         ):
             advanced.addRow(
                 button(
                     title,
-                    lambda path=path: QDesktopServices.openUrl(
-                        QUrl.fromLocalFile(str(path if path.exists() else path.parent))
-                    ),
+                    lambda path=path: QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))),
                 )
             )
+        advanced.addRow(
+            button(
+                "Apri config.override.toml",
+                lambda: window.jobs.start(
+                    "override",
+                    "Apertura configurazione",
+                    lambda s, p, c: desktop.override_path(),
+                    lambda path: QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))),
+                ),
+            )
+        )
         layout.addWidget(button("Salva impostazioni", self.save))
         self.feedback = QLabel()
         layout.addWidget(self.feedback)
+        layout.addWidget(button("Annulla operazione", window.jobs.cancel))
         window.jobs.status.connect(self.show_progress)
 
     def show_progress(self, msg: str, done: int, total: int) -> None:

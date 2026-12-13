@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from time import perf_counter
 from typing import Any
@@ -27,8 +28,9 @@ from PySide6.QtWidgets import (
 from mtgtool.gui.analysis import Cards, Mana, Overview
 from mtgtool.gui.dialogs import FirstRun, ImportDialog, Settings
 from mtgtool.gui.editor import Editor
+from mtgtool.gui.market import Combos, Optimize, Prices
 from mtgtool.gui.simulation import Drain, Simulation
-from mtgtool.gui.theme import apply_theme
+from mtgtool.gui.theme import apply_theme, heading
 from mtgtool.gui.versions import Versions
 from mtgtool.gui.widgets import button, eur, row
 from mtgtool.gui.workers import Jobs
@@ -58,14 +60,21 @@ class MainWindow(QMainWindow):
         sidebar.setFixedWidth(248)
         left = QVBoxLayout(sidebar)
         brand = QLabel("MTGtool")
+        heading(brand, 22)
+        brand.setStyleSheet("color: #369886")
         brand.setObjectName("brand")
         left.addWidget(brand)
         left.addWidget(QLabel("Libreria mazzi"))
         self.library_list = QListWidget()
         self.library_list.currentItemChanged.connect(self.selected)
         left.addWidget(self.library_list)
-        left.addLayout(row(button("Nuovo", self.import_deck), button("Importa", self.import_deck)))
+        left.addLayout(row(button("Nuovo", self.new_deck), button("Importa", self.import_deck)))
         left.addWidget(button("Archivia…", self.archive))
+        self.update_button = button(
+            "Aggiorna dati", lambda: self.sync_data(sync.SyncRequest(all=True))
+        )
+        self.update_button.hide()
+        left.addWidget(self.update_button)
         left.addWidget(button("Impostazioni", self.settings))
         layout.addWidget(sidebar)
         self.stack = QStackedWidget()
@@ -111,8 +120,11 @@ class MainWindow(QMainWindow):
             Mana(self),
             Simulation(self),
             Drain(self),
+            Combos(self),
             Versions(self),
             self.editor,
+            Optimize(self),
+            Prices(self),
         ):
             self.add_page(page.title, page)
         self.tabs.currentChanged.connect(self.load_page)
@@ -146,6 +158,11 @@ class MainWindow(QMainWindow):
 
     def loaded(self, lib: desktop.Library, wanted: str) -> None:
         self.library = lib
+        cutoff = datetime.now(UTC) - timedelta(days=lib.settings.sync.auto_check_days)
+        self.update_button.setVisible(
+            any(date != "—" and datetime.fromisoformat(date) < cutoff for _, date in lib.sync)
+        )
+        self.heartbeat.setInterval(lib.gui.heartbeat_ms)
         apply_theme(lib.settings.ui.theme)
         profile = lib.settings.active_purchase_profile
         self.profile_label.setText(f"Profilo · {profile}")
@@ -175,6 +192,8 @@ class MainWindow(QMainWindow):
         for page in self.pages:
             self.jobs.cancel(page.title)
         self.name, self.version = item.data(Qt.UserRole) if item else ("", 0)
+        for key in ("diff", "search", "preview", "edit-sim", "detail"):
+            self.jobs.cancel(key)
         self.stack.setCurrentWidget(self.tabs if item else self.empty)
         if item:
             self.load_page()
@@ -190,6 +209,13 @@ class MainWindow(QMainWindow):
 
     def import_deck(self) -> None:
         self.show_dialog(ImportDialog(self))
+
+    def new_deck(self) -> None:
+        dialog = ImportDialog(self)
+        dialog.setWindowTitle("Nuovo mazzo Commander")
+        dialog.form.text.setPlainText("Commander\n\nDeck\n")
+        dialog.form.name.setFocus()
+        self.show_dialog(dialog)
 
     def settings(self, index: int = 0) -> None:
         if self.library:
@@ -256,7 +282,10 @@ class MainWindow(QMainWindow):
 
     @Slot(str, int, int)
     def activity(self, msg: str, done: int, total: int) -> None:
-        self.status.setText(msg)
+        self.status.setText(
+            self.status.fontMetrics().elidedText(msg, Qt.ElideRight, max(200, self.width() // 2))
+        )
+        self.status.setToolTip(msg)
         self.progress.show()
         self.progress.setRange(0, total)
         self.progress.setValue(done)

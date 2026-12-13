@@ -431,7 +431,22 @@ class CardTraderCfg:
 
 
 @dataclass(frozen=True, slots=True)
+class Gui:
+    search_limit: int
+    search_delay_ms: int
+    edit_delay_ms: int
+    min_games: int
+    max_games: int
+    top_expensive: int
+    lowest_castability: int
+    detail_listings: int
+    heartbeat_ms: int
+    default_budget_eur: float
+
+
+@dataclass(frozen=True, slots=True)
 class Config:
+    gui: Gui
     paths: Paths
     sync: Sync
     scryfall: Scryfall

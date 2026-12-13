@@ -252,12 +252,16 @@ class _Game:
 
         Each unused tutor in hand stands in for one missing piece (docs/05 §4).
         """
+        present, tutors = self.combo_resources()
+        return any(len(combo - present) <= tutors for combo in self.d.combos)
+
+    def combo_resources(self) -> tuple[set[int], int]:
         d = self.d
         present = set(self.hand)
         present.update(self.first)
         present.update(d.commanders)
         tutors = sum(1 for c in self.hand if d.kind[c] == TUTOR)
-        return any(len(combo - present) <= tutors for combo in d.combos)
+        return present, tutors
 
     def cast_phase(self, turn: int) -> None:
         """Greedy casting in priority order, restarting after each success (docs/05 §3)."""
@@ -299,7 +303,7 @@ class _Accumulator:
         self.cmdr_turns: list[int] = []
         self.first_counts = [[0] * (cfg.max_turn + 2) for _ in range(len(deck.names))]
 
-    def play(self, index: int) -> None:
+    def play(self, index: int, by_combo: list[int] | None = None) -> None:
         """Play game number ``index`` (seeded ``seed + index``: order of play never matters)."""
         deck, cfg = self.deck, self.cfg
         game = _Game(deck, cfg, np.random.Generator(np.random.PCG64(cfg.seed + index)))
@@ -308,11 +312,16 @@ class _Accumulator:
         self.mulligans_total += mulls
         cast_by_t = 0
         combo_done = not deck.combos
+        assembled: set[int] = set()
         for turn in range(1, cfg.max_turn + 1):
             game.draw((1 if turn > 1 or cfg.draw_on_turn_one else 0) + game.engines)
             game.play_land(turn)
             self.avail_sum[turn] += game.start_pool(turn)
             game.cast_phase(turn)
+            if by_combo is not None and turn <= cfg.cast_count_turn:
+                present, tutors = game.combo_resources()
+                assembled.update(i for i, pieces in enumerate(deck.combos)
+                                 if len(pieces - present) <= tutors)
             self.spent_sum[turn] += game.spent
             self.key_by[turn] += game.key_seen
             combo_done = combo_done or game.combo_assembled()
@@ -334,6 +343,9 @@ class _Accumulator:
         for card, turn in game.first.items():
             self.first_counts[card][turn] += 1
         self.n += 1
+        if by_combo is not None:
+            for i in assembled:
+                by_combo[i] += 1
 
     def stats(self) -> SimStats:
         deck, cfg, n = self.deck, self.cfg, self.n
@@ -376,6 +388,16 @@ class _Accumulator:
             flood_rate=self.flood / n,
             cards_cast_by_t6=self.cast_total / n,
         )
+
+
+def combo_samples(deck: SimDeck, cfg: Sim, batch: int) -> Iterator[tuple[int, list[float]]]:
+    """Probability of each individual variant by the configured cast-count turn."""
+    counts = [0] * len(deck.combos)
+    acc = _Accumulator(deck, cfg)
+    for i in range(cfg.n_games):
+        acc.play(i, counts)
+        if acc.n % batch == 0 or acc.n == cfg.n_games:
+            yield acc.n, [count / acc.n for count in counts]
 
 
 def simulate(deck: SimDeck, cfg: Sim) -> SimStats:

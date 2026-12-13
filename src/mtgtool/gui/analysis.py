@@ -3,14 +3,16 @@ from __future__ import annotations
 from html import escape
 from typing import TYPE_CHECKING, Any
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QPixmap
+from PySide6.QtCore import QModelIndex, QRect, Qt
+from PySide6.QtGui import QColor, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QStyledItemDelegate,
+    QStyleOptionViewItem,
     QTabWidget,
     QTextBrowser,
     QVBoxLayout,
@@ -18,7 +20,7 @@ from PySide6.QtWidgets import (
 
 from mtgtool.gui.charts import Chart
 from mtgtool.gui.widgets import Page, Table, eur, row
-from mtgtool.services import card_detail, live, stats
+from mtgtool.services import card_detail, compute, live, stats
 
 if TYPE_CHECKING:
     from mtgtool.gui.main_window import MainWindow
@@ -173,6 +175,25 @@ class Overview(DeckPage):
         self.drivers.setHtml("".join(lines))
 
 
+class RoleChips(QStyledItemDelegate):
+    def paint(self, painter: QPainter, option: QStyleOptionViewItem, index: QModelIndex) -> None:
+        painter.save()
+        painter.setClipRect(option.rect)
+        left = option.rect.left() + 3
+        for role in str(index.data()).split(" · "):
+            if not role or left >= option.rect.right():
+                break
+            width = option.fontMetrics.horizontalAdvance(role) + 10
+            rect = QRect(left, option.rect.top() + 4, width, option.rect.height() - 8)
+            painter.setBrush(QColor("#245f56"))
+            painter.setPen(Qt.NoPen)
+            painter.drawRoundedRect(rect, 4, 4)
+            painter.setPen(Qt.white)
+            painter.drawText(rect, Qt.AlignCenter, role)
+            left += width + 3
+        painter.restore()
+
+
 class Cards(DeckPage):
     def __init__(self, window: MainWindow) -> None:
         super().__init__(window, "Carte")
@@ -194,6 +215,8 @@ class Cards(DeckPage):
             "Δ marginale",
         )
         self.table.setColumnWidth(1, 200)
+        self.table.setColumnWidth(5, 170)
+        self.table.setItemDelegateForColumn(5, RoleChips(self.table))
         self.table.doubleClicked.connect(lambda index: self.detail(self.table.selected()[1]))
         self.box.addWidget(self.table)
         self.rows: list[tuple[Any, ...]] = []
@@ -205,8 +228,7 @@ class Cards(DeckPage):
             report = stats.deck_report(s, name, version, simulate=False)
             c.check()
             p("marginal", 0, 0, "Calcolo dei valori marginali")
-            marg = stats.marginal_report(s, name, version)
-            return report, {m.oracle_id: m.delta_base for m in marg.values}
+            return report, compute.run(s, "marginal", (name, version), p, c)
 
         self.window.jobs.start(self.title, self.title, read, self.display)
 
@@ -280,7 +302,8 @@ class Mana(DeckPage):
         }
         self.sources.bars(list(values), list(values.values()))
         names = {e.card.oracle_id: e.card.name for e in r.analysis.entries}
+        lowest = self.window.library.gui.lowest_castability
         self.table.fill(
-            (names[k], f"{v:.1%}", "●  Tra le 10 più difficili" if i < 10 else "")
+            (names[k], f"{v:.1%}", f"●  Tra le {lowest} più difficili" if i < lowest else "")
             for i, (k, v) in enumerate(sorted(b.castability.by_card.items(), key=lambda kv: kv[1]))
         )

@@ -7,20 +7,35 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from threading import Lock
 
 import httpx
 
-from mtgtool.config import UserSettings, cache_path, data_dir, db_path, override_file
+from mtgtool.config import Gui, UserSettings, cache_path, data_dir, db_path, override_file
 from mtgtool.services import decks, maintenance
 from mtgtool.services.errors import ServiceError
 from mtgtool.services.progress import CancelToken, ProgressFn
-from mtgtool.services.session import Session, open_session
+from mtgtool.services.session import Session, load_cfg, open_session
 from mtgtool.services.settings import DEFAULT_TOKEN_NAME, read_secret, store_settings, user_settings
 from mtgtool.sync.cardtrader import BASE_URL, auth_headers
 
 # Reports and price reads can populate caches. Serialize these as well as explicit writes.
 _database_lock = Lock()
+
+
+def log_directory() -> Path:
+    path = data_dir(load_cfg()) / "logs"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def override_path() -> Path:
+    path = override_file()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not path.exists():
+        path.touch(exist_ok=True)
+    return path
 
 
 @contextmanager
@@ -41,6 +56,7 @@ def worker_session(cancel: CancelToken) -> Iterator[Session]:
 
 @dataclass(frozen=True, slots=True)
 class Library:
+    gui: Gui
     decks: list[tuple[decks.DeckSummary, str]]
     settings: UserSettings
     sync: list[tuple[str, str]]
@@ -54,6 +70,7 @@ def library(session: Session, progress: ProgressFn, cancel: CancelToken) -> Libr
     rows = []
     for summary in decks.list_decks(session):
         cancel.check()
+        progress("library", 0, 0, summary.name)
         deck = decks.load_deck(session, summary.name, summary.version)
         commanders = ", ".join(e.card.name for e in deck.entries if e.board == "commander")
         rows.append((summary, commanders))
@@ -66,6 +83,7 @@ def library(session: Session, progress: ProgressFn, cancel: CancelToken) -> Libr
         if file.is_file():
             size += file.stat().st_size
     return Library(
+        session.cfg.gui,
         rows,
         user_settings(session.cfg),
         [(r[0], r[1] or "—") for r in sync],
@@ -138,7 +156,8 @@ def database_copy(
         finally:
             source.close()
     else:
-        temp = path.with_suffix(path.suffix + ".partial")
+        with NamedTemporaryFile(dir=path.parent, suffix=".partial", delete=False) as handle:
+            temp = Path(handle.name)
         try:
             target = sqlite3.connect(temp)
             try:

@@ -36,12 +36,19 @@ def search(
     query = repo_cards.fts_query(text)
     if not query:
         return []
-    deck = decks.load_deck(s, deck_name, version)
-    colors = "".join(commander_identity(deck.entries))
+    deck = decks.require_deck(s, deck_name)
+    colors = "".join(
+        r[0]
+        for r in s.conn.execute(
+            "SELECT DISTINCT j.value FROM deck_version_card v JOIN card c USING(oracle_id), "
+            "json_each(c.color_identity) j WHERE deck_id=? AND version=? AND board='commander'",
+            (deck["deck_id"], version),
+        )
+    )
     profile = repo_prices.active_profile_name(s.conn, s.cfg)
     repo_prices.ensure_profile_prices(s.conn, s.cfg, profile)
     sql = """SELECT c.name, c.oracle_id, p.price_cents FROM card_fts
-        JOIN card c ON c.oracle_id=card_fts.oracle_id
+        CROSS JOIN card c ON c.oracle_id=card_fts.oracle_id
         LEFT JOIN card_price_profile p ON p.oracle_id=c.oracle_id AND p.profile=?
         WHERE card_fts MATCH ? AND NOT EXISTS
         (SELECT 1 FROM json_each(c.color_identity) WHERE instr(?,value)=0)"""
@@ -54,9 +61,18 @@ def search(
     if max_cents is not None:
         sql += " AND p.price_cents<=?"
         args.append(max_cents)
-    result = s.conn.execute(sql + " ORDER BY bm25(card_fts,10,3,1),c.name LIMIT 50", args)
-    edh = repo_edhrec.card_stats(s.conn, deck.deck["commander_slug"])
-    return [Hit(name, price, *edh.get(oid, (None, None))) for name, oid, price in result]
+    edh = repo_edhrec.card_stats(s.conn, deck["commander_slug"])
+    found: dict[str, Hit] = {}
+    limit = s.cfg.gui.search_limit
+    for expression in ("name : (" + query + ")", query):
+        args[1] = expression
+        for name, oid, price in s.conn.execute(
+            sql + " ORDER BY card_fts.rowid LIMIT ?", [*args, limit]
+        ):
+            found.setdefault(oid, Hit(name, price, *edh.get(oid, (None, None))))
+        if len(found) >= limit:
+            break
+    return list(found.values())[:limit]
 
 
 def role_names() -> list[str]:
@@ -83,7 +99,7 @@ def simulate_edit(
     )
     edited = load_entries(s.conn, plan.new_cards)
     slots = versioning.inherit_slots(
-        versioning.load_slots(s.conn,base.deck["deck_id"],base.version), plan.new_cards
+        versioning.load_slots(s.conn, base.deck["deck_id"], base.version), plan.new_cards
     )
     streams = []
     for entries, positions in ((base.entries, base.loaded.slots), (edited, slots)):

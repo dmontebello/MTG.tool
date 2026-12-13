@@ -2,13 +2,14 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import pyqtgraph as pg
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QGridLayout, QLabel
 
 from mtgtool.gui.analysis import DeckPage
-from mtgtool.gui.charts import GOLD, Chart
+from mtgtool.gui.charts import GOLD, TEAL, Chart
 from mtgtool.gui.widgets import Table, button, row, spin
-from mtgtool.services import live, stats
+from mtgtool.services import compute, live, stats
 
 if TYPE_CHECKING:
     from mtgtool.gui.main_window import MainWindow
@@ -19,7 +20,7 @@ class Simulation(DeckPage):
 
     def __init__(self, window: MainWindow) -> None:
         super().__init__(window, "Simulazione")
-        self.games = spin(500, 20000, 5000)
+        self.games = spin(0, 0, 0)
         self.seed = spin(0, 2147483647, 0)
         self.run_button = button("Avvia", self.start)
         self.cancel_button = button("Annulla", self.cancel)
@@ -48,6 +49,15 @@ class Simulation(DeckPage):
         for i, chart in enumerate(self.charts):
             layout.addWidget(chart, i // 2, i % 2)
         self.box.addLayout(layout, 1)
+        self.lines = [
+            self.charts[i].plot(
+                pen=pg.mkPen(color, width=2), symbol="o", symbolSize=5, symbolBrush=color
+            )
+            for i, color in ((0, TEAL), (2, GOLD), (3, TEAL))
+        ]
+        self.hist = pg.BarGraphItem(x=[], height=[], width=0.6, brush=TEAL, pen=None)
+        self.charts[1].addItem(self.hist)
+        self.labels: tuple[int, ...] = ()
         self.sample.connect(self.draw)
         self.deck: tuple[str, int] | None = None
         self.generation = 0
@@ -59,10 +69,14 @@ class Simulation(DeckPage):
             self.cancel()
             self.last = None
             self.deck = (name, version)
-            for chart in self.charts:
-                chart.clear()
+            for line in self.lines:
+                line.setData([], [])
+            self.hist.setOpts(x=[], height=[])
             self.indicators.setText("Avvia la simulazione per vedere le stime cumulative.")
         prefs = self.window.library.settings.sim
+        self.games.setRange(self.window.library.gui.min_games, self.window.library.gui.max_games)
+        for chart in self.charts:
+            chart.recolor()
         self.games.setValue(prefs.n_games_default)
         self.seed.setValue(prefs.seed)
 
@@ -79,8 +93,13 @@ class Simulation(DeckPage):
         job = self.window.jobs.start(
             self.title,
             "Simulazione live",
-            lambda s, p, c: live.run(
-                s, name, version, games, seed, p, c, lambda sample: self.sample.emit(gen, sample)
+            lambda s, p, c: compute.run(
+                s,
+                "goldfish",
+                (name, version, games, seed),
+                p,
+                c,
+                lambda sample: self.sample.emit(gen, sample),
             ),
             self.complete,
         )
@@ -99,14 +118,22 @@ class Simulation(DeckPage):
         if self.generation != generation:
             return
         self.last = sample
-        self.charts[0].line(sample.p_land_drops)
         cdf = sample.commander_cast_turn["p_by_turn"]
-        self.charts[1].bars(
-            [str(t) for t in cdf] + ["Mai"],
-            [v - cdf.get(t - 1, 0) for t, v in cdf.items()] + [sample.commander_cast_turn["never"]],
+        if self.labels != tuple(cdf):
+            self.labels = tuple(cdf)
+            ticks = [str(t) for t in cdf] + ["Mai"]
+            self.charts[1].getAxis("bottom").setTicks([list(enumerate(ticks))])
+        self.hist.setOpts(
+            x=list(range(len(cdf) + 1)),
+            height=[v - cdf.get(t - 1, 0) for t, v in cdf.items()]
+            + [sample.commander_cast_turn["never"]],
         )
-        self.charts[2].line(sample.p_combo_by_turn, GOLD)
-        self.charts[3].line(sample.mana_available)
+        for line, values in zip(
+            self.lines,
+            (sample.p_land_drops, sample.p_combo_by_turn, sample.mana_available),
+            strict=True,
+        ):
+            line.setData(list(values), list(values.values()))
         self.indicators.setText(
             f"{sample.n_games} partite   ·   Mano tenuta {sample.keep7_rate:.1%}"
             f"   ·   Mulligan {sample.avg_mulligans:.2f}   ·   Screw {sample.screw_rate:.1%}"

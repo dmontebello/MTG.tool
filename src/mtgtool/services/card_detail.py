@@ -41,7 +41,7 @@ def detail(session: Session, deck: str, name: str, cancel: CancelToken) -> Detai
         (oid,),
     )
     active = prices.get_profile(session)
-    listings = valid_listings((Listing(*r) for r in offers), active)[:5]
+    listings = valid_listings((Listing(*r) for r in offers), active)[: cfg.gui.detail_listings]
     by_profile = {
         p.name: repo_prices.price_details(conn, cfg, [oid], p.name)[oid]
         for p in prefs.purchase_profile
@@ -67,7 +67,11 @@ def detail(session: Session, deck: str, name: str, cancel: CancelToken) -> Detai
                     url = httpx.URL(row[1])
                     if url.scheme != "https" or url.host != "cards.scryfall.io":
                         raise ValueError("URL immagine non Scryfall")
-                    response = httpx.get(url, timeout=cfg.sync.timeout_s)
+                    response = httpx.get(
+                        url,
+                        timeout=cfg.sync.timeout_s,
+                        headers={"User-Agent": cfg.sync.user_agent, "Accept": "image/jpeg"},
+                    )
                     response.raise_for_status()
                     cancel.check()
                     image.parent.mkdir(parents=True, exist_ok=True)
