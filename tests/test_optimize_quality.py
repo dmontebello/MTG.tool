@@ -6,7 +6,7 @@ from mtgtool.classify.pipeline import build_classifier
 from mtgtool.config import Config
 from mtgtool.decks.data import load_entries
 from mtgtool.domain.models import Card, DeckEntry
-from mtgtool.optimize.candidates import land_value
+from mtgtool.optimize.candidates import basic_fetch, land_value
 from mtgtool.optimize.model import _coefficient, _quota_roles, land_window, quota_bounds
 from mtgtool.optimize.proposal import pair_changes
 from mtgtool.services import optimize
@@ -129,7 +129,12 @@ def test_basic_beats_tapped_monocolor_land(cfg: Config) -> None:
         "Check Land enters tapped unless you control a Swamp.\n{T}: Add {B}.",
         produced_mana=("B",),
     )
-    dual = make_card("Tapped Dual", "Land", "Tapped Dual enters tapped.", produced_mana=("W", "B"))
+    dual = make_card(
+        "Tapped Dual",
+        "Land",
+        "Tapped Dual enters tapped.\n{T}: Add {W} or {B}.",
+        produced_mana=("W", "B"),
+    )
     entries = {
         "basic": make_entry(basic, {"LAND": 1.0}),
         "tapped": make_entry(tapped, {"LAND": 1.0}, {"enters_tapped": 1.0}),
@@ -139,7 +144,7 @@ def test_basic_beats_tapped_monocolor_land(cfg: Config) -> None:
     v = {k: land_value(e, identity=IDENTITY, edhrec=None, opt=cfg.opt) for k, e in entries.items()}
     assert v["basic"] == cfg.opt.land.base
     assert v["tapped"] < v["basic"]
-    assert v["check"] == v["basic"]  # conditionally tapped is not penalised
+    assert v["check"] == v["basic"] - cfg.opt.land.nonbasic_penalty  # conditional: no tapped cost
     assert v["dual"] > v["tapped"]  # fixing offsets the tapped penalty
 
 
@@ -170,3 +175,88 @@ def test_liesa_budget_150_cuts_are_explained(liesa: Session) -> None:
         if change.out_name and not change.in_name and change.out_cents < 100:
             assert not change.reason.startswith("quota"), change
             assert change.reason != "terre" or change.out_name in {"Plains", "Swamp"}, change
+
+
+# ----------------------------------------------------------------------------- hotfix O6
+
+
+def land(name: str, text: str, **extra: object) -> DeckEntry:
+    return make_entry(
+        make_card(name, "Land", text, **extra),
+        {"LAND": 1.0},
+        {"enters_tapped": 1.0} if "enters tapped" in text.lower() else {},
+    )
+
+
+def test_fetch_lands_are_not_better_than_basics(cfg: Config) -> None:
+    """O6: tapped fetches, Exotic Orchard and tapped duals do not clearly beat a basic."""
+    opt = cfg.opt
+    margin = opt.change_penalty / 1000  # what swapping out a basic costs in the objective
+    wilds = land(
+        "Evolving Wilds",
+        "{T}, Sacrifice this land: Search your library for a basic land card, put it onto the "
+        "battlefield tapped, then shuffle.",
+    )
+    passage = land(
+        "Fabled Passage",
+        "{T}, Sacrifice this land: Search your library for a basic land card, put it onto the "
+        "battlefield tapped, then shuffle. Then if you control four or more lands, untap it.",
+    )
+    flats = land(
+        "Marsh Flats",
+        "{T}, Pay 1 life, Sacrifice this land: Search your library for a Plains or Swamp card, "
+        "put it onto the battlefield, then shuffle.",
+    )
+    orchard = land(
+        "Exotic Orchard",
+        "{T}: Add one mana of any color that a land an opponent controls could produce.",
+        produced_mana=("W", "B"),
+    )
+    tapped_dual = land("Tapped Dual", "This land enters tapped.\n{T}: Add {W} or {B}.")
+    shock = land(
+        "Shock Dual",
+        "As this land enters, you may pay 2 life. If you don't, it enters tapped.\n"
+        "{T}: Add {W} or {B}.",
+    )
+    check = land(
+        "Check Dual",
+        "This land enters tapped unless you control a Plains or a Swamp.\n{T}: Add {W} or {B}.",
+    )
+
+    def v(entry: DeckEntry) -> float:
+        return land_value(entry, identity=IDENTITY, edhrec=(0.3, 0.0), opt=opt)
+
+    base = opt.land.base
+    for fetch_tapped in (wilds, orchard, tapped_dual):
+        assert v(fetch_tapped) <= base + margin, fetch_tapped.card.name
+    assert basic_fetch(wilds, IDENTITY) == (frozenset("WB"), True)
+    assert basic_fetch(passage, IDENTITY) == (frozenset("WB"), False)
+    assert basic_fetch(flats, IDENTITY) == (frozenset("WB"), False)
+    for untapped in (passage, flats, shock, check):
+        assert v(untapped) >= base + 0.5, untapped.card.name
+
+
+def test_liesa_150_replaces_basics_only_with_real_improvements(liesa: Session) -> None:
+    """O6: basics out <= non-basic lands in with v_land >= base + 0.5; Consistency stays near V0."""
+    liesa.cfg = replace(liesa.cfg, opt=replace(liesa.cfg.opt, ls_max_iter=2))
+    base = deck_report(liesa, "liesa", 1, simulate=False)
+    result = optimize.optimize(liesa, "liesa", 150, max_changes=20).result
+    assert all(
+        not name.endswith(("Plains", "Swamp"))
+        for c in result.changes
+        for name in (c.out_name or "", c.in_name or "")
+    )
+    in_ids = {c.oracle_id for c in result.cards} - {e.card.oracle_id for e in base.deck.entries}
+    entering = [e for e in load_entries(liesa.conn, result.cards) if e.card.oracle_id in in_ids]
+    strong = [
+        e
+        for e in entering
+        if e.card.is_land
+        and land_value(e, identity=IDENTITY, edhrec=None, opt=liesa.cfg.opt)
+        >= liesa.cfg.opt.land.base + 0.5
+    ]
+    assert sum(q for _name, q in result.basics_out) <= len(strong) + sum(
+        q for _name, q in result.basics_in
+    )
+    old = base.payload["pillars"]["Consistency"]
+    assert result.new_stats["pillars"]["Consistency"] >= old - 1  # type: ignore[index]

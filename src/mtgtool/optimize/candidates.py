@@ -83,7 +83,19 @@ def role_part(entry: DeckEntry, castability: float, opt: Opt) -> float:
     )
 
 
-_CONDITIONAL_TAPPED_RE = re.compile(r"\bunless\b|you may pay \d+ life|if you don't")
+_CONDITIONAL_TAPPED_RE = re.compile(r"tapped unless|you may pay \d+ life|if you don't")
+_FETCH_RE = re.compile(
+    r"search your library for (?:an? |up to \w+ )?"
+    r"((?:basic )?land|(?:(?:basic )?(?:plains|island|swamp|mountain|forest)(?: or )?)+)"
+    r"(?: cards?)?[^.]*?put (?:it|that card|them) onto the battlefield( tapped)?"
+)
+_FETCH_UNTAP_RE = re.compile(r"\buntap\b|\bunless\b")
+_TAP_MANA_RE = re.compile(r"^\{t\}(?:, pay \d+ life)?: add ([^\n]*)", re.MULTILINE)
+_RESTRICTED_RE = re.compile(r"activate (?:this ability )?only|spend this mana only|only if")
+_COLOR_SYMBOL_RE = re.compile(r"\{([wubrg])\}")
+_ANY_COLOR = "one mana of any color"
+_OPPONENT_LANDS = "an opponent controls could produce"
+_BASIC_TYPE_COLOR = {"plains": "W", "island": "U", "swamp": "B", "mountain": "R", "forest": "G"}
 
 
 def enters_tapped_always(entry: DeckEntry) -> bool:
@@ -93,6 +105,42 @@ def enters_tapped_always(entry: DeckEntry) -> bool:
     return not _CONDITIONAL_TAPPED_RE.search(entry.card.oracle_text.lower())
 
 
+def tap_colors(entry: DeckEntry, identity: Sequence[str]) -> frozenset[str]:
+    """Colours a land adds with a plain ``{T}`` ability (``{T}, Pay N life`` too), in ``identity``.
+
+    ``produced_mana`` also lists colours behind costs ("{1}, {T}: any color", sacrifice): they do
+    not make a land a reliable fixer. "Any color an opponent's land could produce" counts as none.
+    """
+    found: set[str] = set()
+    for effect in _TAP_MANA_RE.findall(entry.card.oracle_text.lower()):
+        if _OPPONENT_LANDS in effect or _RESTRICTED_RE.search(effect):
+            continue
+        if _ANY_COLOR in effect:
+            found.update(identity)
+        found.update(c.upper() for c in _COLOR_SYMBOL_RE.findall(effect))
+    return frozenset(found) & set(identity)
+
+
+def basic_fetch(entry: DeckEntry, identity: Sequence[str]) -> tuple[frozenset[str], bool]:
+    """Colours a land can fetch onto the battlefield, and whether the fetched land is tapped.
+
+    docs/06 §3 (O6): ``basic land card`` = every colour of ``identity``; named types = theirs.
+    The fetched land counts as tapped only if it is put onto the battlefield tapped for sure
+    (Evolving Wilds, Terramorphic Expanse: yes; Fabled Passage may untap it, pay-life fetches: no).
+    """
+    text = entry.card.oracle_text.lower()
+    match = _FETCH_RE.search(text) if entry.card.is_land else None
+    if match is None:
+        return frozenset(), False
+    kind = match.group(1)
+    if kind.endswith("land"):
+        colors = frozenset(identity)
+    else:
+        colors = frozenset(c for t, c in _BASIC_TYPE_COLOR.items() if t in kind) & set(identity)
+    tapped = bool(match.group(2)) and not _FETCH_UNTAP_RE.search(text[match.end() :])
+    return colors, tapped
+
+
 def land_value(
     entry: DeckEntry,
     *,
@@ -100,23 +148,34 @@ def land_value(
     edhrec: tuple[float, float] | None,
     opt: Opt,
 ) -> float:
-    """``v_land`` of docs/06 §3: base + fixing − tapped + strong roles + EDHREC (no theme)."""
+    """``v_land`` of docs/06 §3 (rev. O6): base, fixing, tapped, strong roles; no theme/synergy.
+
+    RAMP_LAND does not count as a role here: for a land it only says "fetches a land", which the
+    fetched colours and the tapped penalty already price.
+
+    EDHREC inclusion counts (``opt.land.w_incl``) only for a land that already has an advantage; a
+    non-basic land starts ``opt.land.nonbasic_penalty`` below a basic one.
+    """
     land = opt.land
-    produced = {c for c in entry.card.produced_mana if c in identity}
-    inclusion, synergy = edhrec if edhrec else (0.0, 0.0)
+    fetched, fetch_tapped = basic_fetch(entry, identity)
+    produced = tap_colors(entry, identity) | fetched
+    tapped = enters_tapped_always(entry) or fetch_tapped
     role_bonus = sum(
         opt.role_weight.get(r, opt.role_weight["default"]) * i
         for r, i in entry.roles.items()
-        if r != str(Role.LAND) and i >= land.role_min
+        if r not in (str(Role.LAND), str(Role.RAMP_LAND)) and i >= land.role_min
     )
-    return (
+    fixing = land.w_fix * max(0, len(produced) - 1)
+    value = (
         land.base
-        + land.w_fix * max(0, len(produced) - 1)
-        - land.w_tapped * (1.0 if enters_tapped_always(entry) else 0.0)
+        + fixing
+        - land.w_tapped * (1.0 if tapped else 0.0)
         + role_bonus
-        + opt.w_incl * inclusion
-        + opt.w_syn * max(0.0, synergy)
+        - (0.0 if entry.card.is_basic else land.nonbasic_penalty)
     )
+    if edhrec and (len(produced) >= 2 or role_bonus > 0):
+        value += land.w_incl * edhrec[0]
+    return value
 
 
 def card_value(

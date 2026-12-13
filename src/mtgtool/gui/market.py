@@ -261,6 +261,10 @@ class Optimize(DeckPage):
             + (", ".join(r.combos_kept) or "nessuna")
             + "    Perse · "
             + (", ".join(r.combos_lost) or "nessuna")
+            + "\nBasi tolte · "
+            + (", ".join(f"{q} × {n}" for n, q in r.basics_out) or "nessuna")
+            + "    Aggiunte · "
+            + (", ".join(f"{q} × {n}" for n, q in r.basics_in) or "nessuna")
             + "\nVincoli rilassati · "
             + (", ".join(r.relaxed) or "nessuno")
         )

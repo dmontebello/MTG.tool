@@ -33,6 +33,10 @@ def _qty_name(qty: int, name: str | None) -> str:
     return f"{qty}× {name}" if qty > 1 else (name or "")
 
 
+def _basics(basics: tuple[tuple[str, int], ...]) -> str:
+    return ", ".join(f"{qty}× {name}" for name, qty in basics) or "nessuna"
+
+
 def _render_proposal(name: str, result: OptimizeResult, profile_label: str) -> None:
     saving = result.base_cost_cents - result.spent_cents
     out.print(
@@ -75,6 +79,9 @@ def _render_proposal(name: str, result: OptimizeResult, profile_label: str) -> N
                 _qty_name(c.in_qty, c.in_name), _eur(c.in_cents * max(c.in_qty, 1)), c.reason
             )
         out.print(table)
+    out.print(
+        f"Basi tolte: {_basics(result.basics_out)} · Basi aggiunte: {_basics(result.basics_in)}"
+    )
     relaxed = ", ".join(result.relaxed) if result.relaxed else "nessuno"
     out.print(f"Vincoli rilassati: {relaxed}")
     out.print(f"Cambi: {result.cards_out} carte uscite (massimo {result.max_changes_used})")
@@ -149,7 +156,12 @@ def register(app: typer.Typer, deck_app: typer.Typer) -> None:
                 decks_service.comparison_payload(
                     result.diff, result.old_stats, result.new_stats, result.deltas, cfg
                 )
-                | {"proposal_id": result.proposal_id, "relaxed": list(result.relaxed)}
+                | {
+                    "proposal_id": result.proposal_id,
+                    "relaxed": list(result.relaxed),
+                    "basics_out": [list(b) for b in result.basics_out],
+                    "basics_in": [list(b) for b in result.basics_in],
+                }
             )
         else:
             _render_proposal(name, result, purchase_profile_label(cfg))

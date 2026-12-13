@@ -343,6 +343,8 @@ class OptLand:
     w_fix: float
     w_tapped: float
     role_min: float
+    w_incl: float
+    nonbasic_penalty: float
 
 
 @dataclass(frozen=True, slots=True)
