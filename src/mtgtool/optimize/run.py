@@ -16,7 +16,7 @@ from mtgtool.decks.pipeline import analyze, analyze_cards, ensure_stats, stats_p
 from mtgtool.domain.models import DeckCard
 from mtgtool.metrics.report import MetricDelta, metric_deltas, sim_deltas
 from mtgtool.optimize.candidates import build_pool, load_user_exclude
-from mtgtool.optimize.local_search import Evaluator, Selection, local_search
+from mtgtool.optimize.local_search import Evaluator, Selection, local_search, objective
 from mtgtool.optimize.model import OptimizerError, Settings, small_combos, solve
 from mtgtool.optimize.proposal import Change, pair_changes, save_proposal
 from mtgtool.optimize.solver import backend_available
@@ -82,51 +82,82 @@ def optimize_deck(
     _require_backend(cfg.opt.solver)
     say = progress or (lambda _msg: None)
     base = analyze(conn, cfg, deck, loaded)
-    banned = load_user_exclude(resolve_path(cfg.paths.user_exclude))
-    pool = build_pool(
-        conn, cfg, deck, loaded.meta.cards, base.entries, base.report, settings.budget_cents, banned
-    )
-    say(f"pool: {len(pool.candidates)} candidates")
-    solution = solve(pool, base.entries, base.report, cfg, settings, base.context.complete)
-    say(f"{cfg.opt.solver}: {solution.status} in {solution.solve_seconds:.1f} s")
-
-    commanders = [e.card.oracle_id for e in base.entries if e.board == "commander"]
-    pool_ids = [c.oracle_id for c in pool.candidates] + commanders
     keep = small_combos(base.context.complete)
-    pool_complete, pool_near = repo_combos.find_combos(conn, pool_ids, pool.identity)
-    prices: dict[str, int | None] = {c.oracle_id: c.price_cents for c in pool.candidates}
-    prices.update({b.entry.card.oracle_id: b.price_cents for b in pool.basics})
-    prices.update({e.card.oracle_id: base.prices.get(e.card.oracle_id) for e in base.entries})
-    evaluator = Evaluator(
-        cfg,
-        pool,
-        base.entries,
-        base.report,
-        prices,
-        repo_edhrec.card_stats(conn, deck["commander_slug"]),
-        base.context.rules,
-        pool_complete,
-        pool_near,
-        active=solution.active,
-        max_changes=solution.max_changes_used,
-        keep_combos=keep,
-        allow_break_combo=settings.allow_break_combo,
-    )
-    started = time.perf_counter()
-    result = local_search(
-        evaluator, Selection(frozenset(solution.cards), solution.basics), settings, say
-    )
-    search_seconds = time.perf_counter() - started
+    base_cost = base.report.base.price_total_cents
+    if settings.max_changes == 0 and base_cost <= settings.budget_cents:
+        new_cards, slots, final = loaded.meta.cards, loaded.slots, base
+        spent, cards_out, max_changes_used, iterations = base_cost, 0, 0, 0
+        search_seconds, solver_seconds = 0.0, 0.0
+        start_score = end_score = objective(base.report, 0, cfg)
+        prices = base.prices
+        on_theme = set(base.report.theme.on_theme)
+        final_ids = {e.card.oracle_id for e in base.entries if e.board != "maybe"}
+        relaxed: tuple[str, ...] = ()
+        timed_out = False
+        say("zero changes: keeping the base version")
+    else:
+        banned = load_user_exclude(resolve_path(cfg.paths.user_exclude))
+        pool = build_pool(
+            conn,
+            cfg,
+            deck,
+            loaded.meta.cards,
+            base.entries,
+            base.report,
+            settings.budget_cents,
+            banned,
+        )
+        say(f"pool: {len(pool.candidates)} candidates")
+        solution = solve(pool, base.entries, base.report, cfg, settings, base.context.complete)
+        say(f"{cfg.opt.solver}: {solution.status} in {solution.solve_seconds:.1f} s")
 
-    final_entries = evaluator.entries(result.selection)
-    new_cards = tuple(
-        DeckCard(e.card.oracle_id, e.qty, e.board, e.locked)  # type: ignore[arg-type]
-        for e in sorted(final_entries, key=lambda e: (e.board, e.card.oracle_id))
-    )
-    slots = versioning.inherit_slots(
-        versioning.load_slots(conn, deck["deck_id"], loaded.meta.version), new_cards
-    )
-    final = analyze_cards(conn, cfg, deck, new_cards, slots, entries=final_entries)
+        commanders = [e.card.oracle_id for e in base.entries if e.board == "commander"]
+        pool_ids = [c.oracle_id for c in pool.candidates] + commanders
+        pool_complete, pool_near = repo_combos.find_combos(conn, pool_ids, pool.identity)
+        prices: dict[str, int | None] = {c.oracle_id: c.price_cents for c in pool.candidates}
+        prices.update({b.entry.card.oracle_id: b.price_cents for b in pool.basics})
+        prices.update({e.card.oracle_id: base.prices.get(e.card.oracle_id) for e in base.entries})
+        evaluator = Evaluator(
+            cfg,
+            pool,
+            base.entries,
+            base.report,
+            prices,
+            repo_edhrec.card_stats(conn, deck["commander_slug"]),
+            base.context.rules,
+            pool_complete,
+            pool_near,
+            active=solution.active,
+            max_changes=solution.max_changes_used,
+            keep_combos=keep,
+            allow_break_combo=settings.allow_break_combo,
+        )
+        started = time.perf_counter()
+        result = local_search(
+            evaluator, Selection(frozenset(solution.cards), solution.basics), settings, say
+        )
+        search_seconds = time.perf_counter() - started
+
+        final_entries = evaluator.entries(result.selection)
+        new_cards = tuple(
+            DeckCard(e.card.oracle_id, e.qty, e.board, e.locked)  # type: ignore[arg-type]
+            for e in sorted(final_entries, key=lambda e: (e.board, e.card.oracle_id))
+        )
+        slots = versioning.inherit_slots(
+            versioning.load_slots(conn, deck["deck_id"], loaded.meta.version), new_cards
+        )
+        final = analyze_cards(conn, cfg, deck, new_cards, slots, entries=final_entries)
+        spent = evaluator.cost(result.selection)
+        cards_out = len(evaluator.base_ids - set(result.selection.cards))
+        final_ids = set(result.selection.cards) | evaluator.commander_ids
+        on_theme = set(base.report.theme.on_theme) | {
+            c.oracle_id for c in pool.candidates if c.on_theme
+        }
+        relaxed = solution.relaxed
+        solver_seconds = solution.solve_seconds
+        max_changes_used = solution.max_changes_used
+        iterations, start_score, end_score = result.iterations, result.start_score, result.end_score
+        timed_out = result.timed_out
     old_stats = ensure_stats(conn, cfg, deck, loaded.meta.version)
     new_stats = json.loads(
         json.dumps(
@@ -144,15 +175,9 @@ def optimize_deck(
         (added if after > before else removed).append(
             (by_new[oid] if after > before else by_old[oid], abs(after - before))
         )
-    on_theme = set(base.report.theme.on_theme) | {
-        c.oracle_id for c in pool.candidates if c.on_theme
-    }
     changes = pair_changes(
         removed, added, {**base.prices, **prices}, base.report.theme.primary, on_theme
     )
-    spent = evaluator.cost(result.selection)
-    cards_out = len(evaluator.base_ids - set(result.selection.cards))
-    final_ids = set(result.selection.cards) | evaluator.commander_ids
     kept_names, lost_names = [], []
     for combo in keep:
         label = " + ".join(combo.pieces)
@@ -163,14 +188,14 @@ def optimize_deck(
         "sim": [asdict(d) for d in sim_deltas(old_stats.get("sim"), new_stats.get("sim"), cfg)],  # type: ignore[arg-type]
         "metrics": [asdict(d) for d in deltas],
         "changes": [asdict(c) for c in changes],
-        "relaxed": list(solution.relaxed),
+        "relaxed": list(relaxed),
         "spent_cents": spent,
         "base_cost_cents": base.report.base.price_total_cents,
-        "solver_seconds": solution.solve_seconds,
+        "solver_seconds": solver_seconds,
         "search_seconds": search_seconds,
-        "iterations": result.iterations,
+        "iterations": iterations,
         "cards_out": cards_out,
-        "max_changes": solution.max_changes_used,
+        "max_changes": max_changes_used,
         "combos_kept": kept_names,
         "combos_lost": lost_names,
     }
@@ -190,22 +215,22 @@ def optimize_deck(
         spent_cents=spent,
         base_cost_cents=base.report.base.price_total_cents,
         changes=changes,
-        relaxed=solution.relaxed,
+        relaxed=relaxed,
         diff=diff,
         names=names,
         old_stats=old_stats,
         new_stats=new_stats,
         deltas=deltas,
-        solver_seconds=solution.solve_seconds,
+        solver_seconds=solver_seconds,
         search_seconds=search_seconds,
-        iterations=result.iterations,
-        start_score=result.start_score,
-        end_score=result.end_score,
-        max_changes_used=solution.max_changes_used,
+        iterations=iterations,
+        start_score=start_score,
+        end_score=end_score,
+        max_changes_used=max_changes_used,
         cards=new_cards,
         cards_out=cards_out,
         combos_kept=tuple(kept_names),
         combos_lost=tuple(lost_names),
-        ls_timed_out=result.timed_out,
+        ls_timed_out=timed_out,
         solver=cfg.opt.solver,
     )
