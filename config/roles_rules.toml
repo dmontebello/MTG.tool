@@ -600,3 +600,14 @@ pattern = '''sacrifice (a|another) (creature|artifact|permanent)[^:]*:'''
 search = '''search(?:es)? (?:your|their|its controller's|target player's) library for ([^.;]*)'''
 cut = ''',? ?(?:and )?(?:then )?(?:reveal|put|shuffle|exile)\b'''
 land_object = '''(?:(?:an?|one|two|three|four|x|up to \w+|any number of|that many) )?(?:(?:basic|snow|snow-covered|nonbasic|legendary) )*(?:land|plains|island|swamp|mountain|forest|gate|desert|cave|town|locus)(?: cards?)?(?:(?:,| or| and)(?: (?:an?|one))?(?: (?:basic|snow|snow-covered))* (?:land|plains|island|swamp|mountain|forest|gate|desert|cave|town|locus)(?: cards?)?)*(?: with [^,.;]*| named [^,.;]*)?'''
+
+# Guardia mana condizionato (doc 03 §2.1c): una carta perde FAST_MANA, RAMP_ROCK e RAMP_DORK se OGNI
+# `add ...` del testo sta in un'abilità che richiede un attacco/blocco/danno/tap, o in un Veicolo con crew.
+# `add` trova il mana aggiunto; `conditional` si applica alla riga (abilità) che lo contiene.
+[mana_guard]
+add = '''\badd\s+(?:\{|one\b|two\b|three\b|four\b|five\b|six\b|x\b|an amount of)'''
+conditional = '''\b(?:attacks|blocks|deals (?:combat )?damage|becomes tapped)\b'''
+vehicle_type = "Vehicle"
+vehicle_crew = '''\bcrew\s+\d+'''
+# un `{T}: Add` resta valido anche su un Veicolo (es. Cultivator's Caravan: produce mana senza crew)
+tap_ability = '''\{t\}[^:\n]*:\s*add\b'''
