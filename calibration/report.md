@@ -1,6 +1,6 @@
 # Report di taratura
 
-Generato il 2026-12-13 21:44 UTC da `tools/calibrate.py` (2000 partite per mazzo, seed della configurazione). Lavora su una copia temporanea del DB.
+Generato il 2026-12-13 22:18 UTC da `tools/calibrate.py` (2000 partite per mazzo, seed della configurazione). Lavora su una copia temporanea del DB.
 
 ## Tool contro Commandersalt
 
@@ -29,11 +29,11 @@ Pearson power (base) tool vs CS: n/d
 
 ## Ottimizzatore al 50 % del prezzo
 
-Budget = 50% del prezzo del mazzo. Anomalia = un pilastro sotto V0 di oltre 5 punti.
+Budget = 50% del prezzo del mazzo. L'ottimizzatore produce suggerimenti (nessuna versione è salvata): le colonne descrivono lo stato che si avrebbe applicandoli TUTTI, solo a titolo di verifica. Anomalia = un pilastro sotto V0 di oltre 5 punti.
 
-| Mazzo | Budget → spesa | Vincoli | Rilassati | Terre prima → dopo | Base tolte | Combo (mantenute / perse) | Δ Consistency | Δ Efficiency | Δ Interaction | Δ Win | Tempi (solver / ricerca / totale) |
+| Mazzo | Budget → spesa (tutti applicati) | Vincoli | Rilassati | Terre prima → dopo | Base tolte | Combo (mantenute / perse) | Δ Consistency | Δ Efficiency | Δ Interaction | Δ Win | Tempi (solver / ricerca / totale) |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| liesa | 356.08 → 354.12 € | rispettati | nessuno | 32 → 33 | 7× Plains, 8× Swamp | 10 / 0 | +5.0 | +9.7 | +6.8 | +1.4 | 0.2 / 0.9 / 2.7 s |
+| liesa | 356.08 → 354.12 € | rispettati | nessuno | 32 → 33 | 7× Plains, 8× Swamp | 10 / 0 | +5.0 | +9.7 | +6.8 | +1.4 | 0.3 / 1.3 / 4.2 s |
 
 ### Anomalie
 

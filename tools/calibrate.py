@@ -435,10 +435,14 @@ def render_fit(fit: Fit) -> list[str]:
 
 def render_optimize(checks: Sequence[OptimizeCheck]) -> list[str]:
     lines = [
-        f"Budget = {BUDGET_FRACTION:.0%} del prezzo del mazzo. Anomalia = un pilastro sotto V0 di "
-        f"oltre {ANOMALY_POINTS:g} punti.",
+        f"Budget = {BUDGET_FRACTION:.0%} del prezzo del mazzo. L'ottimizzatore produce "
+        "suggerimenti "
+        "(nessuna versione è salvata): le colonne descrivono lo stato che si avrebbe applicandoli "
+        f"TUTTI, solo a titolo di verifica. Anomalia = un pilastro sotto V0 di oltre "
+        f"{ANOMALY_POINTS:g} punti.",
         "",
-        "| Mazzo | Budget → spesa | Vincoli | Rilassati | Terre prima → dopo | Base tolte "
+        "| Mazzo | Budget → spesa (tutti applicati) | Vincoli | Rilassati "
+        "| Terre prima → dopo | Base tolte "
         "| Combo (mantenute / perse) | Δ Consistency | Δ Efficiency | Δ Interaction | Δ Win "
         "| Tempi (solver / ricerca / totale) |",
         "|---|---|---|---|---|---|---|---|---|---|---|---|",
