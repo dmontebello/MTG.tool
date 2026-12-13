@@ -30,6 +30,9 @@ ottimizzare mazzi Magic: The Gathering formato Commander.
    ogni funzione futura producono **suggerimenti con la loro valutazione**, mai modifiche applicate.
    Vietati: "applica tutto", "accetta proposta", selezioni pre-spuntate, "seleziona tutti", salvataggi
    automatici.
+10. **Task in `docs/tasks/`** (dal 2026-12-14): quando il prompt indica un file `docs/tasks/Txx-*.md`,
+    eseguilo **alla lettera** secondo `docs/tasks/README.md`. Non progettare, non estendere, non
+    rifattorizzare: se un passo non torna, fermati e scrivilo in `OPEN_QUESTIONS.md`.
 
 ## Workflow git (obbligatorio)
 

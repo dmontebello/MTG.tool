@@ -1,0 +1,235 @@
+# MTGtool — Guida utente
+
+MTGtool ti aiuta a costruire e migliorare i tuoi mazzi Commander. **Il mazzo lo fai tu**:
+il tool analizza, simula, misura e suggerisce. Non cambia mai il mazzo da solo: ogni carta che
+entra o esce è una tua scelta, e ogni modifica diventa una nuova versione con una tua nota.
+
+Tutto il calcolo avviene sul tuo PC, senza intelligenza artificiale e senza connessione.
+La rete serve solo per aggiornare i dati (carte, statistiche EDHREC, combo, prezzi).
+
+---
+
+## 1. Installazione
+
+1. Scarica `MTGtool-<versione>-x64.msi` (PC normali) oppure `-arm64.msi` (PC con processore ARM)
+   dalla pagina Releases.
+2. Fai doppio clic sul file. Non servono diritti di amministratore.
+3. Se Windows mostra "Editore sconosciuto": *Ulteriori informazioni → Esegui comunque*
+   (il pacchetto non è firmato digitalmente).
+
+Dopo l'installazione trovi **MTGtool** nel menu Start. Da un terminale *nuovo* funziona anche
+il comando `mtgtool`.
+
+**Aggiornare:** installa il nuovo MSI sopra il vecchio. I tuoi mazzi e i dati restano.
+Al primo avvio dopo un aggiornamento il tool ricalcola la classificazione delle carte
+(circa 20–30 secondi, una volta sola).
+
+**Disinstallare:** da *Impostazioni di Windows → App*. I tuoi dati restano in
+`%LOCALAPPDATA%\MTGtool`: cancella quella cartella a mano se vuoi eliminarli.
+
+---
+
+## 2. Primo avvio
+
+Una procedura guidata ti accompagna in quattro passi:
+
+1. **Scarica e classifica i dati** — circa 1 GB da scaricare (carte, tag, combo, EDHREC).
+   Può richiedere diversi minuti. Puoi annullare e riprendere più tardi.
+2. **Token CardTrader (facoltativo)** — serve per i prezzi più precisi (vedi §8).
+   Puoi lasciarlo vuoto e aggiungerlo dopo.
+3. **Profilo d'acquisto** — lingue, condizione minima, foil… (vedi §8).
+4. **Importa il primo mazzo** — oppure termina e fallo dopo.
+
+---
+
+## 3. Importare un mazzo da Moxfield
+
+1. Su Moxfield: *Export → Copy as text* (oppure scarica il file .txt).
+2. In MTGtool: **Importa** (o `Ctrl+I`), dai un nome al mazzo, una nota (es. "versione iniziale")
+   e incolla la lista.
+3. **Comandante.** Il tool lo riconosce se nella lista c'è:
+   - una sezione `Commander`, oppure
+   - `*CMDR*` alla fine della riga, oppure
+   - una riga vuota che separa 1–2 carte all'inizio o alla fine della lista.
+
+   Se non lo riconosce, scegli il comandante nel campo **Comandante**: il tool elenca le carte
+   della lista che possono essere un comandante. Non ne sceglie mai uno al posto tuo.
+4. Le carte a due facce vanno bene sia come `Nome A // Nome B` sia come `Nome A / Nome B`.
+
+La lista deve avere 100 carte, comandante incluso, e rispettare singleton e identità di colore.
+Se qualcosa non va, l'import si ferma e ti dice quale riga correggere: non viene salvato nulla.
+
+Da terminale:
+
+```
+mtgtool deck import liesa lista.txt --note "versione iniziale"
+mtgtool deck import liesa lista.txt --commander "Liesa, Shroud of Dusk" --note "v1"
+```
+
+---
+
+## 4. Leggere l'analisi
+
+Seleziona un mazzo nella colonna a sinistra. Le schede in alto:
+
+| Scheda | Cosa mostra |
+|---|---|
+| **Panoramica** | Power, i quattro pilastri, bracket, tema, prezzo, confronto con la versione precedente |
+| **Carte** | Ogni carta con ruoli, prezzo e **valore nel mazzo** (quanto perdi se la togli) |
+| **Mana** | Curva, terre, fonti per colore, probabilità di lanciare le carte in tempo |
+| **Simulazione** | Partite simulate dal vivo (mano iniziale, mulligan, turni) |
+| **Drain** | Quanta vita fai perdere agli avversari per turno |
+| **Combo** | Combo complete nel mazzo e combo a una carta di distanza |
+| **Versioni** | Storico delle versioni con note, grafici e differenze |
+| **Modifica** | Dove cambi il mazzo (§6) |
+| **Suggerimenti budget** | Proposte di carte per rientrare in un budget (§7) |
+| **Prezzi** | Costo del mazzo con il tuo profilo d'acquisto |
+
+### I quattro pilastri (0–100)
+
+- **Consistency** — quanto spesso il mazzo fa ciò che deve: mani buone, terre giuste, pescate, tutor.
+- **Efficiency** — quanto è veloce ed economico: curva, ramp, costo medio.
+- **Interaction** — quanto può fermare gli altri: rimozioni, wipe, counter, protezione.
+- **Win** — quanto e quanto presto può chiudere la partita: finisher, combo, drain.
+
+### Power (1–10) e bracket
+
+Il **power** riassume i pilastri. Alcune caratteristiche lo alzano o lo limitano: per esempio una
+combo veloce porta il power almeno a 7. Il **bracket** (1–5) segue le regole ufficiali Commander
+(game changer, combo a due carte, extra turni, distruzione di terre).
+
+> I numeri servono soprattutto a **confrontare** versioni dello stesso mazzo. Il valore assoluto
+> non è ancora tarato su altri siti (es. Commandersalt): un 7 qui non è per forza un 7 altrove.
+
+### Il valore di una carta dipende dal mazzo
+
+La stessa carta può essere fondamentale in un mazzo e inutile in un altro. Nella scheda **Carte**
+la colonna del valore dice quanto peggiorerebbe *questo* mazzo senza quella carta: le carte con
+valore più basso sono le prime da rivedere.
+
+---
+
+## 5. Simulazione
+
+La simulazione gioca migliaia di partite da solo, senza avversari ("goldfish"): mescola, pesca,
+fa mulligan, gioca terre, ramp e magie. Misura per esempio:
+
+- quanto spesso tieni la mano iniziale;
+- in che turno lanci il comandante;
+- quanto spesso resti senza terre (*screw*) o con troppe terre (*flood*);
+- la probabilità di avere una combo pronta entro un certo turno.
+
+Non simula gli avversari né il combattimento: misura come "gira" il mazzo, non chi vince.
+Usa sempre le stesse partite casuali (stesso *seed*), così la differenza tra due versioni dipende
+dalle carte e non dal caso.
+
+---
+
+## 6. Modificare il mazzo
+
+1. Scheda **Modifica**: a sinistra la lista attuale, a destra la ricerca carte (solo carte legali
+   nei colori del comandante, con prezzo e statistiche EDHREC).
+2. Aggiungi e togli carte: compaiono in **Modifiche in sospeso** e puoi annullarle una per una.
+3. Il pannello dei **delta** si aggiorna da solo: power, pilastri, terre, prezzo, combo.
+   *Simula modifiche* rifà la simulazione con le stesse partite della versione di partenza.
+4. **Salva versione** (`Ctrl+S`) chiede una nota (obbligatoria). La versione precedente resta salvata.
+
+Da terminale:
+
+```
+mtgtool deck edit liesa --remove "Sol Ring" --add "Arcane Signet" --preview
+mtgtool deck edit liesa --remove "Sol Ring" --add "Arcane Signet" --save --note "meno salt"
+```
+
+---
+
+## 7. Suggerimenti budget
+
+Vuoi che il mazzo costi meno, o vuoi spendere un budget nel modo migliore?
+
+1. Scheda **Suggerimenti budget**: imposta il budget, il numero massimo di cambi e le opzioni
+   (mantieni tema, bracket massimo, combo).
+2. **Cerca suggerimenti**: il tool cerca la combinazione migliore di carte che rispetta budget,
+   numero di terre, fonti di colore, tema e combo.
+3. Il risultato è un **elenco numerato di suggerimenti** ("togli X, metti Y", oppure un'uscita o
+   un'entrata singola). Ognuno mostra il motivo, la differenza di prezzo e l'effetto sul mazzo
+   **se lo applichi da solo**.
+4. **Nessun suggerimento è selezionato.** Spunta tu quelli che ti convincono: sotto vedi spesa e
+   delta della tua selezione.
+5. **Porta in Modifica**: i suggerimenti scelti arrivano in *Modifiche in sospeso*. Lì puoi
+   aggiungere altro, togliere qualcosa e salvare la versione con la tua nota.
+
+Il riquadro "Se li applicassi tutti" è solo informativo: non c'è un pulsante "applica tutto".
+
+Da terminale:
+
+```
+mtgtool optimize liesa --budget 150
+mtgtool deck edit liesa --suggestions 3 --pick 1,4,7 --preview
+mtgtool deck edit liesa --suggestions 3 --pick 1,4,7 --save --note "budget 150, scelte 1-4-7"
+```
+
+---
+
+## 8. Prezzi e profili d'acquisto
+
+Il prezzo di una carta dipende da come la compri. Un **profilo d'acquisto** dice al tool quali
+offerte considerare: lingue ammesse, condizione minima, foil sì/no, firmate/alterate/gradate,
+paesi dei venditori, set esclusi, come calcolare il prezzo (es. media delle 3 offerte più basse).
+
+- Il profilo predefinito **"Gioco"** accetta italiano e inglese, condizione almeno *Slightly
+  Played*, niente foil.
+- Gestisci i profili da **Impostazioni → Profili d'acquisto**; cambia il profilo attivo in **Prezzi**.
+
+**Fonti dei prezzi:**
+- **CT** — CardTrader, offerte reali filtrate dal tuo profilo (serve il token).
+- **CM~** — stima dal listino Cardmarket, quando CardTrader non ha offerte valide o manca il token.
+
+**Token CardTrader:** su CardTrader genera un token API dalle impostazioni del tuo account; in MTGtool
+incollalo in **Impostazioni → CardTrader** (oppure `mtgtool config set-token`, che lo chiede senza mostrarlo). Il token viene
+salvato in Gestione credenziali di Windows. Non condividerlo e non incollarlo in chat o in file.
+
+---
+
+## 9. Aggiornare i dati
+
+- **GUI:** pulsante *Aggiorna dati* (o *Aggiorna prezzi* nella scheda Prezzi). In Impostazioni vedi
+  la data dell'ultimo aggiornamento di ogni fonte.
+- **Terminale:** `mtgtool sync --all` (tutto) oppure `mtgtool sync --prices` (solo prezzi).
+
+Aggiorna i prezzi prima di usare i Suggerimenti budget, e tutto dopo l'uscita di un nuovo set.
+
+---
+
+## 10. Esportare verso Moxfield
+
+**Copia lista** (`Ctrl+E`) copia la versione selezionata negli appunti, nel formato che Moxfield
+importa (*Import → incolla*). Da terminale: `mtgtool deck export liesa --clip`.
+
+---
+
+## 11. Backup
+
+Il tool non cancella mai i tuoi dati, ma un backup non costa nulla:
+
+```
+mtgtool backup            # copia il database nella cartella Documenti
+mtgtool restore <file>    # ripristina un backup
+```
+
+Dalla GUI: **Impostazioni → Dati**.
+
+---
+
+## 12. Problemi comuni
+
+| Problema | Cosa fare |
+|---|---|
+| `mtgtool` non è riconosciuto | Apri un terminale **nuovo** dopo l'installazione |
+| "unknown card" all'import | Controlla l'ortografia; il tool propone i nomi più simili |
+| "no commander found" | Scegli il comandante nel campo **Comandante** (o `--commander`) |
+| Carta senza prezzo | Aggiorna i prezzi; alcune carte rare non hanno offerte valide per il tuo profilo |
+| Numeri diversi da Commandersalt | Normale: i valori assoluti non sono ancora tarati (§4) |
+| Prima apertura dopo un aggiornamento lenta | Riclassificazione delle carte, una volta sola |
+
+I log sono in `%LOCALAPPDATA%\MTGtool\logs`: allegali se segnali un problema.

@@ -130,6 +130,11 @@ S3. **S3** GUI: pagina "Suggerimenti budget" (doc 11 §5.9 rev. S) e passaggio a
 S4. **S4** test (doc 06 §7 "(S)", test GUI: nessuna casella spuntata all'apertura, "Porta in Modifica"
     disattivo con 0 selezionati), aggiornare README e la sezione ottimizzatore di calibration/report.
 
+## Task piccoli (dal 2026-12-14, in `docs/tasks/`, uno per PR, in quest'ordine)
+- **T01** import Moxfield: carte a due facce `A / B`, scelta esplicita del comandante.
+- **T02** menu Aiuto con la guida utente (`docs/guida-utente.md`) e "Informazioni".
+- **T03** release 0.2.1 (MSI ARM64, prova sopra la 0.2.0).
+
 ## Fase G — Extra
 36. ~~**G1** Web UI locale~~ — annullato (2026-12-12): sostituito dalla GUI desktop (fase U).
 37. **G2** `tools/calibrate.py` (doc 04 §15) + taratura su 15+ mazzi.
