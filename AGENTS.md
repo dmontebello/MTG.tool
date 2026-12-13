@@ -9,7 +9,7 @@ ottimizzare mazzi Magic: The Gathering formato Commander.
    modulo su cui lavori. Non inventare formule, costanti o nomi: sono tutti nei documenti.
    Se qualcosa manca o è ambiguo, NON improvvisare: aggiungi una voce in `docs/OPEN_QUESTIONS.md`
    e implementa il comportamento più semplice indicato come "default" nel documento.
-2. **Lavora nell'ordine** di `docs/09-roadmap.md` (fasi A→E, H, U, F, P, G). Un commit per task, una PR per fase (vedi "Workflow git").
+2. **Lavora nell'ordine** di `docs/09-roadmap.md` (fasi A→E, H, U, F, P, O, G). Un commit per task, una PR per fase (vedi "Workflow git").
 3. **Tutte le costanti numeriche** vanno in `config/default.toml`, mai hardcoded nel codice.
    I nomi delle chiavi sono quelli indicati nei documenti (sezioni "Config").
 4. **Nessuna AI/LLM a runtime.** Tutto il calcolo è deterministico. La rete serve solo al sync
