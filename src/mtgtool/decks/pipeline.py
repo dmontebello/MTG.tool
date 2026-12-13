@@ -92,6 +92,7 @@ def analyze_cards(
     *,
     simulate_games: bool = True,
     entries: Sequence[DeckEntry] | None = None,
+    sim: SimStats | None = None,
 ) -> Analysis:
     """Full analysis of any card list of a deck (a saved version or a hypothetical edit)."""
     rows = list(entries) if entries is not None else load_entries(conn, cards)
@@ -107,9 +108,8 @@ def analyze_cards(
     )
     piece_prices: dict[str, int | None] = {oid: i.cents for oid, i in piece_info.items()}
     edhrec = repo_edhrec.card_stats(conn, deck["commander_slug"])
-    sim: SimStats | None = None
     sim_seconds: float | None = None
-    if simulate_games:
+    if simulate_games and sim is None:
         started = time.perf_counter()
         sim = run_simulation(rows, slots, complete, cfg)
         sim_seconds = time.perf_counter() - started

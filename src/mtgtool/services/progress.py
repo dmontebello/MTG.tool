@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import threading
 from collections.abc import Callable
+from typing import Protocol
 
 # (stage, done, total, message): ``total`` is 0 when unknown. Stage ``warn`` carries a warning.
 ProgressFn = Callable[[str, int, int, str], None]
@@ -17,11 +18,16 @@ class Cancelled(Exception):
     """Raised inside a service when its :class:`CancelToken` was triggered."""
 
 
+class EventFlag(Protocol):
+    def set(self) -> None: ...
+    def is_set(self) -> bool: ...
+
+
 class CancelToken:
     """Thread-safe flag a UI sets to stop a running operation at its next checkpoint."""
 
-    def __init__(self) -> None:
-        self._event = threading.Event()
+    def __init__(self, event: EventFlag | None = None) -> None:
+        self._event = event if event is not None else threading.Event()
 
     def cancel(self) -> None:
         self._event.set()

@@ -347,6 +347,7 @@ def prepare_edit(
     *,
     preview: bool,
     allow_invalid: bool,
+    simulate: bool = True,
 ) -> EditPlan:
     """Apply an edit to a version in memory and compare it with the original (nothing saved)."""
     base = load_deck(session, name, from_version)
@@ -369,9 +370,14 @@ def prepare_edit(
         versioning.load_slots(session.conn, base.deck["deck_id"], base.version), new_cards
     )
     result = analyze_cards(
-        session.conn, session.cfg, base.deck, new_cards, slots, entries=new_entries
+        session.conn, session.cfg, base.deck, new_cards, slots, entries=new_entries,
+        simulate_games=simulate,
     )
-    old_stats = ensure_stats(session.conn, session.cfg, base.deck, base.version)
+    if simulate:
+        old_stats = ensure_stats(session.conn, session.cfg, base.deck, base.version)
+    else:
+        old_stats = _stats_json(analyze_cards(session.conn, session.cfg, base.deck,
+            base.loaded.meta.cards, base.loaded.slots, entries=base.entries, simulate_games=False))
     comparison = Comparison(
         diff_versions(base.loaded.meta.cards, new_cards),
         {e.card.oracle_id: e.card.name for e in (*base.entries, *new_entries)},

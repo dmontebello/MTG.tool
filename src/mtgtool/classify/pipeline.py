@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 from collections import defaultdict
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Sequence
 from dataclasses import dataclass
 
 from mtgtool.classify.mechanics import TypalMatcher, assign_mechanics, creature_subtypes
@@ -104,11 +104,16 @@ def store(conn: sqlite3.Connection, items: Sequence[ClassifiedCard], *, replace_
         )
 
 
-def classify_all(conn: sqlite3.Connection, cfg: Config) -> int:
+def classify_all(conn: sqlite3.Connection, cfg: Config,
+                 checkpoint: Callable[[int],None] | None = None) -> int:
     """Re-classify every card in the DB. Returns the number of cards processed."""
     classifier = build_classifier(cfg, all_subtypes(conn))
     otags = load_otags(conn)
-    items = [classifier.classify(card, otags.get(card.oracle_id, ())) for card in iter_cards(conn)]
+    items = []
+    for i, card in enumerate(iter_cards(conn)):
+        if checkpoint and i % cfg.sync.db_batch_size == 0:
+            checkpoint(i)
+        items.append(classifier.classify(card, otags.get(card.oracle_id, ())))
     store(conn, items, replace_all=True)
     return len(items)
 

@@ -1,0 +1,1 @@
+"""Native MTGtool desktop application."""

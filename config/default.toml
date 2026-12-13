@@ -81,14 +81,28 @@ cardmarket_url = "https://downloads.s3.cardmarket.com/productCatalog/priceGuide/
 
 # ------------------------------------------------- doc 11 §3 / doc 12: impostazioni utente
 # Valori predefiniti di %APPDATA%\MTGtool\settings.toml (il file utente li sovrascrive).
+[gui]
+search_limit = 50
+search_delay_ms = 200
+edit_delay_ms = 300
+min_games = 500
+max_games = 20000
+top_expensive = 15
+lowest_castability = 10
+detail_listings = 5
+heartbeat_ms = 25
+default_budget_eur = 150
+
 [defaults]
 active_purchase_profile = "Gioco"
 
 [defaults.ui]
+first_run_complete = false
 theme = "system"             # "system" | "light" | "dark"
 language = "it"
 
 [defaults.sim]
+seed = 20261212
 n_games_default = 5000
 live_batch = 250
 
