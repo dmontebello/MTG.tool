@@ -19,3 +19,4 @@ build/
 .hypothesis/
 .coverage
 htmlcov/
+.venv-build/

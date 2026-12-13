@@ -1,0 +1,64 @@
+# Builds the per-user MSI (docs/11 §7.3) for x64 and Windows ARM64 on every tag v*.
+#
+# Runner labels (verified in actions/partner-runner-images, README table "Windows 11 by Arm
+# Limited"): `windows-latest` = x64; `windows-11-arm` = Windows ARM64. NOTE: the standard hosted
+# `windows-11-arm` runner is free only for PUBLIC repositories; on a private repository it needs a
+# larger runner created with the "Windows 11 Desktop (arm64)" image and its own label.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write  # attach the MSI files to the GitHub release
+
+jobs:
+  msi:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-latest
+          - arch: arm64
+            runner: windows-11-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install WiX 5
+        shell: pwsh
+        run: dotnet tool install --global wix --version 5.0.2
+
+      - name: Check that the tag matches pyproject.toml
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path pyproject.toml -Pattern '^version\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+          if ("v$v" -ne "${{ github.ref_name }}") { throw "Tag ${{ github.ref_name }} != project version v$v" }
+
+      - name: Build MSI
+        shell: pwsh
+        run: ./packaging/build.ps1 -Arch ${{ matrix.arch }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MTGtool-msi-${{ matrix.arch }}
+          path: dist/MTGtool-*-${{ matrix.arch }}.msi
+          if-no-files-found: error
+
+  release:
+    needs: msi
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: msi
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: msi/*.msi

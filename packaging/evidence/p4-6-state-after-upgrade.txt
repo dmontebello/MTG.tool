@@ -1,0 +1,26 @@
+## 13/12/2026 13:49:37,54 
+## installed version: 
+## mtgtool --version 
+mtgtool 0.1.0
+## data dir C:\Users\montebello\AppData\Local\MTGtool 
+13/12/2026  13:42    <DIR>          cache
+13/12/2026  13:16    <DIR>          logs
+13/12/2026  13:44       303.497.216 mtgtool.sqlite
+               2 File    303.528.394 byte
+## mtgtool deck list 
+                    decks                     
+┌───────┬─────────┬───────┬───────┬──────────┐
+│ name  │ version │ cards │ power │    price │
+├───────┼─────────┼───────┼───────┼──────────┤
+│ liesa │      v1 │   100 │   7.0 │ 712.84 € │
+└───────┴─────────┴───────┴───────┴──────────┘
+## program dir 
+ Directory di C:\Users\montebello\AppData\Local\Programs\MTGtool
+13/12/2026  13:49    <DIR>          .
+13/12/2026  13:49    <DIR>          ..
+13/12/2026  13:48        11.898.875 mtgtool.exe
+13/12/2026  13:48        10.815.925 MTGtoolGUI.exe
+13/12/2026  13:49    <DIR>          _internal
+               2 File     22.714.800 byte
+               3 Directory  59.623.907.328 byte disponibili
+done 

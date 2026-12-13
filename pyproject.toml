@@ -42,6 +42,9 @@ dev = [
     "mypy>=1.10",
 ]
 desktop = ["PySide6>=6.8", "pyqtgraph>=0.13.7"]
+packaging = [
+    "pyinstaller>=6.10",
+]
 
 [build-system]
 requires = ["hatchling"]
