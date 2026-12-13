@@ -26,6 +26,7 @@ from mtgtool.optimize.model import (
 )
 from mtgtool.optimize.proposal import Change, ReasonContext, pair_changes, save_proposal
 from mtgtool.optimize.solver import backend_available
+from mtgtool.optimize.suggestions import Suggestion, build_suggestions
 
 Progress = Callable[[str], None]
 
@@ -62,6 +63,7 @@ class OptimizeResult:
     solver: str
     basics_out: tuple[tuple[str, int], ...] = ()  # basic lands taken out: (name, copies)
     basics_in: tuple[tuple[str, int], ...] = ()  # basic lands added: (name, copies)
+    suggestions: tuple[Suggestion, ...] = ()  # numbered, each valued alone on V0 (docs/06 §6bis)
 
 
 def _require_backend(backend: str) -> None:
@@ -103,6 +105,7 @@ def optimize_deck(
         start_score = end_score = objective(base.report, 0, cfg)
         prices: dict[str, int | None] = base.prices
         values: dict[str, float] = {}
+        scoring: tuple[Evaluator, Selection, Selection] | None = None
         on_theme = set(base.report.theme.on_theme)
         final_ids = {e.card.oracle_id for e in base.entries if e.board != "maybe"}
         relaxed: tuple[str, ...] = ()
@@ -153,6 +156,11 @@ def optimize_deck(
         search_seconds = time.perf_counter() - started
 
         final_entries = evaluator.entries(result.selection)
+        v0 = Selection(
+            frozenset(c.oracle_id for c in pool.candidates if c.in_base),
+            {b.color: b.in_base for b in pool.basics},
+        )
+        scoring = (evaluator, v0, result.selection)
         new_cards = tuple(
             DeckCard(e.card.oracle_id, e.qty, e.board, e.locked)
             for e in sorted(final_entries, key=lambda e: (e.board, e.card.oracle_id))
@@ -201,6 +209,10 @@ def optimize_deck(
     changes = pair_changes(
         removed, added, {**base.prices, **prices}, base.report.theme.primary, on_theme, reasons
     )
+    suggestions: list[Suggestion] = []
+    if scoring is not None:  # docs/06 §6bis: each change valued alone on V0, then numbered
+        ids = {e.card.name: e.card.oracle_id for e, _q in (*removed, *added)}
+        suggestions = build_suggestions(*scoring, changes, ids)
     kept_names: list[str] = []
     lost_names: list[str] = []
     for combo in keep:
@@ -224,6 +236,12 @@ def optimize_deck(
         "combos_lost": lost_names,
         "basics_out": [list(b) for b in basics_out],
         "basics_in": [list(b) for b in basics_in],
+        "suggestions": [asdict(x) for x in suggestions],
+        "all_applied": {
+            "spent_cents": spent,
+            "power": new_stats["power"],
+            "pillars": new_stats["pillars"],
+        },
     }
     proposal_id = save_proposal(
         conn,
@@ -233,6 +251,7 @@ def optimize_deck(
         new_cards,
         slots,
         report_json,
+        cfg.opt.keep_suggestion_sets,
     )
     return OptimizeResult(
         proposal_id=proposal_id,
@@ -261,4 +280,5 @@ def optimize_deck(
         solver=cfg.opt.solver,
         basics_out=basics_out,
         basics_in=basics_in,
+        suggestions=tuple(suggestions),
     )

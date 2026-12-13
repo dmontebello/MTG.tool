@@ -11,8 +11,6 @@ from typing import Any
 
 from mtgtool.domain.models import DeckCard, DeckEntry
 
-STATUSES = ("open", "accepted", "discarded")
-
 
 @dataclass(frozen=True, slots=True)
 class Change:
@@ -187,8 +185,12 @@ def save_proposal(
     cards: Sequence[DeckCard],
     slots: Mapping[tuple[str, str], int],
     report: Mapping[str, Any],
+    keep: int,
 ) -> int:
-    """Insert an ``open`` proposal; returns its id."""
+    """Store a set of suggestions (the ``cards`` are the optimizer's end state S*, never a version).
+
+    Only the newest ``keep`` sets of the deck are kept (``opt.keep_suggestion_sets``).
+    """
     payload = [{**asdict(c), "slot": slots[(c.oracle_id, c.board)]} for c in cards]
     with conn:
         cur = conn.execute(
@@ -202,6 +204,12 @@ def save_proposal(
                 json.dumps(report, default=str),
                 datetime.now(UTC).isoformat(),
             ),
+        )
+        conn.execute(
+            "DELETE FROM proposal WHERE deck_id = ? AND proposal_id NOT IN "
+            "(SELECT proposal_id FROM proposal WHERE deck_id = ? "
+            "ORDER BY proposal_id DESC LIMIT ?)",
+            (deck_id, deck_id, keep),
         )
     return int(cur.lastrowid or 0)
 
@@ -217,8 +225,13 @@ def proposal_cards(row: sqlite3.Row) -> tuple[DeckCard, ...]:
     )
 
 
-def set_status(conn: sqlite3.Connection, proposal_id: int, status: str) -> None:
-    if status not in STATUSES:
-        raise ValueError(f"bad proposal status {status!r}")
+def list_proposals(conn: sqlite3.Connection, deck_id: int) -> list[sqlite3.Row]:
+    """The saved suggestion sets of a deck, newest first."""
+    return conn.execute(
+        "SELECT * FROM proposal WHERE deck_id = ? ORDER BY proposal_id DESC", (deck_id,)
+    ).fetchall()
+
+
+def delete_proposal(conn: sqlite3.Connection, proposal_id: int) -> None:
     with conn:
-        conn.execute("UPDATE proposal SET status = ? WHERE proposal_id = ?", (status, proposal_id))
+        conn.execute("DELETE FROM proposal WHERE proposal_id = ?", (proposal_id,))

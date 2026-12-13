@@ -425,6 +425,7 @@ ls_in_candidates = 30
 ls_max_pairs = 450
 max_changes_default = 20
 theme_min_inclusion = 0.05
+keep_suggestion_sets = 5     # insiemi di suggerimenti conservati per mazzo (doc 06 §6bis)
 
 [opt.role_weight]
 FAST_MANA = 3.0
