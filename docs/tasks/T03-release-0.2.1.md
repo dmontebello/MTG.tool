@@ -1,6 +1,6 @@
 # T03 — Release 0.2.1
 
-Branch: `release-0.2.1` (da `main` aggiornato, DOPO il merge di T01 e T02). PR: "Release 0.2.1".
+Branch: `release-0.2.1` (da `main` aggiornato, DOPO il merge di T01, T02, T04 e T05). PR: "Release 0.2.1".
 
 ## Passo 1 — versione
 - `pyproject.toml`: `version = "0.2.1"`.
@@ -25,6 +25,12 @@ Avvia tutto tramite `explorer.exe` come in P4 (non come processo figlio).
 6. Importa nella GUI una lista con il comandante come ultima riga e una carta scritta
    `Unholy Annex / Ritual Chamber`: scegli il comandante nel campo "Comandante", importa. Screenshot
    prima e dopo. Poi archivia quel mazzo di prova.
+7. (T04) In Modifica su `liesa` aggiungi una carta senza toglierne nessuna (101 carte) e premi
+   Salva versione: il salvataggio deve essere rifiutato. Screenshot. Poi annulla la modifica.
+8. (T05) In Suggerimenti budget su `liesa`: Tipo di budget "Spesa per le carte nuove", budget 50 €,
+   Cerca suggerimenti. Screenshot del risultato. NON salvare nulla.
+9. (T05) Terminale: `mtgtool optimize liesa --budget-mode net --budget 0 --replace "Esper Sentinel"`.
+   Salva l'output (se Esper Sentinel non è nel mazzo, usa la carta più costosa del mazzo e scrivilo).
 
 ## Passo 4 — evidenze
 Metti tutto in `packaging/evidence/0.2.1/` con un `README.md` a tabella (passo, risultato, file),
