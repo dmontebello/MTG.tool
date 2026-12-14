@@ -311,3 +311,113 @@ Rev. 2026-12-13 (G2, dettagli operativi):
   esclusa dal fit, ma riportata).
 - Test: CSV sintetico di 6 mazzi della fixture con valori CS generati da pesi noti → i pesi stimati
   coincidono entro 0,02.
+
+## 16. Rev. S04 — Obiettivi (metrics/goals.py, bozza 2026-12-15)
+
+Un **traguardo** è una metrica del registro più una fascia `[min, max]` (uno dei due estremi può
+mancare, non entrambi). I traguardi e i **playstyle** (tag, doc 06 §8) sono scelti dall'utente
+(AGENTS.md regola 9): il tool li legge, li valuta e li mostra, non li imposta mai. Nulla qui cambia le
+formule dei §1–§15: `algo_version` resta `metrics-1.0` e `Stats` non cambia (il registro legge i campi
+già presenti; `draw_count` e `ramp_count` si calcolano dalle carte, vedi sotto).
+
+### 16.1 Registro delle metriche
+
+`metrics/goals.py` espone `REGISTRY: dict[str, GoalMetric]` (dataclass `frozen=True, slots=True`) e le
+funzioni pure `metric_value(key, stats, sim, entries) -> float | None`, `goal_score(metric, value,
+lo, hi, width) -> float` e `goal_status(...)`. Un valore `None` = non calcolabile (semaforo grigio).
+Le ampiezze di riferimento sono in `config/default.toml` `[goals.reference]` (AGENTS.md regola 3), non
+nel codice.
+
+| chiave | nome italiano | unità | direzione | dove si legge | serve la sim | ampiezza rif. | Liesa (fixture) |
+|---|---|---|---|---|---|---|---|
+| `drain_per_turn` | Drain per turno | PV persi dal tavolo per giro | più è meglio | `Stats.drain["drain_round"][T]` con T = ⟨metrics.drain_score_turn=8⟩ (§7) | no (usa `onboard` se c'è, §7) | 3,0 | 2,2 |
+| `commander_by_t4` | «<Comandante>» in campo entro T4 | probabilità (0–1, mostrata in %) | più è meglio | `SimStats.commander_cast_turn["p_by_turn"][4]` | sì | 0,30 | 42% |
+| `commander_turn_mean` | Turno medio del comandante | turno | meno è meglio | `SimStats.commander_cast_turn["mean"]` (`None` se mai lanciato) | sì | 1,5 | 5,0 |
+| `combo_by_t8` | Combo assemblata entro T8 | probabilità | più è meglio | `SimStats.p_combo_by_turn[8]` | sì | 0,30 | 24% |
+| `removal_count` | Rimozioni | carte | più è meglio | `Stats.interaction["counts"]["REMOVAL"] + ["BOARD_WIPE"]` | no | 4 | 11 |
+| `draw_count` | Pescate | carte | più è meglio | non-terre con ruolo DRAW (intensità > 0), per copia | no | 4 | — |
+| `ramp_count` | Ramp | carte | più è meglio | non-terre con almeno uno fra RAMP_ROCK, RAMP_DORK, RAMP_LAND (intensità > 0), per copia; rituali e FAST_MANA esclusi | no | 4 | — |
+| `lands` | Terre | carte | fascia | `Stats.lands["land_count"]` | no | 4 | 32 |
+| `avg_mv` | Costo medio | valore di mana | fascia | `Stats.curve["avg_mv"]` | no | 0,5 | 3,25 |
+| `price_total` | Prezzo totale | € | meno è meglio | `Stats.price_total_cents / 100` | no | 100 | 140,50 |
+| `bracket` | Bracket massimo | bracket | meno è meglio | `Stats.bracket` (stima, §11) | no | 1 | 4 |
+
+`draw_count` e `ramp_count` contano come `Stats.interaction["counts"]`: carte non-terra con intensità del
+ruolo > 0, sommando le copie. La probabilità è conservata in 0–1; la GUI e la CLI la mostrano in
+percentuale e il traguardo si scrive in percentuale (`commander_by_t4:70:` = almeno 70%).
+
+Se una metrica richiede la simulazione e la versione non ne ha una salvata, `metric_value` dà `None`:
+il semaforo è grigio e il traguardo non entra in nessun conteggio. Anche `commander_turn_mean` è `None`
+se il comandante non viene mai lanciato nelle partite simulate.
+
+### 16.2 Punteggio di un traguardo
+
+La direzione dice da che parte la fascia dà punti. Con `w` = ampiezza di riferimento della metrica:
+
+```
+più è meglio:   x ≥ min        → 1          (sopra max NON si guadagna nulla, ma non si perde:
+                                             drain oltre 9 vale 1 come a 9)
+                x <  min       → max(0, 1 − (min − x) / w)
+meno è meglio:  x ≤ max        → 1          (sotto min vale 1)
+                x >  max       → max(0, 1 − (x − max) / w)
+fascia:         min ≤ x ≤ max  → 1
+                x <  min       → max(0, 1 − (min − x) / w)
+                x >  max       → max(0, 1 − (x − max) / w)
+```
+
+Se manca un estremo la fascia è aperta da quel lato (nessuna penalità da quel lato). Il punteggio è in
+`[0, 1]`. **Stato**: `ok` (blu nella GUI) se il punteggio è 1; `off` (arancio) se < 1; `unknown` (grigio)
+se il valore è `None`. Nel codice e nei servizi lo stato si chiama `ok`/`off`/`unknown`: i nomi dei
+colori sono solo della GUI (la tavola usa blu e arancio, non verde).
+
+Nota: il testo del task dice che oltre il «max» una metrica non dà più punti. Vale per le metriche «più è
+meglio»; per quelle «meno è meglio» (prezzo, bracket, turno medio) il «max» è un limite e superarlo costa
+(altrimenti «prezzo massimo 150 €» non servirebbe a nulla). Vedi OPEN_QUESTIONS (S04, a).
+
+### 16.3 Dati e servizi
+
+- Migrazione `006_deck_goals.sql`: `deck_goal(deck_id INTEGER PRIMARY KEY REFERENCES deck, playstyles
+  TEXT NOT NULL DEFAULT '[]', goals TEXT NOT NULL DEFAULT '[]', updated_at TEXT NOT NULL)`. Gli obiettivi
+  sono del mazzo, non della versione; nessun mazzo ha obiettivi finché l'utente non li salva.
+- `playstyles`: elenco JSON di chiavi di tag (`["drain", "aristocrats"]`); `goals`: elenco JSON di
+  `{"metric": "drain_per_turn", "min": 6.0, "max": 9.0}` (`min`/`max` possono essere `null`, ma non
+  entrambi). Chiavi di metrica o di tag sconosciute: errore di servizio.
+- `services/goals.py`: `get(session, name) -> DeckGoals`, `set(session, name, playstyles, goals)`,
+  `evaluate(session, name, version) -> list[GoalStatus]` con `GoalStatus(metric, label, value, lo, hi,
+  score, state)`; `proposed_playstyles(session, name) -> list[str]` (tag coerenti col tema rilevato,
+  §«Mappa tema→tag» di doc 06 §8; solo da MOSTRARE).
+- `evaluate` usa le `Stats` e la `SimStats` salvate di quella versione; se la sim non c'è le metriche che
+  la richiedono sono grigie (non la lancia). Nessuna delle funzioni crea o salva versioni (regola 9).
+- CLI: `deck goals NAME` (mostra tag, traguardi, valori e stati), `deck goals NAME --set-playstyle
+  Drain,Aristocratici` (sostituisce l'elenco; `--set-playstyle ""` lo svuota), `--goal
+  drain_per_turn:6:9` (aggiunge o sostituisce; un estremo vuoto = aperto, es. `price_total::150`),
+  `--remove-goal drain_per_turn`. Attivare un tag da CLI NON aggiunge i suoi traguardi di partenza: li
+  aggiunge solo chi li scrive (il dialogo della GUI li propone, vedi doc 11 §5).
+
+### 16.4 Config proposta (`config/default.toml`)
+
+```toml
+[goals.reference]            # ampiezza_rif per metrica (§16.2): quanto «lontano» azzera il punteggio
+drain_per_turn = 3.0
+commander_by_t4 = 0.30
+commander_turn_mean = 1.5
+combo_by_t8 = 0.30
+removal_count = 4
+draw_count = 4
+ramp_count = 4
+lands = 4
+avg_mv = 0.5
+price_total = 100
+bracket = 1
+```
+
+(`opt.w_goals`, `goals.pillar_weight_min/max` e `playstyles.toml` sono in doc 06 §8.)
+
+### 16.5 Test (Liesa)
+
+- Il registro dà i valori di Liesa della tabella (terre 32, rimozioni 11, bracket 4, costo medio 3,25,
+  prezzo 140,50 €; i valori da sim con la sim salvata).
+- Punteggio: drain 6–9 con valore 7 → 1; 4,5 → 0,5 (ampiezza 3); 9,0 → 1; 12 → 1 (sopra il max, «più è
+  meglio»); prezzo ≤ 150 con 175 → 0,75; terre 34–37 con 32 → 0,5 e con 39 → 0,5; valore `None` → grigio.
+- `goals.set`/`goals.get` salvano e rileggono; una chiave sconosciuta o una fascia senza estremi è un
+  errore; `goals.set` non crea versioni; nessun tag è attivo senza che l'utente lo salvi.
