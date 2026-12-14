@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDoubleSpinBox,
     QLabel,
+    QLineEdit,
     QTableWidget,
     QTableWidgetItem,
 )
@@ -256,6 +257,13 @@ class Shown:
     pillars: dict[str, float]
 
 
+BUDGET_MODE_LABELS = (
+    ("Costo totale del mazzo", "total"),
+    ("Spesa per le carte nuove", "spend"),
+    ("Spesa netta (conta il valore delle carte tolte)", "net"),
+)
+
+
 class Optimize(DeckPage):
     def __init__(self, window: MainWindow) -> None:
         super().__init__(window, "Suggerimenti budget")
@@ -269,6 +277,11 @@ class Optimize(DeckPage):
         self.theme = QCheckBox("Mantieni tema")
         self.theme.setChecked(True)
         self.breaks = QCheckBox("Consenti di rompere combo")
+        self.mode = QComboBox()
+        for label, key in BUDGET_MODE_LABELS:
+            self.mode.addItem(label, key)
+        self.replace = QLineEdit()
+        self.replace.setPlaceholderText("Carte del mazzo da sostituire, separate da ;")
         self.profile = QComboBox()
         self.profile.textActivated.connect(self.use)
         self.box.addLayout(
@@ -283,6 +296,7 @@ class Optimize(DeckPage):
             )
         )
         self.start_button = button("Cerca suggerimenti", self.start)
+        self.box.addLayout(row(QLabel("Tipo di budget"), self.mode, self.replace))
         self.box.addLayout(row(self.theme, self.breaks, self.start_button))
         self.saved = QComboBox()
         self.saved.activated.connect(self.open_saved)
@@ -361,6 +375,8 @@ class Optimize(DeckPage):
             "max_bracket": self.bracket.value() or None,
             "keep_theme": self.theme.isChecked(),
             "allow_break_combo": self.breaks.isChecked(),
+            "budget_mode": self.mode.currentData(),
+            "replace": tuple(n.strip() for n in self.replace.text().split(";") if n.strip()),
         }
         self.start_button.setEnabled(False)
         self.clear()

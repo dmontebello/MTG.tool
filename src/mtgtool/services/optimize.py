@@ -15,11 +15,12 @@ from mtgtool.domain.models import Role
 from mtgtool.metrics.power import power_base
 from mtgtool.optimize.candidates import Pool, build_pool, load_user_exclude
 from mtgtool.optimize.local_search import Evaluator, Selection
-from mtgtool.optimize.model import OptimizerError, Settings
+from mtgtool.optimize.model import BUDGET_MODES, OptimizerError, Settings
 from mtgtool.optimize.proposal import delete_proposal, list_proposals, load_proposal
 from mtgtool.optimize.run import OptimizeResult as OptimizeResult
 from mtgtool.optimize.run import optimize_deck
 from mtgtool.optimize.suggestions import Suggestion, picked_edit, suggestions_from_json
+from mtgtool.services.cards import find_card
 from mtgtool.services.decks import DeckVersion, EditPlan, load_deck, prepare_edit, require_deck
 from mtgtool.services.errors import ServiceError, UnknownRole
 from mtgtool.services.progress import CancelToken, ProgressFn, no_progress
@@ -61,12 +62,26 @@ def optimize(
     max_bracket: int | None = None,
     allow_break_combo: bool = False,
     lands: int | None = None,
+    budget_mode: str = "total",
+    replace: Sequence[str] = (),
     progress: ProgressFn = no_progress,
     cancel: CancelToken | None = None,
 ) -> OptimizeOutcome:
     """Suggestions for a budget: stores a numbered set and returns it. The deck is NEVER changed
     (AGENTS.md rule 9). ``cancel`` is honoured at every progress message."""
     deck = load_deck(session, name, from_version)
+    if budget_mode not in BUDGET_MODES:
+        raise ServiceError(f"budget mode must be one of {', '.join(BUDGET_MODES)}")
+    in_deck = {e.card.oracle_id: e for e in deck.entries if e.board == "main"}
+    replace_ids: set[str] = set()
+    for card_name in replace:
+        card = find_card(session, card_name)
+        entry = in_deck.get(card.oracle_id)
+        if entry is None:
+            raise ServiceError(f"{card.name} is not in the main deck: it cannot be replaced")
+        if entry.locked:
+            raise ServiceError(f"{card.name} is locked: unlock it before replacing it")
+        replace_ids.add(card.oracle_id)
     settings = Settings(
         budget_cents=round(budget_eur * 100),
         max_changes=max_changes if max_changes is not None else session.cfg.opt.max_changes_default,
@@ -74,6 +89,8 @@ def optimize(
         max_bracket=max_bracket,
         allow_break_combo=allow_break_combo,
         lands=lands,
+        budget_mode=budget_mode,
+        replace_ids=frozenset(replace_ids),
     )
 
     def say(message: str) -> None:

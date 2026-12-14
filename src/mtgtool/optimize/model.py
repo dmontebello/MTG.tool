@@ -31,6 +31,7 @@ RAMP_GROUP = (Role.RAMP_ROCK, Role.RAMP_DORK, Role.RAMP_LAND, Role.RAMP_RITUAL)
 RELAXATIONS = ("theme", "quotas", "sources", "changes", "combo")
 SMALL_COMBO_PIECES = 3  # docs/06 §4 (10): K0 = complete combos of V0 with n_cards <= 3
 CHANGES_STEP = 10
+BUDGET_MODES = ("total", "spend", "net")  # docs/06 §1 (T05)
 
 
 class OptimizerError(Exception):
@@ -45,6 +46,8 @@ class Settings:
     max_bracket: int | None = None
     allow_break_combo: bool = False
     lands: int | None = None  # --lands N: force exactly N lands (L_min = L_max = N)
+    budget_mode: str = "total"  # "total" | "spend" | "net" (docs/06 §1, T05)
+    replace_ids: frozenset[str] = frozenset()  # oracle_ids the user wants out (x_c = 0, T05)
 
 
 @dataclass(frozen=True, slots=True)
@@ -149,11 +152,20 @@ def _build_and_solve(
 
     count_terms = {**dict.fromkeys(x.values(), 1.0), **dict.fromkeys(y.values(), 1.0)}
     model.add_row(count_terms, cfg.metrics.n_cards, cfg.metrics.n_cards)  # (1)
-    if not cost_only:  # the minimum-cost estimate must not be capped by the budget itself
+    if not cost_only and settings.budget_mode == "spend":  # (2') only what you buy (T05)
+        spend_terms = {x[c.oracle_id]: float(c.price_cents) for c in cands if not c.in_base}
+        for b in pool.basics:
+            extra = model.add_var(f"extra_{b.color}", 0, MAX_BASIC_COPIES, integer=True)
+            model.add_row({extra: 1.0, y[b.color]: -1.0}, lo=-float(b.in_base))
+            spend_terms[extra] = float(b.price_cents)
+        model.add_row(spend_terms, hi=float(settings.budget_cents))
+    elif not cost_only:  # the minimum-cost estimate must not be capped by the budget itself
         model.add_row(cost_terms, hi=settings.budget_cents - pool.commander_price_cents)  # (2)
     for c in cands:  # (3)
         if c.locked:
             model.add_row({x[c.oracle_id]: 1.0}, lo=1.0)
+        if c.oracle_id in settings.replace_ids:  # T05: the user wants this card out
+            model.add_row({x[c.oracle_id]: 1.0}, hi=0.0)
     if "changes" in active:  # (4)  Σ(1−x) ≤ max_changes  ⇔  Σ x ≥ |V0| − max_changes
         model.add_row({x[o]: 1.0 for o in base_ids}, lo=len(base_ids) - max_changes)
     l_rec = report.base.lands.l_rec  # (5)

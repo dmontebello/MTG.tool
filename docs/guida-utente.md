@@ -150,6 +150,17 @@ Vuoi che il mazzo costi meno, o vuoi spendere un budget nel modo migliore?
 
 1. Scheda **Suggerimenti budget**: imposta il budget, il numero massimo di cambi e le opzioni
    (mantieni tema, bracket massimo, combo).
+
+   **Tipo di budget** — scegli cosa significa la cifra:
+   - *Costo totale del mazzo*: l'intero mazzo deve costare al massimo quella cifra
+     (es. "voglio una versione da 150 €");
+   - *Spesa per le carte nuove*: quanto sei disposto a spendere per migliorarlo
+     (es. "ho 50 €, cosa compro?");
+   - *Spesa netta*: come la precedente, ma il valore delle carte che togli compensa quelle che compri.
+
+   **Carte da sostituire** — scrivi una o più carte del mazzo (separate da `;`) che vuoi togliere.
+   Esempio: "Esper Sentinel vale 50 €, cosa metto al suo posto con quei soldi?" → Tipo di budget
+   *Spesa netta*, budget 0, carte da sostituire `Esper Sentinel`.
 2. **Cerca suggerimenti**: il tool cerca la combinazione migliore di carte che rispetta budget,
    numero di terre, fonti di colore, tema e combo.
 3. Il risultato è un **elenco numerato di suggerimenti** ("togli X, metti Y", oppure un'uscita o
@@ -166,6 +177,7 @@ Da terminale:
 
 ```
 mtgtool optimize liesa --budget 150
+mtgtool optimize liesa --budget-mode net --budget 0 --replace "Esper Sentinel"
 mtgtool deck edit liesa --suggestions 3 --pick 1,4,7 --preview
 mtgtool deck edit liesa --suggestions 3 --pick 1,4,7 --save --note "budget 150, scelte 1-4-7"
 ```

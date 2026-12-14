@@ -6,7 +6,7 @@ import json
 import sqlite3
 import time
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 
 from mtgtool.config import Config, resolve_path
 from mtgtool.db import repo_combos, repo_edhrec
@@ -94,10 +94,20 @@ def optimize_deck(
     base = analyze(conn, cfg, deck, loaded)
     keep = small_combos(base.context.complete)
     base_cost = base.report.base.price_total_cents
+    if settings.budget_mode == "net":  # T05: what you take out pays for what you put in
+        settings = replace(
+            settings, budget_cents=base_cost + settings.budget_cents, budget_mode="total"
+        )
+    pool_budget = (
+        base_cost + settings.budget_cents
+        if settings.budget_mode == "spend"
+        else settings.budget_cents
+    )
     if (
         settings.max_changes == 0
         and settings.max_bracket is None
         and base_cost <= settings.budget_cents
+        and not settings.replace_ids
     ):
         new_cards, slots, final = loaded.meta.cards, loaded.slots, base
         spent, cards_out, max_changes_used, iterations = base_cost, 0, 0, 0
@@ -120,7 +130,7 @@ def optimize_deck(
             loaded.meta.cards,
             base.entries,
             base.report,
-            settings.budget_cents,
+            pool_budget,
             banned,
         )
         say(f"pool: {len(pool.candidates)} candidates")
@@ -169,7 +179,7 @@ def optimize_deck(
             versioning.load_slots(conn, deck["deck_id"], loaded.meta.version), new_cards
         )
         final = analyze_cards(conn, cfg, deck, new_cards, slots, entries=final_entries)
-        spent = evaluator.cost(result.selection)
+        spent = evaluator.budget_used(result.selection, settings)
         cards_out = len(evaluator.base_ids - set(result.selection.cards))
         final_ids = set(result.selection.cards) | evaluator.commander_ids
         on_theme = set(base.report.theme.on_theme) | {
@@ -203,7 +213,7 @@ def optimize_deck(
     added = [(e, q) for e, q in added if not e.card.is_basic]
     reasons = ReasonContext(
         values=values,
-        avg_cents=settings.budget_cents // cfg.metrics.n_cards,
+        avg_cents=pool_budget // cfg.metrics.n_cards,
         over_quota_roles=over_quota_roles(cfg, base.entries),
     )
     changes = pair_changes(

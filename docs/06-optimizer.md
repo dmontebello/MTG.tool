@@ -22,6 +22,14 @@ Il problema "vero" (massimizzare il power level) non è lineare. Si risolve in d
   `config/user_exclude.txt` (mai dentro).
 - Tema primario `θ` (doc 03 §7), se `--keep-theme` (default ON).
 
+Rev. 2026-12-14 (T05) — modalità di budget (`--budget-mode`, GUI "Tipo di budget"):
+- `total` (predefinita): costo dell'intero mazzo ≤ B (vincolo (2) come sopra);
+- `spend`: Σ prezzo delle carte non in V0 + copie di base oltre quelle di V0 ≤ B (vincolo (2'));
+- `net`: (carte nuove − carte tolte) ≤ B, implementato come `total` con B' = prezzo(V0) + B.
+`--replace CARTA` (ripetibile): x_c = 0 per quelle carte di V0 (non rilassabile; vietato su carte
+bloccate). Esempio "cosa metto al posto di Esper Sentinel con il suo valore":
+`optimize liesa --budget-mode net --budget 0 --replace "Esper Sentinel"`.
+
 ## 2. Pool di candidati (optimize/candidates.py)
 
 Unione, filtrata per `legal_commander`, `color_identity ⊆ I`, prezzo noto:
