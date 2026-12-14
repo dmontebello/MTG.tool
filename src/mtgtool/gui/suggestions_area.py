@@ -430,9 +430,14 @@ class SuggestionsArea(QWidget):
         self.shown = shown
         self.table.fill(shown.suggestions)
         self.title.setText(f"Suggerimenti per {self.main_window.name} · da v{shown.base_version}")
-        changes = sum(max(s.out_qty, s.in_qty) for s in shown.suggestions)
+        real = [s for s in shown.suggestions if s.kind != "basic"]
+        taken = sum(s.out_qty for s in real)  # cards of V0 taken out: the changes of doc 06 (4)
+        added = sum(s.in_qty for s in real)
         allowed = f" su {self.limit} consentiti" if self.limit else ""
-        self.counts.setText(f"{len(shown.suggestions)} suggerimenti · {changes} cambi{allowed}")
+        self.counts.setText(
+            f"{len(shown.suggestions)} suggerimenti · {taken} cambi{allowed} "
+            f"({taken} tolte, {added} aggiunte)"
+        )
         pillars = ", ".join(f"{PILLAR_LETTERS[p]} {v:.0f}" for p, v in shown.pillars.items())
         self.all_applied.setText(
             f"Se li applicassi tutti (solo informativo): spesa {euro(shown.spent_cents)} su "

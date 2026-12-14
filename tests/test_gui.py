@@ -134,6 +134,7 @@ def test_suggestions_area_nothing_ticked_and_bring_to_deck(
     area.start()
     qtbot.waitUntil(lambda: area.table.rowCount() > 0 and not window.jobs.active, timeout=60000)
     assert not errors
+    assert "20 cambi su 20" in area.counts.text()  # cards of V0 taken out, not exits plus entries
     assert area.table.numbers() == []  # nothing is ticked
     assert not area.bring_button.isEnabled()  # "Porta nel mazzo" needs at least one choice
     assert window.status.delta is None
