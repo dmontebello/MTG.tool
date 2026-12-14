@@ -44,6 +44,7 @@ VERSION_INFO = VSVersionInfo(
 DATAS = [
     (str(ROOT / "config" / "default.toml"), "config"),
     (str(ROOT / "config" / "drivers.toml"), "config"),
+    (str(ROOT / "config" / "playstyles.toml"), "config"),
     (str(ROOT / "config" / "overrides.toml"), "config"),
     (str(ROOT / "config" / "roles_rules.toml"), "config"),
     (str(ROOT / "config" / "game_changers.txt"), "config"),

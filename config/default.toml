@@ -10,6 +10,7 @@ roles_rules = "config/roles_rules.toml"
 overrides = "config/overrides.toml"
 user_exclude = "config/user_exclude.txt"
 drivers = "config/drivers.toml"
+playstyles = "config/playstyles.toml"
 
 # ---------------------------------------------------------------- doc 01 sync
 [sync]
@@ -427,6 +428,25 @@ ls_max_pairs = 450
 max_changes_default = 20
 theme_min_inclusion = 0.05
 keep_suggestion_sets = 5     # insiemi di suggerimenti conservati per mazzo (doc 06 §6bis)
+w_goals = 2.0                # peso di ogni traguardo nell'obiettivo della ricerca locale (doc 06 §8.3)
+
+[goals]                      # obiettivi e playstyle (doc 04 §16, doc 06 §8)
+pillar_weight_min = 0.5      # il prodotto dei pillar_weights dei tag sta in [min, max]
+pillar_weight_max = 2.0
+role_boost_max = 3.0         # il prodotto dei role_boost sta in [1/max, max]
+
+[goals.reference]            # ampiezza_rif per metrica: quanto «lontano» azzera il punteggio
+drain_per_turn = 3.0
+commander_by_t4 = 0.30
+commander_turn_mean = 1.5
+combo_by_t8 = 0.30
+removal_count = 4
+draw_count = 4
+ramp_count = 4
+lands = 4
+avg_mv = 0.5
+price_total = 100
+bracket = 1
 
 [opt.role_weight]
 FAST_MANA = 3.0

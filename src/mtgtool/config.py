@@ -38,6 +38,7 @@ class Paths:
     overrides: str
     user_exclude: str
     drivers: str
+    playstyles: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -376,9 +377,20 @@ class Opt:
     max_changes_default: int
     theme_min_inclusion: float
     keep_suggestion_sets: int
+    w_goals: float
     role_weight: dict[str, float]
     quota: dict[str, tuple[float, float]]
     land: OptLand
+
+
+@dataclass(frozen=True, slots=True)
+class Goals:
+    """Deck goals and playstyles (docs/04 §16, docs/06 §8)."""
+
+    pillar_weight_min: float
+    pillar_weight_max: float
+    role_boost_max: float
+    reference: dict[str, float]  # metric key -> reference width of the goal score
 
 
 @dataclass(frozen=True, slots=True)
@@ -478,6 +490,7 @@ class Config:
     report: Report
     sim: Sim
     opt: Opt
+    goals: Goals
     defaults: UserSettings
     ct: CardTraderCfg
 
