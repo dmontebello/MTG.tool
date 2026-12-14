@@ -55,17 +55,69 @@ def main(out: Path) -> None:
     save_settings(
         replace(cfg.defaults, ui=replace(cfg.defaults.ui, first_run_complete=True, theme="dark"))
     )
+    if "--library" in sys.argv:  # a second version, a second deck and an archived one
+        from mtgtool.services import decks, desktop
+
+        conn = open_db(Path(data) / "mtgtool.sqlite")
+        session = Session(cfg, conn)
+        plan = decks.prepare_edit(
+            session, "liesa", ["Armageddon"], ["Sol Ring"], 1, preview=False,
+            allow_invalid=False, simulate=False,
+        )  # fmt: skip
+        decks.save_edit(session, plan, "meno mana veloce, più controllo")
+        text = (
+            Path(__file__).resolve().parent.parent / "tests/fixtures/decks/liesa_v1.txt"
+        ).read_text(encoding="utf-8")
+        for name in ("GAIN&PAIN", "LIESA-MIO"):
+            decks.import_deck(session, name, text, "versione iniziale", allow_invalid=False,
+                              on_note=lambda _: None)  # fmt: skip
+        desktop.archive(session, "LIESA-MIO")
+        conn.close()
     app = application()
     window = MainWindow()
     window.resize(1440, 900)
     window.show()
-    wait(lambda: window.name == "liesa" and not window.jobs.active)
+    wait(lambda: window.name != "" and not window.jobs.active)
 
     def shot(name: str) -> None:
         wait(lambda: not window.jobs.active)
         app.processEvents()
         window.grab().save(str(out / f"{name}.png"))
 
+    if "--library" in sys.argv:
+        from PySide6.QtCore import QPoint
+        from PySide6.QtGui import QPainter
+        from PySide6.QtWidgets import QMenu
+
+        tree = window.library_tree
+        wait(lambda: not window.jobs.active)
+        tree.select("liesa", 1)
+        wait(lambda: window.version == 1 and not window.jobs.active)
+        tree.tree.setExpanded(tree.index_of("liesa", None), True)
+        tree.tree.setExpanded(tree.index_of("GAIN&PAIN", None), True)
+        tree.tree.setExpanded(tree.model_.item(tree.model_.rowCount() - 1, 0).index(), True)
+        tree.select("liesa", 2)
+        wait(lambda: window.version == 2 and not window.jobs.active)
+        shot("library-tree")
+
+        def menu_shot(menu: QMenu, name: str, anchor: QPoint) -> None:
+            menu.popup(window.mapToGlobal(anchor))
+            app.processEvents()
+            picture = window.grab()
+            painter = QPainter(picture)  # the menu is a window of its own: paint it on top
+            painter.drawPixmap(anchor, menu.grab())
+            painter.end()
+            picture.save(str(out / f"{name}.png"))
+            menu.close()
+
+        row = tree.tree.visualRect(tree.index_of("liesa", None))
+        point = tree.tree.viewport().mapTo(window, row.center())
+        menu_shot(tree.deck_menu("liesa"), "library-menu-deck", point + QPoint(120, 10))
+        row = tree.tree.visualRect(tree.index_of("liesa", 1))
+        point = tree.tree.viewport().mapTo(window, row.center())
+        menu_shot(tree.version_menu("liesa", 1), "library-menu-version", point + QPoint(120, 10))
+        window.close()
+        return
     deck = window.deck_area
     window.set_area(0)
     wait(lambda: not window.jobs.active and deck.cards.cards.groups != [])

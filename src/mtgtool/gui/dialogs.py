@@ -5,7 +5,7 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from PySide6.QtCore import QTimer, QUrl
+from PySide6.QtCore import Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QDialog,
     QFileDialog,
     QFormLayout,
+    QHBoxLayout,
     QLabel,
     QLineEdit,
     QMessageBox,
@@ -467,3 +468,64 @@ class FirstRun(QWizard):
         self.committing = True
         super().accept()
         self.main_window.reload()
+
+
+class DeleteDeckDialog(QDialog):
+    """ "Eliminare «X»?": the deck is deleted only if the user writes its name (tavola 4)."""
+
+    delete_confirmed = Signal(str)
+    archive_instead = Signal(str)
+
+    def __init__(self, window: QWidget, name: str, versions: int) -> None:
+        super().__init__(window)
+        self.name = name
+        self.setWindowTitle("Elimina mazzo")
+        self.setMinimumWidth(420)
+        box = QVBoxLayout(self)
+        title = QLabel(f"Eliminare «{name}»?")
+        title.setStyleSheet("font-size: 17px; font-weight: 600")
+        box.addWidget(title)
+        many = f"{versions} versione" if versions == 1 else f"{versions} versioni"
+        warning = QLabel(
+            f"Verranno eliminate definitivamente <b>{many}</b> con le loro note, statistiche e "
+            "suggerimenti salvati. Non si può annullare."
+        )
+        warning.setTextFormat(Qt.TextFormat.RichText)
+        warning.setWordWrap(True)
+        box.addWidget(warning)
+        hint = QLabel(
+            "Se vuoi solo toglierlo dalla lista, usa «Archivia»: lo ritrovi in Archiviati."
+        )
+        hint.setObjectName("muted")
+        hint.setWordWrap(True)
+        box.addWidget(hint)
+        box.addWidget(QLabel("Per confermare scrivi il nome del mazzo"))
+        self.edit = QLineEdit()
+        self.edit.textChanged.connect(self.check)
+        box.addWidget(self.edit)
+        line = QHBoxLayout()
+        line.addStretch(1)
+        self.archive_button = button("Archivia invece", self.archive)
+        self.cancel_button = button("Annulla", self.reject)
+        self.delete_button = button("Elimina", self.delete)
+        self.delete_button.setStyleSheet(
+            "QPushButton { background: #C8642E; color: #FFF7F0; font-weight: 600; }"
+            "QPushButton:disabled { background: #5a4a42; color: #b9aaa2; }"
+        )
+        for b in (self.archive_button, self.cancel_button, self.delete_button):
+            line.addWidget(b)
+        box.addLayout(line)
+        self.check()
+
+    def check(self) -> None:
+        """ "Elimina" works only when the written name is exactly the deck's name."""
+        self.delete_button.setEnabled(self.edit.text() == self.name)
+
+    def delete(self) -> None:
+        if self.edit.text() == self.name:
+            self.delete_confirmed.emit(self.name)
+            self.accept()
+
+    def archive(self) -> None:
+        self.archive_instead.emit(self.name)
+        self.accept()

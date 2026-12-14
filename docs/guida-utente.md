@@ -152,6 +152,15 @@ mtgtool deck edit liesa --remove "Sol Ring" --add "Arcane Signet" --preview
 mtgtool deck edit liesa --remove "Sol Ring" --add "Arcane Signet" --save --note "meno salt"
 ```
 
+**La libreria** (area Mazzo, a sinistra) è un albero: ogni mazzo contiene le sue versioni, la più
+recente in alto, con la nota in grigio. Un clic su un mazzo apre l'ultima versione, un clic su una
+versione apre quella. Il campo *Cerca mazzo…* cerca nel nome e nelle note. Il tasto destro su un mazzo
+offre *Rinomina…*, *Copia lista per Moxfield*, *Archivia* e *Elimina mazzo…*; sulle versioni: *Apri*,
+*Confronta con quella aperta* (porta in Analisi), *Riparti da questa* (prepara in *Modifiche in
+sospeso* le differenze tra la versione aperta e questa: salvi solo tu, con *Salva versione*),
+*Modifica la nota…*. Da terminale: `mtgtool deck rename VECCHIO NUOVO`,
+`mtgtool deck note NOME 2 "nuova nota"`.
+
 **Archiviare o eliminare un mazzo:** tasto destro sul mazzo nella libreria. *Archivia* lo nasconde
 (lo ritrovi con `mtgtool deck unarchive`); *Elimina mazzo…* lo cancella con tutte le versioni e
 chiede di scriverne il nome per conferma. L'eliminazione non si può annullare.

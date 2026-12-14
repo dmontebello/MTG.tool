@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from time import perf_counter
 from typing import Any
 
-from PySide6.QtCore import QPoint, Qt, QTimer, Slot
+from PySide6.QtCore import Qt, QTimer, Slot
 from PySide6.QtGui import QAction, QCloseEvent
 from PySide6.QtWidgets import (
     QApplication,
@@ -15,10 +16,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QInputDialog,
     QLabel,
-    QListWidget,
-    QListWidgetItem,
     QMainWindow,
-    QMenu,
     QMessageBox,
     QProgressBar,
     QSizePolicy,
@@ -29,15 +27,17 @@ from PySide6.QtWidgets import (
 
 from mtgtool.gui.analysis_area import AnalysisArea
 from mtgtool.gui.deck_area import DeckArea
-from mtgtool.gui.dialogs import FirstRun, ImportDialog, Settings
+from mtgtool.gui.dialogs import DeleteDeckDialog, FirstRun, ImportDialog, Settings
 from mtgtool.gui.help import GuideDialog, about_text
+from mtgtool.gui.library_tree import LibraryTree
 from mtgtool.gui.status_panel import StatusPanel
 from mtgtool.gui.suggestions_area import SuggestionsArea
 from mtgtool.gui.theme import apply_theme, area_style
 from mtgtool.gui.topbar import TopBar
-from mtgtool.gui.widgets import button, eur, row
+from mtgtool.gui.widgets import button
 from mtgtool.gui.workers import Jobs
-from mtgtool.services import decks, desktop, live, stats, sync
+from mtgtool.services import decklist, decks, desktop, live, stats, sync
+from mtgtool.services.session import Session
 
 
 class MainWindow(QMainWindow):
@@ -75,13 +75,11 @@ class MainWindow(QMainWindow):
         self.sidebar.setObjectName("sidebar")
         self.sidebar.setFixedWidth(270)
         left = QVBoxLayout(self.sidebar)
-        left.addWidget(QLabel("Libreria mazzi"))
-        self.library_list = QListWidget()
-        self.library_list.currentItemChanged.connect(self.selected)
-        self.library_list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        self.library_list.customContextMenuRequested.connect(self.library_menu)
-        left.addWidget(self.library_list)
-        left.addLayout(row(button("Nuovo", self.new_deck), button("Archivia…", self.archive)))
+        self.library_tree = LibraryTree()
+        self.library_tree.opened.connect(self.selected)
+        self.library_tree.chosen.connect(self.library_action)
+        left.addWidget(self.library_tree)
+        left.addWidget(button("Nuovo", self.new_deck))
         body.addWidget(self.sidebar)
         self.stack = QStackedWidget()
         body.addWidget(self.stack, 1)
@@ -160,16 +158,21 @@ class MainWindow(QMainWindow):
     def show_about(self) -> None:
         QMessageBox.about(self, "MTGtool", about_text())
 
-    def reload(self, wanted: str = "") -> None:
-        wanted = wanted or self.name
+    def reload(self, wanted: str = "", version: int | None = None) -> None:
+        """Read the library again and open ``wanted`` (default: what is open now).
+
+        ``version`` None opens the latest version of ``wanted``.
+        """
+        if not wanted:
+            wanted, version = self.name, self.version
         self.jobs.start(
             "library",
             "Lettura libreria",
             desktop.library,
-            lambda result: self.loaded(result, wanted),
+            lambda result: self.loaded(result, wanted, version),
         )
 
-    def loaded(self, lib: desktop.Library, wanted: str) -> None:
+    def loaded(self, lib: desktop.Library, wanted: str, version: int | None = None) -> None:
         self.library = lib
         cutoff = datetime.now(UTC) - timedelta(days=lib.settings.sync.auto_check_days)
         self.topbar.set_stale(
@@ -179,33 +182,17 @@ class MainWindow(QMainWindow):
         apply_theme(lib.settings.ui.theme)
         self.setStyleSheet(area_style())
         self.topbar.restyle()
-        profile = lib.settings.active_purchase_profile
-        self.profile_label.setText(f"Profilo · {profile}")
-        self.library_list.blockSignals(True)
-        self.library_list.clear()
-        selected = 0
-        for i, (deck, commander) in enumerate(lib.decks):
-            power = "—" if deck.power is None else f"{deck.power:.1f}"
-            item = QListWidgetItem(
-                f"{deck.name}   ·   v{deck.version}\n{commander}\n"
-                f"Power {power}   ·   {eur(deck.price_cents)}\n{profile}"
-            )
-            item.setData(Qt.ItemDataRole.UserRole, (deck.name, deck.version))
-            self.library_list.addItem(item)
-            if deck.name == wanted:
-                selected = i
-        self.library_list.blockSignals(False)
-        if lib.decks:
-            self.library_list.setCurrentRow(selected)
-        else:
-            self.selected(None)
+        self.profile_label.setText(f"Profilo · {lib.settings.active_purchase_profile}")
+        self.library_tree.populate(lib.tree, (wanted, version))
         if not lib.settings.ui.first_run_complete and not self.setup_offered:
             self.setup_offered = True
             self.show_dialog(FirstRun(self))
 
-    def selected(self, item: QListWidgetItem | None, previous: Any = None) -> None:
+    def selected(self, name: str, version: int) -> None:
+        """A deck (its latest version) or a version was chosen in the library tree."""
+        item = bool(name)
         self.analysis.cancel_jobs()
-        self.name, self.version = item.data(Qt.ItemDataRole.UserRole) if item else ("", 0)
+        self.name, self.version = name, version
         for key in (
             "diff",
             "search",
@@ -219,10 +206,10 @@ class MainWindow(QMainWindow):
         ):
             self.jobs.cancel(key)
         self.report = None
-        self.status.clear()
         self.stack.setCurrentWidget(self.areas if item else self.empty)
-        self.status.setVisible(bool(item) and self.areas.currentIndex() != 1)
+        self.status.setVisible(item and self.areas.currentIndex() != 1)
         self.sidebar.setVisible(self.areas.currentIndex() == 0 or not item)
+        self.status.clear()
         if item:
             self.load_report()
             self.load_area()
@@ -305,8 +292,39 @@ class MainWindow(QMainWindow):
             dialog.tabs.setCurrentIndex(index)
             self.show_dialog(dialog)
 
-    def archive(self) -> None:
-        name = self.name
+    def library_action(self, action: str, name: str, version: int) -> None:
+        """A choice of a context menu of the library tree."""
+        if action == "open":
+            self.library_tree.select(name, version or None)
+        elif action == "rename":
+            self.rename_deck(name)
+        elif action == "copy":
+            self.export(version, name=name)
+        elif action == "archive":
+            self.archive(name)
+        elif action == "unarchive":
+            self.run_and_reload("archive", "Ripristino", lambda s: desktop.unarchive(s, name), name)
+        elif action == "delete":
+            self.delete_deck(name)
+        elif action == "compare":
+            self.compare_with(version)
+        elif action == "restart":
+            self.restart_from(name, version)
+        elif action == "note":
+            self.edit_note(name, version)
+
+    def run_and_reload(
+        self, key: str, title: str, work: Callable[[Session], object], wanted: str = ""
+    ) -> None:
+        self.jobs.start(
+            key,
+            title,
+            lambda s, p, c: work(s),
+            lambda _: self.reload(wanted) if wanted else self.reload(),
+        )
+
+    def archive(self, name: str | None = None) -> None:
+        name = name or self.name
         if (
             name
             and QMessageBox.question(
@@ -314,52 +332,85 @@ class MainWindow(QMainWindow):
             )
             == QMessageBox.StandardButton.Yes
         ):
-            self.jobs.start(
-                "archive",
-                "Archiviazione",
-                lambda s, p, c: desktop.archive(s, name),
-                lambda _: self.reload(),
-            )
+            self.apply_archive(name)
 
-    def library_menu(self, pos: QPoint) -> None:
-        item = self.library_list.itemAt(pos)
-        if item is None:
-            return
-        self.library_list.setCurrentItem(item)
-        menu = QMenu(self)
-        menu.addAction("Copia lista per Moxfield", lambda: self.export())
-        menu.addAction("Archivia", lambda: self.archive())
-        menu.addSeparator()
-        menu.addAction("Elimina mazzo…", lambda: self.delete_deck())
-        menu.exec(self.library_list.viewport().mapToGlobal(pos))
-
-    def delete_deck(self) -> None:
-        name = self.name
-        if not name:
-            return
-        typed, ok = QInputDialog.getText(
-            self,
-            "Elimina mazzo",
-            f"Eliminare definitivamente «{name}» e tutte le sue versioni?\n"
-            "Non si può annullare (per nasconderlo soltanto usa «Archivia»).\n\n"
-            "Per confermare scrivi il nome del mazzo:",
-        )
-        if not ok:
-            return
-        if typed != name:
-            QMessageBox.warning(
-                self, "Elimina mazzo", "Il nome non corrisponde: il mazzo non è stato eliminato."
-            )
-            return
+    def apply_archive(self, name: str) -> None:
         self.jobs.start(
-            "delete",
-            "Eliminazione",
-            lambda s, p, c: desktop.delete_deck(s, name, typed),
+            "archive",
+            "Archiviazione",
+            lambda s, p, c: desktop.archive(s, name),
             lambda _: self.reload(),
         )
 
-    def export(self, version: int | None = None, file: bool = False) -> None:
-        name = self.name
+    def rename_deck(self, old: str) -> None:
+        new, ok = QInputDialog.getText(self, "Rinomina mazzo", "Nuovo nome", text=old)
+        if ok and new.strip() and new.strip() != old:
+            self.apply_rename(old, new.strip())
+
+    def apply_rename(self, old: str, new: str) -> None:
+        """Rename a deck; the tree keeps what was open (the same version of the renamed deck)."""
+        keep = (new, self.version) if old == self.name else (self.name, self.version)
+        self.jobs.start(
+            "rename",
+            "Rinomina",
+            lambda s, p, c: desktop.rename_deck(s, old, new),
+            lambda _: self.reload(*keep),
+        )
+
+    def edit_note(self, name: str, version: int) -> None:
+        node = self.library_tree.node(name)
+        current = next((v.note for v in node.versions if v.version == version), "") if node else ""
+        note, ok = QInputDialog.getText(
+            self, "Modifica la nota", "Nota della versione", text=current
+        )
+        if ok and note.strip():
+            self.apply_note(name, version, note.strip())
+
+    def apply_note(self, name: str, version: int, note: str) -> None:
+        self.jobs.start(
+            "note",
+            "Nota della versione",
+            lambda s, p, c: desktop.set_version_note(s, name, version, note),
+            lambda _: self.reload(),
+        )
+
+    def compare_with(self, version: int) -> None:
+        """Analisi with "Confronta con" set to ``version``."""
+        self.set_area(1)
+        self.analysis.compare_with(version)
+
+    def restart_from(self, name: str, version: int) -> None:
+        """Pending changes = what turns the open version into ``version`` (nothing is saved)."""
+        if name != self.name or version == self.version:
+            return
+        base = self.version
+        self.jobs.start(
+            "restart",
+            "Differenze tra le versioni",
+            lambda s, p, c: decklist.moves_between(s, name, base, version),
+            lambda moves: self.bring_to_deck(base, moves),
+        )
+
+    def delete_deck(self, name: str | None = None) -> None:
+        name = name or self.name
+        node = self.library_tree.node(name)
+        if not name or node is None:
+            return
+        dialog = DeleteDeckDialog(self, name, len(node.versions))
+        dialog.delete_confirmed.connect(self.apply_delete)
+        dialog.archive_instead.connect(self.apply_archive)
+        self.show_dialog(dialog)
+
+    def apply_delete(self, name: str) -> None:
+        self.jobs.start(
+            "delete",
+            "Eliminazione",
+            lambda s, p, c: desktop.delete_deck(s, name, name),
+            lambda _: self.reload(),
+        )
+
+    def export(self, version: int | None = None, file: bool = False, name: str = "") -> None:
+        name = name or self.name
         version = version or self.version
         if not name:
             return

@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 from mtgtool.decks.data import load_entries
 from mtgtool.domain.models import Card, DeckCard, DeckEntry, Role
+from mtgtool.services import decks
 from mtgtool.services.cards import find_card
 from mtgtool.services.session import Session
 
@@ -127,6 +128,29 @@ def cost_text(card: Card) -> str:
     """ "{2}{W}{B}" → "2WB" (the faces of a double-faced card joined by " // ")."""
     faces = card.mana_cost.split(" // ")
     return " // ".join("".join(re.findall(r"\{([^}]+)\}", face)) for face in faces)
+
+
+def moves_between(
+    session: Session, name: str, from_version: int, to_version: int
+) -> list[tuple[str, str]]:
+    """The changes that turn ``from_version`` into ``to_version``: ``("+" or "−", name)`` per copy.
+
+    Nothing is saved: the GUI shows them as pending changes ("Riparti da questa").
+    """
+
+    def copies(version: int) -> dict[str, int]:
+        found: dict[str, int] = {}
+        for e in decks.load_deck(session, name, version).entries:
+            if e.board == "main":
+                found[e.card.name] = found.get(e.card.name, 0) + e.qty
+        return found
+
+    now, wanted = copies(from_version), copies(to_version)
+    moves: list[tuple[str, str]] = []
+    for card in sorted({*now, *wanted}, key=str.casefold):
+        change = wanted.get(card, 0) - now.get(card, 0)
+        moves += [("+" if change > 0 else "−", card)] * abs(change)
+    return moves
 
 
 def entries_for(session: Session, names: Sequence[str]) -> list[DeckEntry]:

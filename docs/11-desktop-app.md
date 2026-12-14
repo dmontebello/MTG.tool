@@ -91,8 +91,18 @@ Finestra principale (`gui/main_window.py`):
 - **Barra in alto** (56 px, `gui/topbar.py`): nome app; pulsanti-area *Mazzo*, *Analisi*,
   *Suggerimenti* (uno attivo); a destra *Importa da Moxfield*, *Aggiorna dati*, *Impostazioni*,
   *? Aiuto*.
-- **Sinistra**: libreria dei mazzi (elenco con il menu del tasto destro) + Nuovo/Archivia, visibile
-  nell'area Mazzo (le tavole 2 e 3 non la mostrano).
+- **Sinistra** (S03, `gui/library_tree.py` `LibraryTree`): libreria **ad albero** — livello 1 i mazzi
+  (nome, colori), livello 2 le versioni (vN · gg/mm, nota sotto in grigio con tooltip), la più recente
+  in alto; cartella «Archiviati (N)» in fondo, chiusa di default; campo «Cerca mazzo…» (nome e note).
+  Un clic su un mazzo apre l'ultima versione, su una versione apre quella (tutte le aree). Tasto destro
+  su un **mazzo**: Apri ultima versione · Rinomina… · Obiettivi del mazzo… (disattivo fino a S04) ·
+  Copia lista per Moxfield · Archivia / Ripristina dall'archivio · Elimina mazzo… (dialogo con il numero
+  di versioni, il nome da scrivere e «Archivia invece»). Su una **versione**: Apri · Confronta con quella
+  aperta (Analisi con «Confronta con» impostato) · Riparti da questa (modifiche in sospeso = differenza
+  tra la versione aperta e questa, `decklist.moves_between`; si salva solo con Salva versione) · Modifica
+  la nota… · Copia lista per Moxfield. Il tasto destro non cambia ciò che è aperto. Servizi:
+  `desktop.library_tree`, `rename_deck`, `set_version_note`. Visibile nell'area Mazzo (le tavole 2 e 3
+  non la mostrano). Pulsante Nuovo sotto l'albero.
 - **Centro**: l'area attiva (`QStackedWidget` con tre pagine: `gui/deck_area.py` `DeckArea`,
   `gui/analysis_area.py` `AnalysisArea`, `gui/suggestions_area.py` `SuggestionsArea`).
 - **Destra** (320 px, aree Mazzo e Suggerimenti, nascosta in Analisi): `gui/status_panel.py`

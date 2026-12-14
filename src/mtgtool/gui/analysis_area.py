@@ -119,6 +119,7 @@ class AnalysisArea(QWidget):
         self.revisions: list[history.Revision] = []
         self.sample: dict[str, Any] | None = None  # the live simulation, once started here
         self.key: tuple[str, int] | None = None
+        self.wanted: int | None = None  # version to compare with once the history is read
         self.columns = 3
         self.stack = QStackedWidget()
         outer = QVBoxLayout(self)
@@ -341,16 +342,28 @@ class AnalysisArea(QWidget):
         self.revisions = rows
         current = self.key[1] if self.key else 0
         older = sorted((r.meta.version for r in rows if r.meta.version < current), reverse=True)
+        newer = sorted(r.meta.version for r in rows if r.meta.version > current)
         self.compare.blockSignals(True)
         self.compare.clear()
-        for v in older:
+        for v in (*older, *newer):
             meta = next(r.meta for r in rows if r.meta.version == v)
             self.compare.addItem(f"v{v} · {meta.created_at[5:10].replace('-', '/')}", v)
         self.compare.addItem("nessuna", None)
-        self.compare.setCurrentIndex(0)
+        wanted, self.wanted = self.wanted, None  # a version asked for from the library menu
+        index = self.compare.findData(wanted) if wanted is not None else -1
+        self.compare.setCurrentIndex(index if index >= 0 else (0 if older else len(newer)))
         self.compare.blockSignals(False)
         self.draw_history()
         self.compare_changed()
+
+    def compare_with(self, version: int) -> None:
+        """Compare the open version with ``version`` (also while the history is being read)."""
+        index = self.compare.findData(version)
+        if index >= 0:
+            self.compare.setCurrentIndex(index)
+            self.compare_changed()
+        else:
+            self.wanted = version
 
     def compare_changed(self, _index: int = 0) -> None:
         version = self.compare.currentData()
