@@ -406,6 +406,7 @@ class UiSettings:
     first_run_complete: bool
     theme: str
     language: str
+    group_by: str
 
 
 @dataclass(frozen=True, slots=True)

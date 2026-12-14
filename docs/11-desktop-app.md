@@ -66,7 +66,7 @@ Linux/macOS (sviluppo): `~/.local/share/mtgtool`, `~/.config/mtgtool`. Variabile
 continua a vincere su tutto. In sviluppo dal repo (`uv run`) resta `./data` se esiste.
 
 `settings.toml` contiene: profili d'acquisto (doc 12), `ui.theme = "system"|"light"|"dark"`,
-`ui.language = "it"`, `sim.n_games_default = 5000`, `sim.live_batch = 250`, `images.enabled = true`,
+`ui.language = "it"`, `ui.group_by = "type"|"role"|"cost"|"none"` (raggruppamento della lista del mazzo), `sim.n_games_default = 5000`, `sim.live_batch = 250`, `images.enabled = true`,
 `sync.auto_check_days = 7` (la GUI propone un sync se i dati sono più vecchi).
 Migrazione: al primo avvio, se esiste `~/.config/mtgtool/secrets.env` (vecchio WSL) importare il token
 nel keyring e cancellare il file.
@@ -126,7 +126,15 @@ delta non c'è nessun numero accanto. Lo usano le modifiche in sospeso (Mazzo) e
 **Area Mazzo.** Intestazione (nome · vN, chip "N / 100 carte" arancio se ≠ 100, Bracket, Tema),
 campo "+ Aggiungi carta" con "Idee da EDHREC", lista carte con "−" per riga, barra "Modifiche in
 sospeso" (chip "− Carta ×"/"+ Carta ×", Annulla tutto, Simula modifiche, Salva versione… attivo solo
-con esattamente 100 carte e il calcolo pronto). Il raggruppamento per tipo arriva in S02.
+con esattamente 100 carte e il calcolo pronto). La lista (S02, `gui/deck_list.py`
+`DeckTree`/`DeckListModel`, dati da `services/decklist.py` `group_cards`) è raggruppata: *Per tipo*
+(predefinito: Comandante · Creature · Planeswalker · Battaglie · Istantanei · Stregonerie · Artefatti ·
+Incantesimi · Terre · Altro; una carta va nel primo gruppo che corrisponde alla faccia frontale, una
+terra non creatura sempre in Terre), *Per ruolo* (il ruolo più intenso, nomi in `gui/labels.py`),
+*Per costo di mana* (0 … 6+, Terre) o *Nessun gruppo*; il Comandante è sempre il primo gruppo. La scelta
+è in `settings.toml` (`[ui] group_by`), i gruppi si aprono e chiudono (stato per sessione). L'ordinamento
+(clic sull'intestazione, tasto destro «Rimuovi ordinamento») vale dentro ogni gruppo; all'apertura la
+lista è ordinata per «Valore nel mazzo» decrescente, calcolato in background.
 
 **Area Analisi.** Una pagina scorrevole a griglia (3 colonne, 2 sotto i 1100 px). "Confronta con"
 (default la versione precedente, "nessuna"): power, pilastri, terre, costo medio, drain e combo

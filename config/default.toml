@@ -100,6 +100,7 @@ active_purchase_profile = "Gioco"
 first_run_complete = false
 theme = "system"             # "system" | "light" | "dark"
 language = "it"
+group_by = "type"            # lista del mazzo: "type" | "role" | "cost" | "none"
 
 [defaults.sim]
 seed = 20261212

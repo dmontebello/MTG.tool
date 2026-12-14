@@ -3,6 +3,7 @@ from dataclasses import asdict, replace
 from pathlib import Path
 
 import pytest
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QPushButton
 from pytestqt.qtbot import QtBot
 from tools.fixture_data import import_liesa, populate
@@ -11,8 +12,9 @@ from typer.testing import CliRunner
 from mtgtool.cli import app
 from mtgtool.config import Config, override_file
 from mtgtool.db.connection import open_db
+from mtgtool.gui.deck_list import PRICE, VALUE
 from mtgtool.gui.main_window import MainWindow
-from mtgtool.services import decks
+from mtgtool.services import decks, settings
 from mtgtool.services.session import Session
 from mtgtool.settings import save_settings
 
@@ -146,5 +148,57 @@ def test_suggestions_area_nothing_ticked_and_bring_to_deck(
     adds, removes = {s.number: s for s in area.shown.suggestions}[chosen[0]].edit()  # type: ignore[union-attr]
     assert sorted(n for sign, n in window.deck_area.moves if sign == "+") == sorted(adds)
     assert sorted(n for sign, n in window.deck_area.moves if sign == "−") == sorted(removes)
+    qtbot.waitUntil(lambda: not window.jobs.active, timeout=30000)
     assert saved_versions(desktop_deck, cfg) == 1  # nothing was saved
+    window.close()
+
+
+def test_grouped_list_sorts_inside_groups_and_remembers_choices(
+    qtbot: QtBot, desktop_deck: Path, cfg: Config
+) -> None:
+    window, errors = open_window(qtbot)
+    deck = window.deck_area
+    window.set_area(0)
+    qtbot.waitUntil(lambda: deck.cards.cards.groups != [] and not window.jobs.active, timeout=20000)
+    tree, model = deck.cards, deck.cards.cards
+    labels = [g.label for g in model.groups]
+    assert labels[0] == "Comandante" and labels.index("Creature") < labels.index("Terre")
+    assert sum(g.count for g in model.groups) == 100
+    # a group row cannot be selected; a card row can
+    assert not model.flags(model.index(0, 0)) & Qt.ItemFlag.ItemIsSelectable
+    assert model.flags(model.index(0, 0, model.index(0, 0))) & Qt.ItemFlag.ItemIsSelectable
+    # by default the list is ordered by "Valore nel mazzo" (highest first) inside each group
+    assert tree.sorted_column == VALUE and tree.descending
+    tree.clear_sort()
+    assert tree.sorted_column == -1
+    by_name = model.names()
+    assert all(names == sorted(names, key=str.casefold) for names in by_name)
+    # click on "Prezzo": ascending inside every group, the groups keep their order
+    tree.header().sectionClicked.emit(PRICE)
+    assert tree.sorted_column == PRICE and not tree.descending
+    assert [g.label for g in model.groups] == labels
+    for group, names in zip(model.groups, model.names(), strict=True):
+        prices = [r.price_cents for r in sorted(group.rows, key=lambda r: names.index(r.name))]
+        assert prices == sorted(prices, key=lambda p: (p is None, p or 0))
+    tree.header().sectionClicked.emit(PRICE)  # second click: the other way round
+    assert tree.descending
+    tree.clear_sort()  # "Rimuovi ordinamento"
+    assert tree.sorted_column == -1 and model.names() == by_name
+    # groups open and close; the state survives a new fill
+    first = model.index(1, 0)
+    tree.setExpanded(first, False)
+    deck.rebuild()
+    assert not tree.isExpanded(model.index(1, 0)) and model.groups[1].key in tree.closed
+    # grouping by role is remembered in settings.toml
+    deck.group.setCurrentIndex(deck.group.findData("role"))
+    qtbot.waitUntil(lambda: not window.jobs.active, timeout=20000)
+    assert any(g.label == "Terra" for g in model.groups)
+    assert settings.user_settings(cfg).ui.group_by == "role"
+    # "−" on a card puts it in the pending changes
+    deck.group.setCurrentIndex(deck.group.findData("none"))
+    row = next(r for g in model.groups for r in g.rows if r.removable)
+    tree.remove_requested.emit(row.name)
+    assert ("−", row.name) in deck.moves
+    qtbot.waitUntil(lambda: not window.jobs.active, timeout=20000)
+    assert not errors
     window.close()
