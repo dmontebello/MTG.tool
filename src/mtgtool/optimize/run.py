@@ -5,15 +5,18 @@ from __future__ import annotations
 import json
 import sqlite3
 import time
-from collections.abc import Callable
-from dataclasses import asdict, dataclass, replace
+from collections.abc import Callable, Sequence
+from dataclasses import asdict, dataclass, field, replace
+from typing import Any
 
 from mtgtool.config import Config, resolve_path
 from mtgtool.db import repo_combos, repo_edhrec
 from mtgtool.decks import versioning
 from mtgtool.decks.diff import DeckDiff, diff_versions
 from mtgtool.decks.pipeline import analyze, analyze_cards, ensure_stats, stats_payload, to_stats
-from mtgtool.domain.models import DeckCard
+from mtgtool.domain.models import DeckCard, DeckEntry
+from mtgtool.metrics.goals import REGISTRY, evaluate_goal, values_from_payload
+from mtgtool.metrics.playstyles import boosted
 from mtgtool.metrics.report import MetricDelta, metric_deltas, sim_deltas
 from mtgtool.optimize.candidates import build_pool, load_user_exclude
 from mtgtool.optimize.local_search import Evaluator, Selection, local_search, objective
@@ -64,6 +67,37 @@ class OptimizeResult:
     basics_out: tuple[tuple[str, int], ...] = ()  # basic lands taken out: (name, copies)
     basics_in: tuple[tuple[str, int], ...] = ()  # basic lands added: (name, copies)
     suggestions: tuple[Suggestion, ...] = ()  # numbered, each valued alone on V0 (docs/06 §6bis)
+    goals: dict[str, Any] = field(default_factory=dict)  # playstyles/goals respected (docs/06 §8)
+
+
+def _goals_report(
+    settings: Settings,
+    old_stats: dict[str, object],
+    old_entries: Sequence[DeckEntry],
+    new_stats: dict[str, object],
+    new_entries: Sequence[DeckEntry],
+    cfg: Config,
+) -> dict[str, Any]:
+    """The goals the run respected and how each stands in V0 and in the end set (doc 06 §8.3)."""
+    effect = settings.goals
+    if effect is None or not (effect.goals or effect.tags):
+        return {"used": False, "playstyles": [], "goals": []}
+    before = values_from_payload(old_stats, old_entries, cfg)
+    after = values_from_payload(new_stats, new_entries, cfg)
+    rows = []
+    for goal in effect.goals:
+        a, b = evaluate_goal(goal, before, cfg), evaluate_goal(goal, after, cfg)
+        rows.append(
+            {
+                "metric": goal.metric,
+                "label": REGISTRY[goal.metric].label,
+                "min": goal.lo,
+                "max": goal.hi,
+                "before": {"value": a.value, "score": a.score, "state": a.state},
+                "after": {"value": b.value, "score": b.score, "state": b.state},
+            }
+        )
+    return {"used": True, "playstyles": list(effect.tags), "goals": rows}
 
 
 def _require_backend(backend: str) -> None:
@@ -125,7 +159,7 @@ def optimize_deck(
         banned = load_user_exclude(resolve_path(cfg.paths.user_exclude))
         pool = build_pool(
             conn,
-            cfg,
+            boosted(cfg, settings.goals),  # the active playstyles weigh the roles (docs/06 §8.2)
             deck,
             loaded.meta.cards,
             base.entries,
@@ -158,6 +192,7 @@ def optimize_deck(
             max_changes=solution.max_changes_used,
             keep_combos=keep,
             allow_break_combo=settings.allow_break_combo,
+            goals=settings.goals,
         )
         started = time.perf_counter()
         result = local_search(
@@ -228,6 +263,7 @@ def optimize_deck(
     for combo in keep:
         label = " + ".join(combo.pieces)
         (kept_names if set(combo.piece_ids) <= final_ids else lost_names).append(label)
+    goals_json = _goals_report(settings, old_stats, base.entries, new_stats, final.entries, cfg)
     report_json = {
         "power": [old_stats["power"], new_stats["power"]],
         "pillars": [old_stats["pillars"], new_stats["pillars"]],
@@ -247,6 +283,7 @@ def optimize_deck(
         "basics_out": [list(b) for b in basics_out],
         "basics_in": [list(b) for b in basics_in],
         "suggestions": [asdict(x) for x in suggestions],
+        "goals": goals_json,
         "all_applied": {
             "spent_cents": spent,
             "power": new_stats["power"],
@@ -291,4 +328,5 @@ def optimize_deck(
         basics_out=basics_out,
         basics_in=basics_in,
         suggestions=tuple(suggestions),
+        goals=goals_json,
     )

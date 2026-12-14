@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import tomllib
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -44,6 +44,7 @@ class GoalEffect:
     pillar_weights: Mapping[str, float]  # one per pillar, 1.0 without tags
     role_boost: Mapping[str, float]  # only the roles that some active tag boosts
     goals: tuple[Goal, ...]
+    tags: tuple[str, ...] = ()  # the active playstyle keys
 
     @property
     def active(self) -> bool:
@@ -105,4 +106,16 @@ def combine(
         {p: min(high, max(low, w)) for p, w in pillars.items()},
         {r: min(top, max(1 / top, b)) for r, b in boosts.items()},
         tuple(goals),
+        tuple(tags),
     )
+
+
+def boosted(cfg: Config, effect: GoalEffect | None) -> Config:
+    """``cfg`` with ``opt.role_weight[r]`` multiplied by the active tags' boost (docs/06 §8.2)."""
+    if effect is None or not effect.role_boost:
+        return cfg
+    weights = dict(cfg.opt.role_weight)
+    default = weights["default"]
+    for role, boost in effect.role_boost.items():
+        weights[role] = weights.get(role, default) * boost
+    return replace(cfg, opt=replace(cfg.opt, role_weight=weights))

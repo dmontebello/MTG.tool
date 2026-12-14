@@ -17,6 +17,7 @@ from mtgtool.domain.parsing import parse_mana_cost
 from mtgtool.metrics.assemble import FullReport
 from mtgtool.metrics.common import main_entries
 from mtgtool.metrics.lands import source_weight
+from mtgtool.metrics.playstyles import GoalEffect
 from mtgtool.optimize.candidates import Candidate, Pool
 from mtgtool.optimize.solver import MipModel
 from mtgtool.optimize.solver import solve as solve_mip
@@ -48,6 +49,7 @@ class Settings:
     lands: int | None = None  # --lands N: force exactly N lands (L_min = L_max = N)
     budget_mode: str = "total"  # "total" | "spend" | "net" (docs/06 §1, T05)
     replace_ids: frozenset[str] = frozenset()  # oracle_ids the user wants out (x_c = 0, T05)
+    goals: GoalEffect | None = None  # the deck's playstyles and goals (docs/06 §8); None = off
 
 
 @dataclass(frozen=True, slots=True)

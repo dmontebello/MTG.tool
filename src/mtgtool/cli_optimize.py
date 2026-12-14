@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Annotated
+from collections.abc import Mapping
+from typing import Annotated, Any
 
 import typer
 from rich.markup import escape
@@ -22,6 +23,7 @@ from mtgtool.cli_deck import render_comparison
 from mtgtool.optimize.run import OptimizeResult
 from mtgtool.optimize.suggestions import Suggestion
 from mtgtool.services import decks as decks_service
+from mtgtool.services import goals as goals_service
 from mtgtool.services import optimize as optimize_service
 from mtgtool.services.settings import purchase_profile_label
 
@@ -93,6 +95,24 @@ def _render_suggestions(suggestions: tuple[Suggestion, ...] | list[Suggestion]) 
     )
 
 
+def _render_goals(goals: Mapping[str, Any]) -> None:
+    """The deck's playstyles and goals the run respected, V0 → the end set (docs/06 §8.3)."""
+    if not goals.get("used"):
+        return
+    out.print(f"Obiettivi rispettati (playstyle: {escape(', '.join(goals['playstyles']) or '-')}):")
+    shown = {"ok": "dentro", "off": "fuori", "unknown": "non calcolabile"}
+    for row in goals["goals"]:
+        metric = row["metric"]
+        band = goals_service.band_text(metric, row["min"], row["max"])
+        before, after = row["before"], row["after"]
+        out.print(
+            f"  {escape(row['label'])} {band}: "
+            f"{goals_service.value_text(metric, before['value'])} ({shown[before['state']]}) → "
+            f"{goals_service.value_text(metric, after['value'])} ({shown[after['state']]})",
+            highlight=False,
+        )
+
+
 def _render_run(name: str, result: OptimizeResult, profile_label: str) -> None:
     saving = result.base_cost_cents - result.spent_cents
     out.print(
@@ -101,6 +121,7 @@ def _render_run(name: str, result: OptimizeResult, profile_label: str) -> None:
         f"{_eur(result.spent_cents)}, risparmio {_eur(saving)})"
     )
     out.print(f"Prezzi: {escape(profile_label)}")
+    _render_goals(result.goals)
     _render_suggestions(result.suggestions)
     relaxed = ", ".join(result.relaxed) if result.relaxed else "nessuno"
     out.print(f"Vincoli rilassati: {relaxed}")
@@ -167,6 +188,13 @@ def register(app: typer.Typer, deck_app: typer.Typer) -> None:
             list[str] | None,
             typer.Option("--replace", help="A card of the deck you want out (repeatable)."),
         ] = None,
+        no_goals: Annotated[
+            bool,
+            typer.Option(
+                "--no-goals",
+                help="Ignore the playstyles and goals of the deck (default: respect them).",
+            ),
+        ] = False,
         db: DbOption = None,
         json_: JsonOption = False,
     ) -> None:
@@ -184,6 +212,7 @@ def register(app: typer.Typer, deck_app: typer.Typer) -> None:
             lands=lands,
             budget_mode=budget_mode,
             replace=tuple(replace or ()),
+            respect_goals=not no_goals,
             progress=progress_printer,
         )
         result, cfg = outcome.result, session.cfg
