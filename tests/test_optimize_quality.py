@@ -8,7 +8,7 @@ from mtgtool.decks.data import load_entries
 from mtgtool.domain.models import Card, DeckEntry
 from mtgtool.optimize.candidates import basic_fetch, land_value
 from mtgtool.optimize.model import _coefficient, _quota_roles, land_window, quota_bounds
-from mtgtool.optimize.proposal import pair_changes
+from mtgtool.optimize.proposal import ReasonContext, pair_changes
 from mtgtool.services import optimize
 from mtgtool.services.session import Session
 from mtgtool.services.stats import deck_report
@@ -149,7 +149,7 @@ def test_basic_beats_tapped_monocolor_land(cfg: Config) -> None:
 
 
 def test_pairs_need_a_shared_role(cfg: Config) -> None:
-    """O4: no pair without a shared role >= 0.5; unpaired cards carry their own reason."""
+    """O4 + S05: the first pass needs a shared role >= 0.5; the others are marked as indicative."""
     leaving = make_entry(make_card("Draw Card", "Sorcery", ""), {"DRAW": 0.9})
     weak = make_entry(make_card("Weak Draw", "Sorcery", ""), {"DRAW": 0.3})
     other = make_entry(make_card("Wipe", "Sorcery", ""), {"BOARD_WIPE": 0.9})
@@ -157,14 +157,47 @@ def test_pairs_need_a_shared_role(cfg: Config) -> None:
     prices = {e.card.oracle_id: 100 for e in (leaving, weak, other, good)}
 
     rows = pair_changes([(leaving, 1)], [(weak, 1), (other, 1)], prices, None, set())
-    assert [r for r in rows if r.out_name and r.in_name] == []
-    assert {r.out_name for r in rows if not r.in_name} == {"Draw Card"}
-    assert {r.in_name for r in rows if not r.out_name} == {"Weak Draw", "Wipe"}
+    paired = [r for r in rows if r.out_name and r.in_name]
+    assert [(r.out_name, r.in_name) for r in paired] == [("Draw Card", "Weak Draw")]
+    assert paired[0].reason.startswith("abbinamento indicativo: draw")  # role 0.3 >= 0.2
+    assert {r.in_name for r in rows if not r.out_name} == {"Wipe"}  # one more entry than exits
     assert all(r.reason for r in rows)
 
     rows = pair_changes([(leaving, 1)], [(weak, 1), (good, 1)], prices, None, set())
     paired = [r for r in rows if r.out_name and r.in_name]
     assert [(r.out_name, r.in_name) for r in paired] == [("Draw Card", "Good Draw")]
+    assert not paired[0].reason.startswith("abbinamento indicativo")  # first pass: role >= 0.5
+
+
+def test_leftover_cards_are_paired_by_type_then_value(cfg: Config) -> None:
+    """S05: no shared role at all -> same type group, then lowest exit with highest entry."""
+    creature = make_entry(make_card("Bear", "Creature — Bear", ""), {"RAMP": 0.1})
+    spell = make_entry(make_card("Bolt", "Instant", ""), {"REMOVAL": 0.1})
+    new_creature = make_entry(make_card("Giant", "Creature — Giant", ""), {"DRAW": 0.1})
+    new_artifact = make_entry(make_card("Rock", "Artifact", ""), {"PROTECTION": 0.1})
+    prices = {e.card.oracle_id: 100 for e in (creature, spell, new_creature, new_artifact)}
+    ctx = ReasonContext(values={e.card.oracle_id: 1.0 for e in (creature, spell)})
+    rows = pair_changes(
+        [(creature, 1), (spell, 1)],
+        [(new_creature, 1), (new_artifact, 1)],
+        prices,
+        None,
+        set(),
+        ctx,
+    )
+    pairs = {(r.out_name, r.in_name): r.reason for r in rows}
+    assert set(pairs) == {("Bear", "Giant"), ("Bolt", "Rock")}
+    assert "stesso tipo (Creature)" in pairs[("Bear", "Giant")]
+    assert pairs[("Bolt", "Rock")].startswith("abbinamento indicativo: valore")
+
+
+def test_only_a_different_count_leaves_single_cards(cfg: Config) -> None:
+    cards = [make_entry(make_card(f"C{i}", "Sorcery", ""), {}) for i in range(5)]
+    prices = {e.card.oracle_id: 100 for e in cards}
+    rows = pair_changes(
+        [(c, 1) for c in cards[:3]], [(c, 1) for c in cards[3:]], prices, None, set()
+    )
+    assert [bool(r.out_name and r.in_name) for r in rows] == [True, True, False]
 
 
 def test_liesa_budget_150_cuts_are_explained(liesa: Session) -> None:
