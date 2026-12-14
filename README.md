@@ -1,5 +1,11 @@
 # MTG.tool
 
+## Per chi usa il tool
+
+- Installazione: scarica l'MSI dalla pagina Releases del repository e aprilo (non servono diritti
+  di amministratore).
+- Guida: [docs/guida-utente.md](docs/guida-utente.md), disponibile anche nell'app (menu Aiuto → F1).
+
 Tool locale per costruire, analizzare e ottimizzare mazzi Magic: The Gathering Commander.
 
 - Statistiche deterministiche (curva, mana, castabilità, tutor, drain, sinergia, 4 pilastri, power level con motivazioni, bracket)

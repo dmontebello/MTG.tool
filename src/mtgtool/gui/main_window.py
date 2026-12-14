@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 from mtgtool.gui.analysis import Cards, DeckPage, Mana, Overview
 from mtgtool.gui.dialogs import FirstRun, ImportDialog, Settings
 from mtgtool.gui.editor import Editor
+from mtgtool.gui.help import GuideDialog, about_text
 from mtgtool.gui.market import Combos, Optimize, Prices
 from mtgtool.gui.simulation import Drain, Simulation
 from mtgtool.gui.theme import apply_theme, heading
@@ -105,6 +106,12 @@ class MainWindow(QMainWindow):
             a.setShortcut(shortcut)
             a.triggered.connect(lambda checked=False, func=action: func())
             self.addAction(a)
+        help_menu = self.menuBar().addMenu("Aiuto")
+        guide = help_menu.addAction("Guida utente")
+        guide.setShortcut("F1")
+        guide.triggered.connect(lambda checked=False: self.show_guide())
+        about = help_menu.addAction("Informazioni su MTGtool")
+        about.triggered.connect(lambda checked=False: self.show_about())
         self.last_tick = perf_counter()
         self.heartbeat = QTimer(self)
         self.heartbeat.setTimerType(Qt.TimerType.PreciseTimer)
@@ -150,6 +157,12 @@ class MainWindow(QMainWindow):
     def show_dialog(self, dialog: QDialog) -> None:
         self.dialog = dialog
         dialog.open()
+
+    def show_guide(self) -> None:
+        self.show_dialog(GuideDialog(self))
+
+    def show_about(self) -> None:
+        QMessageBox.about(self, "MTGtool", about_text())
 
     def reload(self, wanted: str = "") -> None:
         wanted = wanted or self.name
