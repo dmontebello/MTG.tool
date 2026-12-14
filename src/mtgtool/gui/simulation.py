@@ -17,6 +17,7 @@ if TYPE_CHECKING:
 
 class Simulation(DeckPage):
     sample = Signal(int, object)
+    idle = Signal()  # the run ended (finished or cancelled)
 
     def __init__(self, window: MainWindow) -> None:
         super().__init__(window, "Simulazione")
@@ -116,6 +117,7 @@ class Simulation(DeckPage):
     def finished(self) -> None:
         self.run_button.setEnabled(True)
         self.cancel_button.setEnabled(False)
+        self.idle.emit()
 
     def draw(self, generation: int, sample: live.SimStats) -> None:
         if self.generation != generation:

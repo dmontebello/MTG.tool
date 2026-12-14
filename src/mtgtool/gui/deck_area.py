@@ -1,0 +1,526 @@
+"""Area "Mazzo" (tavola 1): the card list, the search field and the pending changes bar.
+
+The tool suggests and evaluates, it does not build (AGENTS.md rule 9): nothing is saved until the
+user presses "Salva versione…" with a list of exactly 100 cards and writes the note.
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from typing import TYPE_CHECKING, Any
+
+from PySide6.QtCore import QModelIndex, Qt, QTimer, Signal
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QDialog,
+    QDoubleSpinBox,
+    QFrame,
+    QHBoxLayout,
+    QInputDialog,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QScrollArea,
+    QVBoxLayout,
+    QWidget,
+)
+
+from mtgtool.gui.analysis import RoleChips, open_detail
+from mtgtool.gui.status_panel import make_label, panel_delta
+from mtgtool.gui.versions import DeltaTable
+from mtgtool.gui.widgets import Table, eur
+from mtgtool.services import compute, decks, editor, stats
+
+if TYPE_CHECKING:
+    from mtgtool.gui.main_window import MainWindow
+
+REMOVE_COLUMN = 6
+
+
+def tool_button(text: str, name: str, action: Any) -> QPushButton:
+    b = QPushButton(text)
+    b.setObjectName(name)
+    b.clicked.connect(lambda: action())
+    return b
+
+
+class DeltaDialog(QDialog):
+    """Every metric before/after for the pending changes (and the simulated ones)."""
+
+    def __init__(self, parent: QWidget) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("Differenze delle modifiche in sospeso")
+        self.resize(560, 520)
+        box = QVBoxLayout(self)
+        self.table = DeltaTable()
+        box.addWidget(self.table)
+
+
+class DeckArea(QWidget):
+    samples = Signal(int, object)
+
+    def __init__(self, window: MainWindow) -> None:
+        super().__init__()
+        self.main_window = window
+        self.base: tuple[str, int] | None = None
+        self.moves: list[tuple[str, str]] = []
+        self.plan: decks.EditPlan | None = None
+        self.report: stats.DeckReport | None = None
+        self.marginal: dict[str, float] | None = None
+        self.prices: dict[str, int | None] = {}  # price of the cards added from the search
+        self.count = 0
+        self.generation = 0
+        self.sorted_once = False
+        self.ideas = False
+        box = QVBoxLayout(self)
+        box.setContentsMargins(0, 0, 0, 0)
+        box.setSpacing(0)
+
+        head = QHBoxLayout()
+        head.setContentsMargins(20, 16, 20, 12)
+        head.setSpacing(10)
+        self.title = make_label("", "h1")
+        head.addWidget(self.title)
+        self.count_chip = make_label("", "chipok")
+        self.bracket_chip = make_label("", "chip")
+        self.theme_chip = make_label("", "chip")
+        for chip in (self.count_chip, self.bracket_chip, self.theme_chip):
+            head.addWidget(chip)
+        head.addStretch(1)
+        box.addLayout(head)
+
+        search = QHBoxLayout()
+        search.setContentsMargins(20, 8, 20, 8)
+        self.query = QLineEdit()
+        self.query.setPlaceholderText("+ Aggiungi carta: nome, tipo o testo (solo carte legali)")
+        self.query.setClearButtonEnabled(True)
+        search.addWidget(self.query, 1)
+        search.addWidget(tool_button("Idee da EDHREC", "ghost", self.show_ideas))
+        box.addLayout(search)
+
+        self.finder = QFrame()
+        self.finder.setObjectName("card")
+        found = QVBoxLayout(self.finder)
+        filters = QHBoxLayout()
+        self.role = QComboBox()
+        self.role.addItems(["Tutti i ruoli", *editor.role_names()])
+        self.cap = QDoubleSpinBox()
+        self.cap.setRange(0, 100000)
+        self.cap.setSpecialValueText("Prezzo libero")
+        self.cap.setSuffix(" €")
+        self.legal = QCheckBox("Solo legali")
+        self.legal.setChecked(True)
+        for widget in (self.role, self.cap, self.legal):
+            filters.addWidget(widget)
+        filters.addStretch(1)
+        filters.addWidget(tool_button("Aggiungi selezionata", "ghost", self.add_selected))
+        found.addLayout(filters)
+        self.results = Table("Carta", "Prezzo", "Inclusion", "Synergy")
+        self.results.setColumnWidth(0, 260)
+        self.results.setFixedHeight(150)
+        found.addWidget(self.results)
+        wrap = QHBoxLayout()
+        wrap.setContentsMargins(20, 0, 20, 8)
+        wrap.addWidget(self.finder)
+        box.addLayout(wrap)
+        self.finder.hide()
+
+        self.cards = Table("Q.tà", "Carta", "Costo", "Ruoli", "Valore nel mazzo", "Prezzo", "")
+        self.cards.setColumnWidth(0, 50)
+        self.cards.setColumnWidth(1, 200)
+        self.cards.setColumnWidth(2, 80)
+        self.cards.setColumnWidth(3, 200)
+        self.cards.setColumnWidth(4, 120)
+        self.cards.setColumnWidth(6, 36)
+        self.cards.setColumnWidth(5, 90)
+        self.cards.setItemDelegateForColumn(3, RoleChips(self.cards))
+        self.cards.clicked.connect(self.row_clicked)
+        self.cards.doubleClicked.connect(self.row_opened)
+        cards_wrap = QHBoxLayout()
+        cards_wrap.setContentsMargins(20, 0, 20, 12)
+        cards_wrap.addWidget(self.cards)
+        box.addLayout(cards_wrap, 1)
+
+        bar = QFrame()
+        bar.setObjectName("pendingbar")
+        bottom = QVBoxLayout(bar)
+        bottom.setContentsMargins(20, 10, 20, 10)
+        self.notice = make_label("", "muted")
+        self.notice.setWordWrap(True)
+        bottom.addWidget(self.notice)
+        line = QHBoxLayout()
+        title = QLabel("Modifiche in sospeso")
+        title.setStyleSheet("font-weight: 600")
+        line.addWidget(title)
+        self.chips = QHBoxLayout()
+        self.chips.setContentsMargins(0, 0, 0, 0)
+        holder = QWidget()
+        holder.setLayout(self.chips)
+        chip_area = QScrollArea()  # many changes scroll sideways instead of widening the window
+        chip_area.setWidget(holder)
+        chip_area.setWidgetResizable(True)
+        chip_area.setFrameShape(QFrame.Shape.NoFrame)
+        chip_area.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        chip_area.setFixedHeight(40)
+        chip_area.setMinimumWidth(120)
+        line.addWidget(chip_area, 1)
+        self.pending_count = make_label("", "muted")
+        line.addWidget(self.pending_count)
+        self.undo_all = tool_button("Annulla tutto", "ghost", self.clear_moves)
+        self.simulate_button = tool_button("Simula modifiche", "ghost", self.simulate)
+        self.save_button = tool_button("Salva versione…", "primary", self.save)
+        for w in (self.undo_all, self.simulate_button, self.save_button):
+            line.addWidget(w)
+        bottom.addLayout(line)
+        box.addWidget(bar)
+
+        self.delta_dialog = DeltaDialog(self)
+        self.preview_timer = QTimer(self, singleShot=True)
+        self.preview_timer.timeout.connect(self.preview)
+        self.search_timer = QTimer(self, singleShot=True)
+        self.search_timer.timeout.connect(self.search)
+        self.query.textChanged.connect(self.typed)
+        for signal in (
+            self.role.currentIndexChanged,
+            self.cap.valueChanged,
+            self.legal.toggled,
+        ):
+            signal.connect(self.schedule_search)
+        self.results.doubleClicked.connect(lambda _: self.add_selected())
+        self.samples.connect(self.show_sim)
+        self.refresh()
+
+    # ------------------------------------------------------------------ opening a version
+    def load(self, name: str, version: int) -> None:
+        if not self.base or self.base[0] != name or (not self.moves and self.base[1] != version):
+            self.open(name, version, [])
+        else:
+            self.show_delta()
+
+    def open(self, name: str, version: int, moves: list[tuple[str, str]]) -> None:
+        """Open ``version`` of ``name`` with ``moves`` already in the pending changes."""
+        self.base = (name, version)
+        gui = self.main_window.require_library().gui
+        self.preview_timer.setInterval(gui.edit_delay_ms)
+        self.search_timer.setInterval(gui.search_delay_ms)
+        self.moves = list(moves)
+        self.prices = {}
+        self.marginal = None
+        self.report = None
+        self.results.fill([])
+        self.finder.hide()
+        self.query.blockSignals(True)
+        self.query.clear()
+        self.query.blockSignals(False)
+        self.sorted_once = False
+        jobs = self.main_window.jobs
+        jobs.cancel("deck-report")
+        shared = self.main_window.report
+        if shared is not None and shared.deck.name == name and shared.deck.version == version:
+            self.report = shared
+        else:
+            jobs.start(
+                "deck-report",
+                "Lettura lista",
+                lambda s, p, c: stats.deck_report(s, name, version, simulate=False),
+                self.show_report,
+            )
+        jobs.start(
+            "deck-marginal",
+            "Valori marginali",
+            lambda s, p, c: compute.run(s, "marginal", (name, version), p, c),
+            self.show_marginal,
+        )
+        self.changed()
+
+    def show_report(self, report: stats.DeckReport) -> None:
+        """The analysis of the open version (also pushed by the main window)."""
+        if self.base == (report.deck.name, report.deck.version):
+            self.report = report
+            self.rebuild()
+
+    def show_marginal(self, marginal: dict[str, float]) -> None:
+        self.marginal = marginal
+        self.rebuild()
+
+    # ------------------------------------------------------------------ the list
+    def rebuild(self) -> None:
+        report = self.report
+        counts: Counter[str] = Counter()
+        rows: dict[str, list[Any]] = {}
+        if report is not None:
+            a = report.analysis
+            for e in a.entries:
+                if e.board == "maybe":
+                    continue
+                oid = e.card.oracle_id
+                roles = sorted(e.roles, key=e.roles.__getitem__, reverse=True)
+                value = (
+                    None
+                    if self.marginal is None or oid not in self.marginal
+                    else (f"{self.marginal[oid]:+.3f}")
+                )
+                counts[e.card.name] += e.qty
+                rows[e.card.name] = [
+                    e.card.mana_cost,
+                    " · ".join(roles),
+                    value if e.board != "commander" else None,
+                    eur(a.price_info[oid].cents),
+                    "" if e.board == "commander" else "−",
+                ]
+        for sign, name in self.moves:
+            counts[name] += 1 if sign == "+" else -1
+            if name not in rows:
+                rows[name] = [None, "", None, eur(self.prices.get(name)), "−"]
+        self.count = sum(q for q in counts.values() if q > 0)
+        self.cards.fill(
+            (qty, name, *rows[name]) for name, qty in counts.items() if qty > 0 and name in rows
+        )
+        if report is not None and not self.sorted_once and self.marginal is not None:
+            self.sorted_once = True
+            self.cards.apply_sort(4, True)
+        self.refresh()
+
+    def refresh(self) -> None:
+        """Header chips, pending changes bar and buttons."""
+        report = self.report
+        if report is not None:
+            commander = ", ".join(
+                e.card.name for e in report.deck.entries if e.board == "commander"
+            )
+            payload = report.payload
+            theme = payload["theme"]
+            self.title.setText(f"{commander or report.deck.name} · v{report.deck.version}")
+            self.bracket_chip.setText(f"Bracket {payload['bracket']}")
+            self.theme_chip.setText("Tema: " + " · ".join([theme["primary"], *theme["secondary"]]))
+        elif self.base:
+            self.title.setText(f"{self.base[0]} · v{self.base[1]}")
+        size = self.main_window.library.deck_size if self.main_window.library else 100
+        self.count_chip.setText(f"{self.count} / {size} carte")
+        self.count_chip.setObjectName("chipok" if self.count == size else "chipwarn")
+        self.count_chip.style().unpolish(self.count_chip)
+        self.count_chip.style().polish(self.count_chip)
+        while self.chips.count():
+            item = self.chips.takeAt(0)
+            if item is not None and (widget := item.widget()) is not None:
+                widget.deleteLater()
+        for index, (sign, name) in enumerate(self.moves):
+            chip = tool_button(
+                f"{sign} {name} ×", "undoout" if sign == "−" else "undoin", self.undo_one(index)
+            )
+            chip.setToolTip("Annulla questa modifica")
+            self.chips.addWidget(chip)
+        self.pending_count.setText(f"{self.count} / {size} carte" if self.moves else "")
+        ready = self.plan is not None and self.plan.comparison is not None and not self.plan.errors
+        self.undo_all.setEnabled(bool(self.moves))
+        self.simulate_button.setEnabled(ready)
+        self.save_button.setEnabled(bool(self.moves) and self.count == size and ready)
+        if self.moves and self.count != size:
+            self.save_button.setToolTip(
+                f"Servono esattamente {size} carte: ora ne hai {self.count}."
+            )
+        else:
+            self.save_button.setToolTip("")
+
+    def row_clicked(self, index: QModelIndex) -> None:
+        record = self.cards.records.rows[index.row()]
+        if index.column() == REMOVE_COLUMN and record[REMOVE_COLUMN]:
+            self.remove(str(record[1]))
+
+    def row_opened(self, index: QModelIndex) -> None:
+        if index.column() != REMOVE_COLUMN:
+            open_detail(self.main_window, str(self.cards.records.rows[index.row()][1]))
+
+    # ------------------------------------------------------------------ pending changes
+    def remove(self, name: str) -> None:
+        """Take one copy out; taking out a card that was added here just cancels the addition."""
+        if ("+", name) in self.moves:
+            self.moves.remove(("+", name))
+        else:
+            self.moves.append(("−", name))
+        self.changed()
+
+    def add(self, name: str, cents: int | None = None) -> None:
+        if ("−", name) in self.moves:
+            self.moves.remove(("−", name))
+        else:
+            self.moves.append(("+", name))
+            self.prices[name] = cents
+        self.changed()
+
+    def undo_one(self, index: int) -> Any:
+        def action() -> None:
+            if 0 <= index < len(self.moves):
+                self.moves.pop(index)
+                self.changed()
+
+        return action
+
+    def clear_moves(self) -> None:
+        self.moves.clear()
+        self.changed()
+
+    def changed(self) -> None:
+        self.generation += 1
+        self.plan = None
+        jobs = self.main_window.jobs
+        jobs.cancel("preview")
+        jobs.cancel("edit-sim")
+        self.preview_timer.stop()
+        self.notice.clear()
+        self.show_delta()
+        self.rebuild()
+        if self.moves:
+            self.preview_timer.start()
+
+    def preview(self) -> None:
+        if not self.base or not self.moves:
+            return
+        name, version = self.base
+        adds = [n for sign, n in self.moves if sign == "+"]
+        cuts = [n for sign, n in self.moves if sign == "−"]
+        gen = self.generation
+        self.main_window.jobs.start(
+            "preview",
+            "Calcolo delta",
+            lambda s, p, c: decks.prepare_edit(
+                s, name, adds, cuts, version, preview=True, allow_invalid=True, simulate=False
+            ),
+            lambda plan: self.show_preview(gen, plan),
+        )
+
+    def show_preview(self, gen: int, plan: decks.EditPlan) -> None:
+        if gen != self.generation:
+            return
+        self.plan = plan
+        self.notice.setText(" · ".join((*plan.problems, *plan.errors, *plan.warnings)))
+        if plan.comparison:
+            self.delta_dialog.table.comparison(plan.comparison)
+        self.show_delta()
+        self.refresh()
+
+    def show_delta(self) -> None:
+        """Write the effect of the pending changes next to the numbers of the status panel."""
+        if not self.main_window.is_area(self):
+            return
+        comparison = self.plan.comparison if self.plan else None
+        self.main_window.status.show_delta(
+            panel_delta(comparison.old_stats, comparison.new_stats) if comparison else None
+        )
+
+    # ------------------------------------------------------------------ search
+    def typed(self) -> None:
+        self.ideas = False
+        self.schedule_search()
+
+    def schedule_search(self) -> None:
+        self.main_window.jobs.cancel("search")
+        if self.ideas:
+            return
+        self.results.fill([])
+        self.finder.setVisible(bool(self.query.text().strip()))
+        self.search_timer.start()
+
+    def search(self) -> None:
+        if not self.base or not self.query.text().strip():
+            return
+        args = (
+            *self.base,
+            self.query.text(),
+            self.role.currentText() if self.role.currentIndex() else "",
+            round(self.cap.value() * 100) if self.cap.value() else None,
+            self.legal.isChecked(),
+        )
+        self.main_window.jobs.start(
+            "search",
+            "Ricerca carte",
+            lambda s, p, c: editor.search(s, *args),
+            self.show_hits,
+        )
+
+    def show_ideas(self) -> None:
+        if not self.base:
+            return
+        name, version = self.base
+        legal = self.legal.isChecked()
+        self.ideas = True
+        self.main_window.jobs.cancel("search")
+        self.finder.show()
+        self.main_window.jobs.start(
+            "search",
+            "Idee da EDHREC",
+            lambda s, p, c: editor.edhrec_ideas(s, name, version, legal),
+            self.show_hits,
+        )
+
+    def show_hits(self, hits: list[editor.Hit]) -> None:
+        self.results.fill(
+            (
+                h.name,
+                eur(h.cents),
+                "—" if h.inclusion is None else f"{h.inclusion:.1%}",
+                "—" if h.synergy is None else f"{h.synergy:+.1%}",
+            )
+            for h in hits
+        )
+
+    def add_selected(self) -> None:
+        if record := self.results.selected():
+            self.add(str(record[0]), self.cents(str(record[1])))
+
+    @staticmethod
+    def cents(text: str) -> int | None:
+        try:
+            return round(float(text.replace(",", "").replace("€", "").strip()) * 100)
+        except ValueError:
+            return None
+
+    # ------------------------------------------------------------------ simulate and save
+    def simulate(self) -> None:
+        plan, gen = self.plan, self.generation
+        if plan and plan.comparison:
+            self.delta_dialog.show()
+            self.main_window.jobs.start(
+                "edit-sim",
+                "Simulazione con seed comuni",
+                lambda s, p, c: compute.run(
+                    s,
+                    "edit",
+                    (plan.base.name, plan.base.version, plan.new_cards),
+                    p,
+                    c,
+                    lambda delta: self.samples.emit(gen, delta),
+                ),
+            )
+
+    def show_sim(self, gen: int, delta: list[editor.MetricDelta]) -> None:
+        if gen == self.generation:
+            self.delta_dialog.table.fill(
+                (m.name, f"{m.old:.3f}", f"{m.new:.3f}", f"{m.delta:+.3f}") for m in delta
+            )
+
+    def save(self) -> None:
+        if not self.save_button.isEnabled():
+            self.notice.setText("Per salvare servono modifiche calcolate e esattamente 100 carte.")
+            return
+        plan = self.plan
+        if not plan or not plan.comparison or plan.errors:
+            self.notice.setText("Per salvare occorre una lista valida con modifiche calcolate.")
+            return
+        note, ok = QInputDialog.getText(self, "Salva versione", "Nota obbligatoria")
+        if ok and note.strip():
+            self.plan = None
+            self.refresh()
+            self.main_window.jobs.start(
+                "edit-save",
+                "Salvataggio versione",
+                lambda s, p, c: decks.save_edit(s, plan, note.strip()),
+                self.saved,
+            )
+
+    def saved(self, version: int) -> None:
+        assert self.base is not None
+        name = self.base[0]
+        self.open(name, version, [])
+        self.main_window.reload(name)

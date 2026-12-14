@@ -62,7 +62,7 @@ class Versions(DeckPage):
                 self.before,
                 QLabel("con"),
                 self.after,
-                button("Apri in modifica", self.edit),
+                button("Apri nel mazzo", self.edit),
                 button("Esporta versione…", self.export),
             )
         )
@@ -132,7 +132,7 @@ class Versions(DeckPage):
 
     def edit(self) -> None:
         if self.after.currentData():
-            self.main_window.open_editor(self.after.currentData())
+            self.main_window.bring_to_deck(self.after.currentData())
 
     def export(self) -> None:
         if self.after.currentData():

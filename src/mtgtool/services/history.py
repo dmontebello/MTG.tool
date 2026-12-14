@@ -33,3 +33,8 @@ def compare(s: Session, name: str, before: int, after: int) -> decks.Comparison:
     comp = decks.compare_versions(s, name, before, after)
     comp.deltas.extend(sim_deltas(comp.old_stats.get("sim"), comp.new_stats.get("sim"), s.cfg))
     return comp
+
+
+def version_stats(s: Session, name: str, version: int) -> dict[str, object]:
+    """Stored stats of one version (computed and cached when absent), for "compare with"."""
+    return ensure_stats(s.conn, s.cfg, decks.require_deck(s, name), version)

@@ -70,20 +70,22 @@ mtgtool deck import liesa lista.txt --commander "Liesa, Shroud of Dusk" --note "
 
 ## 4. Leggere l'analisi
 
-Seleziona un mazzo nella colonna a sinistra. Le schede in alto:
+Il programma ha **tre aree di lavoro**, che scegli dalla barra in alto (o con `Ctrl+1`, `Ctrl+2`,
+`Ctrl+3`). Nell'area **Mazzo** scegli il mazzo dalla libreria a sinistra.
 
-| Scheda | Cosa mostra |
+| Area | Cosa fai |
 |---|---|
-| **Panoramica** | Power, i quattro pilastri, bracket, tema, prezzo, confronto con la versione precedente |
-| **Carte** | Ogni carta con ruoli, prezzo e **valore nel mazzo** (quanto perdi se la togli) |
-| **Mana** | Curva, terre, fonti per colore, probabilità di lanciare le carte in tempo |
-| **Simulazione** | Partite simulate dal vivo (mano iniziale, mulligan, turni) |
-| **Drain** | Quanta vita fai perdere agli avversari per turno |
-| **Combo** | Combo complete nel mazzo e combo a una carta di distanza |
-| **Versioni** | Storico delle versioni con note, grafici e differenze |
-| **Modifica** | Dove cambi il mazzo (§6) |
-| **Suggerimenti budget** | Proposte di carte per rientrare in un budget (§7) |
-| **Prezzi** | Costo del mazzo con il tuo profilo d'acquisto |
+| **Mazzo** | Vedi la lista con ruoli, prezzo e **valore nel mazzo** (quanto perdi se togli la carta), aggiungi e togli carte, salvi una nuova versione (§6) |
+| **Analisi** | Una sola pagina di riquadri: pilastri e power, mana, simulazione, drain, combo, storia delle versioni. In alto scegli con quale versione **confrontare**; ogni riquadro ha *Dettagli* per la pagina completa |
+| **Suggerimenti** | Dici cosa vuoi ottenere (budget) e scegli tu le carte da cambiare (§7) |
+
+A destra, nelle aree Mazzo e Suggerimenti, il pannello **Stato del mazzo** mostra sempre power, i
+quattro pilastri, prezzo e curva di mana. Quando hai modifiche in sospeso (o suggerimenti scelti)
+accanto a ogni numero compare la differenza: **blu** se il mazzo migliora, **arancio** se peggiora,
+grigio se resta uguale.
+
+Il prezzo di ogni carta è una colonna della lista nell'area Mazzo; il totale e il profilo d'acquisto
+sono nel pannello Stato del mazzo (*cambia* apre i profili in Impostazioni).
 
 In ogni tabella: **clic** sull'intestazione di una colonna = ordina (secondo clic: al contrario);
 **tasto destro** sull'intestazione = *Rimuovi ordinamento*.
@@ -106,7 +108,7 @@ combo veloce porta il power almeno a 7. Il **bracket** (1–5) segue le regole u
 
 ### Il valore di una carta dipende dal mazzo
 
-La stessa carta può essere fondamentale in un mazzo e inutile in un altro. Nella scheda **Carte**
+La stessa carta può essere fondamentale in un mazzo e inutile in un altro. Nell'area **Mazzo**
 la colonna del valore dice quanto peggiorerebbe *questo* mazzo senza quella carta: le carte con
 valore più basso sono le prime da rivedere.
 
@@ -130,11 +132,14 @@ dalle carte e non dal caso.
 
 ## 6. Modificare il mazzo
 
-1. Scheda **Modifica**: a sinistra la lista attuale, a destra la ricerca carte (solo carte legali
-   nei colori del comandante, con prezzo e statistiche EDHREC).
-2. Aggiungi e togli carte: compaiono in **Modifiche in sospeso** e puoi annullarle una per una.
-3. Il pannello dei **delta** si aggiorna da solo: power, pilastri, terre, prezzo, combo.
-   *Simula modifiche* rifà la simulazione con le stesse partite della versione di partenza.
+1. Area **Mazzo**: la lista delle carte e, sopra, il campo **+ Aggiungi carta** (solo carte legali
+   nei colori del comandante, con prezzo e statistiche EDHREC; *Idee da EDHREC* propone le carte
+   più usate che non hai).
+2. Togli una carta con il **−** a fine riga, aggiungine una dal campo di ricerca: compaiono in
+   **Modifiche in sospeso**, in basso, e puoi annullarle una per una (**×**) o tutte (*Annulla tutto*).
+3. Nel pannello **Stato del mazzo** vedi subito cosa cambia (power, pilastri, prezzo). *Simula
+   modifiche* rifà la simulazione con le stesse partite della versione di partenza e mostra tutte le
+   differenze in una finestra.
 4. **Salva versione** (`Ctrl+S`) funziona solo se il mazzo ha **esattamente 100 carte** e chiede una
    nota (obbligatoria). La versione precedente resta salvata.
 
@@ -155,8 +160,8 @@ chiede di scriverne il nome per conferma. L'eliminazione non si può annullare.
 
 Vuoi che il mazzo costi meno, o vuoi spendere un budget nel modo migliore?
 
-1. Scheda **Suggerimenti budget**: imposta il budget, il numero massimo di cambi e le opzioni
-   (mantieni tema, bracket massimo, combo).
+1. Area **Suggerimenti** (la terza della barra): nella colonna *Cosa vuoi ottenere?* imposta
+   il budget, il numero massimo di cambi e le opzioni (mantieni tema, bracket massimo, combo).
 
    **Tipo di budget** — scegli cosa significa la cifra:
    - *Costo totale del mazzo*: l'intero mazzo deve costare al massimo quella cifra
@@ -175,8 +180,8 @@ Vuoi che il mazzo costi meno, o vuoi spendere un budget nel modo migliore?
    **se lo applichi da solo**.
 4. **Nessun suggerimento è selezionato.** Spunta tu quelli che ti convincono: sotto vedi spesa e
    delta della tua selezione.
-5. **Porta in Modifica**: i suggerimenti scelti arrivano in *Modifiche in sospeso*. Lì puoi
-   aggiungere altro, togliere qualcosa e salvare la versione con la tua nota.
+5. **Porta nel mazzo →**: i suggerimenti scelti arrivano in *Modifiche in sospeso* dell'area Mazzo.
+   Lì puoi aggiungere altro, togliere qualcosa e salvare la versione con la tua nota.
 
 Il riquadro "Se li applicassi tutti" è solo informativo: non c'è un pulsante "applica tutto".
 
@@ -199,7 +204,7 @@ paesi dei venditori, set esclusi, come calcolare il prezzo (es. media delle 3 of
 
 - Il profilo predefinito **"Gioco"** accetta italiano e inglese, condizione almeno *Slightly
   Played*, niente foil.
-- Gestisci i profili da **Impostazioni → Profili d'acquisto**; cambia il profilo attivo in **Prezzi**.
+- Gestisci i profili da **Impostazioni → Profili d'acquisto**; cambia il profilo attivo da *cambia* nel pannello Stato del mazzo (si apre la scheda Profili di Impostazioni).
 
 **Fonti dei prezzi:**
 - **CT** — CardTrader, offerte reali filtrate dal tuo profilo (serve il token).
@@ -213,7 +218,7 @@ salvato in Gestione credenziali di Windows. Non condividerlo e non incollarlo in
 
 ## 9. Aggiornare i dati
 
-- **GUI:** pulsante *Aggiorna dati* (o *Aggiorna prezzi* nella scheda Prezzi). In Impostazioni vedi
+- **GUI:** pulsante *Aggiorna dati* (in alto a destra). In Impostazioni vedi
   la data dell'ultimo aggiornamento di ogni fonte.
 - **Terminale:** `mtgtool sync --all` (tutto) oppure `mtgtool sync --prices` (solo prezzi).
 

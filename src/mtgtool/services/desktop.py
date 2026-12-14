@@ -63,6 +63,8 @@ class Library:
     directory: Path
     override: Path
     size: int
+    deck_size: int  # cards of a complete deck, commander included
+    max_changes: int  # default limit of cards changed by a search for suggestions
 
 
 def library(session: Session, progress: ProgressFn, cancel: CancelToken) -> Library:
@@ -91,6 +93,8 @@ def library(session: Session, progress: ProgressFn, cancel: CancelToken) -> Libr
         path,
         override_file(),
         size,
+        session.cfg.metrics.n_cards + 1,
+        session.cfg.opt.max_changes_default,
     )
 
 

@@ -6,11 +6,9 @@ from typing import TYPE_CHECKING, Any
 from PySide6.QtCore import QModelIndex, QPersistentModelIndex, QRect, Qt
 from PySide6.QtGui import QColor, QPainter, QPixmap
 from PySide6.QtWidgets import (
-    QComboBox,
     QDialog,
     QHBoxLayout,
     QLabel,
-    QLineEdit,
     QStyledItemDelegate,
     QStyleOptionViewItem,
     QTabWidget,
@@ -20,7 +18,7 @@ from PySide6.QtWidgets import (
 
 from mtgtool.gui.charts import Chart
 from mtgtool.gui.widgets import Page, Table, eur, row
-from mtgtool.services import card_detail, compute, live, stats
+from mtgtool.services import card_detail, live, stats
 
 if TYPE_CHECKING:
     from mtgtool.gui.main_window import MainWindow
@@ -30,6 +28,80 @@ def source(info: Any) -> str:
     return {"cardtrader": f"CT ({info.n_listings})", "cardmarket": "CM~", "basic": "Base"}.get(
         info.source, "—"
     )
+
+
+def open_detail(window: MainWindow, name: str) -> None:
+    deck = window.name
+    window.jobs.start(
+        "detail",
+        name,
+        lambda s, p, c: card_detail.detail(s, deck, name, c),
+        lambda detail: show_detail(window, detail),
+    )
+
+
+def show_detail(window: MainWindow, detail: card_detail.Detail) -> None:
+    sheet = detail.sheet
+    dialog = QDialog(window)
+    dialog.setWindowTitle(sheet.card.name)
+    dialog.resize(920, 590)
+    box = QHBoxLayout(dialog)
+    if detail.image:
+        pic = QLabel()
+        pic.setPixmap(
+            QPixmap(str(detail.image)).scaled(
+                300,
+                450,
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+        )
+        box.addWidget(pic)
+    right = QVBoxLayout()
+    box.addLayout(right, 1)
+    title = QLabel(sheet.card.name)
+    title.setObjectName("heading")
+    right.addWidget(title)
+    right.addWidget(QLabel(f"{sheet.card.type_line}    {sheet.card.mana_cost}"))
+    oracle = QLabel(sheet.card.oracle_text)
+    oracle.setWordWrap(True)
+    right.addWidget(oracle)
+    if detail.edhrec:
+        right.addWidget(
+            QLabel("EDHREC · inclusion {:.1%}   synergy {:+.1%}".format(*detail.edhrec))
+        )
+    if detail.image_error:
+        right.addWidget(QLabel("Immagine non disponibile offline"))
+    tabs = QTabWidget()
+    right.addWidget(tabs)
+    for label, headers, rows in (
+        ("Ruoli", ("Ruolo", "Intensità", "Sorgente"), sheet.roles),
+        ("Meccaniche", ("Meccanica", "Direzione", "Peso"), sheet.mechanics),
+        ("Combo", ("Pezzi",), [(c,) for c in detail.combos]),
+        (
+            "Prezzi",
+            ("Profilo", "Prezzo", "Fonte"),
+            [(k, eur(v.cents), source(v)) for k, v in detail.prices.items()],
+        ),
+        (
+            "Inserzioni",
+            ("Condizione", "Lingua", "Paese", "CT Zero", "Prezzo"),
+            [
+                (
+                    x.condition,
+                    x.language,
+                    x.seller_country,
+                    "Sì" if x.ct_zero else "No",
+                    eur(x.price_cents),
+                )
+                for x in detail.listings
+            ],
+        ),
+    ):
+        table = Table(*headers)
+        table.fill(rows)
+        tabs.addTab(table, label)
+    window.show_dialog(dialog)
 
 
 class DeckPage(Page):
@@ -50,73 +122,7 @@ class DeckPage(Page):
         raise NotImplementedError
 
     def detail(self, name: str) -> None:
-        deck = self.main_window.name
-        self.main_window.jobs.start(
-            "detail", name, lambda s, p, c: card_detail.detail(s, deck, name, c), self.show_detail
-        )
-
-    def show_detail(self, detail: card_detail.Detail) -> None:
-        sheet = detail.sheet
-        dialog = QDialog(self.main_window)
-        dialog.setWindowTitle(sheet.card.name)
-        dialog.resize(920, 590)
-        box = QHBoxLayout(dialog)
-        if detail.image:
-            pic = QLabel()
-            pic.setPixmap(
-                QPixmap(str(detail.image)).scaled(
-                    300,
-                    450,
-                    Qt.AspectRatioMode.KeepAspectRatio,
-                    Qt.TransformationMode.SmoothTransformation,
-                )
-            )
-            box.addWidget(pic)
-        right = QVBoxLayout()
-        box.addLayout(right, 1)
-        title = QLabel(sheet.card.name)
-        title.setObjectName("heading")
-        right.addWidget(title)
-        right.addWidget(QLabel(f"{sheet.card.type_line}    {sheet.card.mana_cost}"))
-        oracle = QLabel(sheet.card.oracle_text)
-        oracle.setWordWrap(True)
-        right.addWidget(oracle)
-        if detail.edhrec:
-            right.addWidget(
-                QLabel("EDHREC · inclusion {:.1%}   synergy {:+.1%}".format(*detail.edhrec))
-            )
-        if detail.image_error:
-            right.addWidget(QLabel("Immagine non disponibile offline"))
-        tabs = QTabWidget()
-        right.addWidget(tabs)
-        for label, headers, rows in (
-            ("Ruoli", ("Ruolo", "Intensità", "Sorgente"), sheet.roles),
-            ("Meccaniche", ("Meccanica", "Direzione", "Peso"), sheet.mechanics),
-            ("Combo", ("Pezzi",), [(c,) for c in detail.combos]),
-            (
-                "Prezzi",
-                ("Profilo", "Prezzo", "Fonte"),
-                [(k, eur(v.cents), source(v)) for k, v in detail.prices.items()],
-            ),
-            (
-                "Inserzioni",
-                ("Condizione", "Lingua", "Paese", "CT Zero", "Prezzo"),
-                [
-                    (
-                        x.condition,
-                        x.language,
-                        x.seller_country,
-                        "Sì" if x.ct_zero else "No",
-                        eur(x.price_cents),
-                    )
-                    for x in detail.listings
-                ],
-            ),
-        ):
-            table = Table(*headers)
-            table.fill(rows)
-            tabs.addTab(table, label)
-        self.main_window.show_dialog(dialog)
+        open_detail(self.main_window, name)
 
 
 class Overview(DeckPage):
@@ -200,80 +206,6 @@ class RoleChips(QStyledItemDelegate):
             painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, role)
             left += width + 3
         painter.restore()
-
-
-class Cards(DeckPage):
-    def __init__(self, window: MainWindow) -> None:
-        super().__init__(window, "Carte")
-        self.query = QLineEdit()
-        self.query.setPlaceholderText("Filtra per nome")
-        self.group = QComboBox()
-        self.group.addItems(["Ruolo", "Tipo", "CMC"])
-        self.box.addLayout(row(self.query, self.group))
-        self.table = Table(
-            "Gruppo",
-            "Carta",
-            "Qtà",
-            "Tipo",
-            "CMC",
-            "Ruoli",
-            "Prezzo",
-            "Fonte",
-            "Inclusion",
-            "Δ marginale",
-        )
-        self.table.setColumnWidth(1, 200)
-        self.table.setColumnWidth(5, 170)
-        self.table.setItemDelegateForColumn(5, RoleChips(self.table))
-        self.table.doubleClicked.connect(lambda index: self.detail(self.table.selected()[1]))
-        self.box.addWidget(self.table)
-        self.rows: list[tuple[Any, ...]] = []
-        self.query.textChanged.connect(self.filter)
-        self.group.currentIndexChanged.connect(self.filter)
-
-    def load(self, name: str, version: int) -> None:
-        def read(s: Any, p: Any, c: Any) -> Any:
-            report = stats.deck_report(s, name, version, simulate=False)
-            c.check()
-            p("marginal", 0, 0, "Calcolo dei valori marginali")
-            return report, compute.run(s, "marginal", (name, version), p, c)
-
-        self.main_window.jobs.start(self.title, self.title, read, self.display)
-
-    def display(self, result: Any) -> None:
-        report, marg = result
-        self.rows = []
-        a = report.analysis
-        for e in a.entries:
-            oid = e.card.oracle_id
-            price = a.price_info[oid]
-            inc = a.context.edhrec.get(oid)
-            roles = sorted(e.roles, key=e.roles.__getitem__, reverse=True)
-            self.rows.append(
-                (
-                    e.card.name,
-                    e.qty,
-                    e.card.type_line,
-                    e.card.cmc,
-                    " · ".join(roles),
-                    eur(price.cents),
-                    source(price),
-                    f"{inc[0]:.1%}" if inc else "—",
-                    f"{marg[oid]:+.3f}" if oid in marg else "—",
-                )
-            )
-        self.filter()
-
-    def filter(self) -> None:
-        groups = [(r[4].split(" · ")[0] or "—", r[2].split(" — ")[0], r[3]) for r in self.rows]
-        index = self.group.currentIndex()
-        self.table.fill(
-            sorted(
-                (g[index], *r)
-                for g, r in zip(groups, self.rows, strict=True)
-                if self.query.text().casefold() in r[0].casefold()
-            )
-        )
 
 
 class Mana(DeckPage):
