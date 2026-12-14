@@ -145,7 +145,8 @@ def test_suggestions_area_nothing_ticked_and_bring_to_deck(
     assert not errors
     header = area.table.horizontalHeader()  # "Perché" stretches, the rest fits its content
     assert header.sectionResizeMode(5) == QHeaderView.ResizeMode.Stretch
-    assert header.sectionResizeMode(3) == QHeaderView.ResizeMode.ResizeToContents
+    assert header.sectionResizeMode(7) == QHeaderView.ResizeMode.ResizeToContents
+    assert area.table.columnWidth(3) <= 130  # card names fit up to a cap: "Perché" keeps room
     assert area.table.horizontalScrollBar().maximum() == 0
     assert area.table.item(0, 5).toolTip()  # the full reason is in the tooltip
     assert "20 cambi su 20" in area.counts.text()  # cards of V0 taken out, not exits plus entries

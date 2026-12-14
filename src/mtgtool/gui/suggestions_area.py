@@ -35,9 +35,9 @@ from PySide6.QtWidgets import (
 )
 
 from mtgtool.gui.labels import it_error
-from mtgtool.gui.status_panel import PILLARS, PanelDelta, euro, make_label, panel_delta
+from mtgtool.gui.status_panel import PILLARS, PanelDelta, make_label, panel_delta
 from mtgtool.gui.theme import delta_text, tones
-from mtgtool.gui.widgets import eur
+from mtgtool.gui.widgets import eur, euro
 from mtgtool.optimize.suggestions import Suggestion
 from mtgtool.services import compute, decks, optimize
 from mtgtool.services.progress import CancelToken, ProgressFn
@@ -58,6 +58,8 @@ SUGGESTION_COLUMNS = (
     "Δ pilastro",
 )
 REASON_COLUMN = 5
+NAME_COLUMNS = (3, 4)
+NAME_MAX_WIDTH = 130
 KIND_LABELS = {"swap": "Scambio", "out": "Uscita", "in": "Entrata", "basic": "Base"}
 PILLAR_LETTERS = {"Consistency": "C", "Efficiency": "E", "Interaction": "I", "Win": "W"}
 PICK_DELAY_MS = 300  # recalculation of the chosen suggestions after the last choice (doc 11 §5.9)
@@ -109,11 +111,12 @@ class SuggestionTable(QTableWidget):
         header.setStretchLastSection(False)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         for column in range(len(SUGGESTION_COLUMNS)):
-            mode = (
-                QHeaderView.ResizeMode.Stretch
-                if column == REASON_COLUMN
-                else QHeaderView.ResizeMode.ResizeToContents
-            )
+            if column == REASON_COLUMN:
+                mode = QHeaderView.ResizeMode.Stretch
+            elif column in NAME_COLUMNS:  # fits its content up to a cap, so "Perché" keeps room
+                mode = QHeaderView.ResizeMode.Interactive
+            else:
+                mode = QHeaderView.ResizeMode.ResizeToContents
             header.setSectionResizeMode(column, mode)
         self.setTextElideMode(Qt.TextElideMode.ElideRight)
         self.itemChanged.connect(self.changed)
@@ -176,6 +179,8 @@ class SuggestionTable(QTableWidget):
                     )
                 self.setItem(r, c, item)
         self.setSortingEnabled(True)
+        for column in NAME_COLUMNS:
+            self.setColumnWidth(column, min(self.sizeHintForColumn(column) + 12, NAME_MAX_WIDTH))
         self.blockSignals(False)
         self.picked.emit()
 

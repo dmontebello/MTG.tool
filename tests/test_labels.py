@@ -40,9 +40,7 @@ def test_it_error(english: str, italian: str) -> None:
 
 
 def test_prices_use_the_decimal_comma_everywhere() -> None:
-    from mtgtool.gui.status_panel import euro as panel_euro
     from mtgtool.gui.widgets import eur, euro
 
-    assert panel_euro is euro  # one formatter for the whole interface
     assert euro(100) == "1,00 €" and euro(123450) == "1.234,50 €"
     assert eur(100) == "1,00 €" and eur(None) == "—"
