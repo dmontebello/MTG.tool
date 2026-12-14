@@ -1,7 +1,7 @@
 # Task per Sonnet (S01–S04) — riprogettazione UI e obiettivi del mazzo
 
-Riferimento visivo obbligatorio: le tavole "MTGtool — tavole UI" (artifact Design, link nella PR o
-chiedi all'utente). In caso di dubbio vince la tavola; se tavola e testo divergono, segnala nella PR.
+Riferimento visivo obbligatorio: le tavole in `docs/ui-tavole/` (copia dell'artifact "MTGtool — tavole UI",
+https://claude.ai/artifact/QpAZhetaM8MAi8aQCUZhSS). Leggi prima `docs/ui-tavole/README.md`. In caso di dubbio vince la tavola; se tavola e testo divergono, segnala nella PR.
 
 Regole comuni:
 - Leggi AGENTS.md (regole 1–10). La regola 9 vale ovunque: il tool suggerisce, l'utente sceglie;
