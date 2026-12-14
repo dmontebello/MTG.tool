@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QProgressBar, QPushBu
 
 from mtgtool.gui.charts import Chart
 from mtgtool.gui.theme import delta_color, delta_text
+from mtgtool.gui.widgets import euro
 from mtgtool.services import stats
 
 PILLARS = ("Consistency", "Efficiency", "Interaction", "Win")
@@ -27,12 +28,6 @@ class PanelDelta:
 
 def comma(value: float, digits: int = 1) -> str:
     return f"{value:.{digits}f}".replace(".", ",")
-
-
-def euro(cents: int) -> str:
-    """ "1.234,50 €" (Italian separators)."""
-    text = f"{cents / 100:,.2f}".replace(",", "\0").replace(".", ",").replace("\0", ".")
-    return f"{text} €"
 
 
 def make_label(text: str = "", name: str = "") -> QLabel:
