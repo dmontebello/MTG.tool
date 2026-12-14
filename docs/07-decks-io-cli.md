@@ -29,6 +29,10 @@ faccia frontale. Comandante: sezione `Commander`, `*CMDR*`, blocco di 1-2 carte 
 fine, oppure scelto esplicitamente (`--commander` in CLI, campo "Comandante" nella GUI; mai
 pre-selezionato).
 
+Rev. 2026-12-14 (T04): ogni versione salvata ha esattamente 100 carte (comandante incluso,
+maybeboard esclusa). `--allow-invalid` è stato rimosso da `deck import`, `deck save` e `deck edit`.
+Anteprime e suggerimenti possono mostrare liste diverse da 100, ma non si salvano.
+
 ## 2. Export (formato per Moxfield)
 
 ```

@@ -487,6 +487,12 @@ class Optimize(DeckPage):
         if picks != self.table.numbers():
             return
         text = f"Selezionati: {len(picks)} · Δ prezzo {cents / 100:+.2f} €"
+        size = [e for e in plan.errors if e.startswith("deck has ")]
+        if size:
+            text += (
+                f" · ATTENZIONE: {size[0]} — in Modifica aggiungi o togli carte"
+                " fino ad averne esattamente 100 prima di salvare"
+            )
         if plan.comparison:
             old, new = plan.comparison.old_stats, plan.comparison.new_stats
             text += f" · power {old['power']} → {new['power']}" + "".join(

@@ -165,6 +165,18 @@ def _total(session: Session, cards: Sequence[DeckCard]) -> int:
 
 
 # ------------------------------------------------------------------ import/save
+def deck_size_error(cfg: Config, cards: Sequence[DeckCard]) -> str | None:
+    """A saved version must have exactly n_cards + 1 cards (commander included), maybe excluded."""
+    expected = cfg.metrics.n_cards + 1
+    total = sum(c.qty for c in cards if c.board != "maybe")
+    if total == expected:
+        return None
+    return (
+        f"a deck version must have exactly {expected} cards (commander included): "
+        f"this list has {total}"
+    )
+
+
 def import_deck(
     session: Session,
     name: str,
@@ -174,6 +186,7 @@ def import_deck(
     allow_invalid: bool,
     on_note: Note,
     commanders: Sequence[str] = (),
+    check_size: bool = True,
 ) -> ImportOutcome:
     """Parse a Moxfield-style list and create the deck (version 1)."""
     result = io_text.import_text(
@@ -182,6 +195,9 @@ def import_deck(
     errors = (*result.errors, *result.unresolved)
     if not result.ok:
         return ImportOutcome(errors, tuple(result.warnings), False)
+    size_error = deck_size_error(session.cfg, result.cards) if check_size else None
+    if size_error:
+        return ImportOutcome((*errors, size_error), tuple(result.warnings), False)
     try:
         deck_id, version = versioning.create_deck(
             session.conn, name, result.cards, note, commander_slug(result.commander_names) or None
@@ -211,6 +227,9 @@ def save_version(
     errors = (*result.errors, *result.unresolved)
     if not result.ok:
         return ImportOutcome(errors, tuple(result.warnings), False)
+    size_error = deck_size_error(session.cfg, result.cards)
+    if size_error:
+        return ImportOutcome((*errors, size_error), tuple(result.warnings), False)
     try:
         version = versioning.new_version(session.conn, deck["deck_id"], result.cards, note)
     except versioning.VersioningError as exc:
@@ -415,6 +434,9 @@ def prepare_edit(
 
 def save_edit(session: Session, plan: EditPlan, note: str, on_note: Note = _ignore) -> int:
     """Save the edited list of a plan as a new version; returns its number."""
+    size_error = deck_size_error(session.cfg, plan.new_cards)
+    if size_error:
+        raise ServiceError(size_error)
     try:
         number = versioning.new_version(
             session.conn,
