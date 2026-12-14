@@ -6,10 +6,10 @@ user presses "Salva versione…" with a list of exactly 100 cards and writes the
 
 from __future__ import annotations
 
-from collections import Counter
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
-from PySide6.QtCore import QModelIndex, Qt, QTimer, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -26,16 +26,24 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from mtgtool.gui.analysis import RoleChips, open_detail
+from mtgtool.domain.models import DeckEntry
+from mtgtool.gui.analysis import open_detail
+from mtgtool.gui.deck_list import VALUE, CardRow, DeckTree, GroupRows
+from mtgtool.gui.labels import ROLE_LABELS, role_label
 from mtgtool.gui.status_panel import make_label, panel_delta
 from mtgtool.gui.versions import DeltaTable
 from mtgtool.gui.widgets import Table, eur
-from mtgtool.services import compute, decks, editor, stats
+from mtgtool.services import compute, decklist, decks, editor, settings, stats
 
 if TYPE_CHECKING:
     from mtgtool.gui.main_window import MainWindow
 
-REMOVE_COLUMN = 6
+GROUP_CHOICES = (
+    ("Per tipo", "type"),
+    ("Per ruolo", "role"),
+    ("Per costo di mana", "cost"),
+    ("Nessun gruppo", "none"),
+)
 
 
 def tool_button(text: str, name: str, action: Any) -> QPushButton:
@@ -72,6 +80,8 @@ class DeckArea(QWidget):
         self.count = 0
         self.generation = 0
         self.sorted_once = False
+        self.group_ready = False
+        self.extra: dict[str, DeckEntry] = {}  # classified cards added from the search
         self.ideas = False
         box = QVBoxLayout(self)
         box.setContentsMargins(0, 0, 0, 0)
@@ -79,7 +89,7 @@ class DeckArea(QWidget):
 
         head = QHBoxLayout()
         head.setContentsMargins(20, 16, 20, 12)
-        head.setSpacing(10)
+        head.setSpacing(6)
         self.title = make_label("", "h1")
         head.addWidget(self.title)
         self.count_chip = make_label("", "chipok")
@@ -88,6 +98,12 @@ class DeckArea(QWidget):
         for chip in (self.count_chip, self.bracket_chip, self.theme_chip):
             head.addWidget(chip)
         head.addStretch(1)
+        self.group = QComboBox()
+        for label, key in GROUP_CHOICES:
+            self.group.addItem(label, key)
+        self.group.setToolTip("Raggruppa per")
+        self.group.currentIndexChanged.connect(self.group_changed)
+        head.addWidget(self.group)
         box.addLayout(head)
 
         search = QHBoxLayout()
@@ -126,17 +142,9 @@ class DeckArea(QWidget):
         box.addLayout(wrap)
         self.finder.hide()
 
-        self.cards = Table("Q.tà", "Carta", "Costo", "Ruoli", "Valore nel mazzo", "Prezzo", "")
-        self.cards.setColumnWidth(0, 50)
-        self.cards.setColumnWidth(1, 200)
-        self.cards.setColumnWidth(2, 80)
-        self.cards.setColumnWidth(3, 200)
-        self.cards.setColumnWidth(4, 120)
-        self.cards.setColumnWidth(6, 36)
-        self.cards.setColumnWidth(5, 90)
-        self.cards.setItemDelegateForColumn(3, RoleChips(self.cards))
-        self.cards.clicked.connect(self.row_clicked)
-        self.cards.doubleClicked.connect(self.row_opened)
+        self.cards = DeckTree()
+        self.cards.remove_requested.connect(self.remove)
+        self.cards.open_requested.connect(lambda name: open_detail(self.main_window, name))
         cards_wrap = QHBoxLayout()
         cards_wrap.setContentsMargins(20, 0, 20, 12)
         cards_wrap.addWidget(self.cards)
@@ -214,6 +222,13 @@ class DeckArea(QWidget):
         self.query.clear()
         self.query.blockSignals(False)
         self.sorted_once = False
+        self.extra = {}
+        if not self.group_ready:
+            saved = self.main_window.require_library().settings.ui.group_by
+            self.group.blockSignals(True)
+            self.group.setCurrentIndex(max(0, self.group.findData(saved)))
+            self.group.blockSignals(False)
+            self.group_ready = True
         jobs = self.main_window.jobs
         jobs.cancel("deck-report")
         shared = self.main_window.report
@@ -232,6 +247,9 @@ class DeckArea(QWidget):
             lambda s, p, c: compute.run(s, "marginal", (name, version), p, c),
             self.show_marginal,
         )
+        for sign, card in self.moves:
+            if sign == "+":
+                self.fetch_entry(card)
         self.changed()
 
     def show_report(self, report: stats.DeckReport) -> None:
@@ -247,40 +265,71 @@ class DeckArea(QWidget):
     # ------------------------------------------------------------------ the list
     def rebuild(self) -> None:
         report = self.report
-        counts: Counter[str] = Counter()
-        rows: dict[str, list[Any]] = {}
+        qty: dict[str, int] = {}
+        entries: dict[str, DeckEntry] = {}
+        prices: dict[str, tuple[int | None, str]] = {}
         if report is not None:
             a = report.analysis
             for e in a.entries:
                 if e.board == "maybe":
                     continue
-                oid = e.card.oracle_id
-                roles = sorted(e.roles, key=e.roles.__getitem__, reverse=True)
-                value = (
-                    None
-                    if self.marginal is None or oid not in self.marginal
-                    else (f"{self.marginal[oid]:+.3f}")
-                )
-                counts[e.card.name] += e.qty
-                rows[e.card.name] = [
-                    e.card.mana_cost,
-                    " · ".join(roles),
-                    value if e.board != "commander" else None,
-                    eur(a.price_info[oid].cents),
-                    "" if e.board == "commander" else "−",
-                ]
+                info = a.price_info[e.card.oracle_id]
+                qty[e.card.name] = qty.get(e.card.name, 0) + e.qty
+                entries[e.card.name] = e
+                prices[e.card.name] = (info.cents, eur(info.cents) + self.estimate(info.source))
         for sign, name in self.moves:
-            counts[name] += 1 if sign == "+" else -1
-            if name not in rows:
-                rows[name] = [None, "", None, eur(self.prices.get(name)), "−"]
-        self.count = sum(q for q in counts.values() if q > 0)
+            qty[name] = qty.get(name, 0) + (1 if sign == "+" else -1)
+            if name not in entries and name in self.extra:
+                entries[name] = self.extra[name]
+                cents = self.prices.get(name)
+                prices[name] = (cents, eur(cents))
+        self.count = sum(q for q in qty.values() if q > 0)
+        shown = [replace(entries[n], qty=q) for n, q in qty.items() if q > 0 and n in entries]
+        mode = self.group.currentData() or "type"
         self.cards.fill(
-            (qty, name, *rows[name]) for name, qty in counts.items() if qty > 0 and name in rows
+            [
+                GroupRows(
+                    g.key,
+                    g.label,
+                    g.count,
+                    tuple(self.card_row(e, prices[e.card.name]) for e in g.entries),
+                )
+                for g in decklist.group_cards(shown, mode, ROLE_LABELS)
+            ]
         )
         if report is not None and not self.sorted_once and self.marginal is not None:
             self.sorted_once = True
-            self.cards.apply_sort(4, True)
+            self.cards.apply_sort(VALUE, True)
         self.refresh()
+
+    @staticmethod
+    def estimate(source: str) -> str:
+        return " CM~" if source == "cardmarket" else ""
+
+    def card_row(self, e: DeckEntry, price: tuple[int | None, str]) -> CardRow:
+        top = sorted(e.roles, key=lambda r: (-e.roles[r], r))[:2]
+        value = None if self.marginal is None else self.marginal.get(e.card.oracle_id)
+        return CardRow(
+            e.card.name,
+            e.qty,
+            decklist.cost_text(e.card),
+            e.card.cmc,
+            " · ".join(role_label(r) for r in top),
+            None if e.board == "commander" else value,
+            price[0],
+            price[1],
+            e.board != "commander",
+        )
+
+    def group_changed(self) -> None:
+        self.rebuild()
+        mode = str(self.group.currentData())
+        if self.group_ready:  # not while the saved choice is being shown
+            self.main_window.jobs.start(
+                "group-save",
+                "Raggruppamento",
+                lambda s, p, c: settings.set_group_by(s.cfg, mode),
+            )
 
     def refresh(self) -> None:
         """Header chips, pending changes bar and buttons."""
@@ -323,15 +372,6 @@ class DeckArea(QWidget):
         else:
             self.save_button.setToolTip("")
 
-    def row_clicked(self, index: QModelIndex) -> None:
-        record = self.cards.records.rows[index.row()]
-        if index.column() == REMOVE_COLUMN and record[REMOVE_COLUMN]:
-            self.remove(str(record[1]))
-
-    def row_opened(self, index: QModelIndex) -> None:
-        if index.column() != REMOVE_COLUMN:
-            open_detail(self.main_window, str(self.cards.records.rows[index.row()][1]))
-
     # ------------------------------------------------------------------ pending changes
     def remove(self, name: str) -> None:
         """Take one copy out; taking out a card that was added here just cancels the addition."""
@@ -347,7 +387,22 @@ class DeckArea(QWidget):
         else:
             self.moves.append(("+", name))
             self.prices[name] = cents
+            self.fetch_entry(name)
         self.changed()
+
+    def fetch_entry(self, name: str) -> None:
+        """Classify a card that is not in the deck so that the list can place it in a group."""
+        if name not in self.extra:
+            self.main_window.jobs.start(
+                f"added-{name}",
+                "Lettura carta",
+                lambda s, p, c: decklist.entries_for(s, [name])[0],
+                lambda entry: self.got_entry(name, entry),
+            )
+
+    def got_entry(self, name: str, entry: DeckEntry) -> None:
+        self.extra[name] = entry
+        self.rebuild()
 
     def undo_one(self, index: int) -> Any:
         def action() -> None:

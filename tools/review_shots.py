@@ -68,12 +68,16 @@ def main(out: Path) -> None:
 
     deck = window.deck_area
     window.set_area(0)
-    wait(lambda: not window.jobs.active and deck.cards.records.rows != [])
-    rows = deck.cards.records.rows
-    victim = next(str(r[1]) for r in rows if r[6])
+    wait(lambda: not window.jobs.active and deck.cards.cards.groups != [])
+    victim = next(r.name for g in deck.cards.cards.groups for r in g.rows if r.removable)
     deck.remove(victim)
     wait(lambda: deck.plan is not None and not window.jobs.active)
-    shot("1-mazzo")
+    for mode, name in (("type", "1-mazzo-per-tipo"), ("role", "1-mazzo-per-ruolo")):
+        deck.group.setCurrentIndex(deck.group.findData(mode))
+        shot(name)
+    if "--deck-only" in sys.argv:
+        window.close()
+        return
     deck.clear_moves()
     window.set_area(1)
     wait(lambda: not window.jobs.active)

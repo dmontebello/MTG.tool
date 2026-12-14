@@ -132,7 +132,9 @@ dalle carte e non dal caso.
 
 ## 6. Modificare il mazzo
 
-1. Area **Mazzo**: la lista delle carte e, sopra, il campo **+ Aggiungi carta** (solo carte legali
+1. Area **Mazzo**: la lista delle carte, raggruppata per tipo (o per ruolo, per costo di mana, o
+   senza gruppi: scegli in alto a destra, la scelta viene ricordata). Clic sul nome di un gruppo per
+   aprirlo o chiuderlo; clic su un'intestazione per ordinare dentro ogni gruppo. Sopra la lista c'è il campo **+ Aggiungi carta** (solo carte legali
    nei colori del comandante, con prezzo e statistiche EDHREC; *Idee da EDHREC* propone le carte
    più usate che non hai).
 2. Togli una carta con il **−** a fine riga, aggiungine una dal campo di ricerca: compaiono in

@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from mtgtool.config import Config, ConfigError, UserSettings
 from mtgtool.prices.profile import label
 from mtgtool.secrets import SecretsError, delete_secret, get_secret, set_secret
+from mtgtool.services.decklist import GROUP_MODES
 from mtgtool.services.errors import ServiceError
 from mtgtool.settings import active_profile, load_settings, save_settings
 
@@ -20,6 +23,14 @@ def user_settings(cfg: Config) -> UserSettings:
 
 def store_settings(settings: UserSettings) -> None:
     save_settings(settings)
+
+
+def set_group_by(cfg: Config, mode: str) -> None:
+    """Remember how the deck list is grouped (``[ui] group_by`` of ``settings.toml``)."""
+    if mode not in GROUP_MODES:
+        raise ServiceError(f"unknown grouping {mode!r}: use one of {', '.join(GROUP_MODES)}")
+    current = user_settings(cfg)
+    store_settings(replace(current, ui=replace(current.ui, group_by=mode)))
 
 
 def purchase_profile_label(cfg: Config) -> str:
