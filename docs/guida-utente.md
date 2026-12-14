@@ -142,6 +142,10 @@ mtgtool deck edit liesa --remove "Sol Ring" --add "Arcane Signet" --preview
 mtgtool deck edit liesa --remove "Sol Ring" --add "Arcane Signet" --save --note "meno salt"
 ```
 
+**Archiviare o eliminare un mazzo:** tasto destro sul mazzo nella libreria. *Archivia* lo nasconde
+(lo ritrovi con `mtgtool deck unarchive`); *Elimina mazzo…* lo cancella con tutte le versioni e
+chiede di scriverne il nome per conferma. L'eliminazione non si può annullare.
+
 ---
 
 ## 7. Suggerimenti budget

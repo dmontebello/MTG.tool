@@ -29,6 +29,7 @@ from mtgtool.platform import ClipboardError, copy_to_clipboard, to_local_path
 from mtgtool.report_render import arrow as _arrow
 from mtgtool.report_render import render_report, render_sim_deltas
 from mtgtool.services import decks as decks_service
+from mtgtool.services import desktop as desktop_service
 from mtgtool.services import optimize as optimize_service
 from mtgtool.services import stats as stats_service
 from mtgtool.services.errors import CardNotFound, ServiceError
@@ -581,3 +582,40 @@ def edit_cmd(
         return
     number = decks_service.save_edit(session, plan, note, _dim)
     out.print(f"deck [bold]{name}[/bold] v{number} saved")
+
+
+@deck_app.command("archive")
+@handled
+def archive_cmd(name: NAME, db: DbOption = None) -> None:
+    """Hide a deck from the list, keeping all its versions."""
+    session = open_cli_session(db, create=False)
+    decks_service.require_deck(session, name)
+    desktop_service.archive(session, name)
+    out.print(f"deck [bold]{escape(name)}[/bold] archived")
+
+
+@deck_app.command("unarchive")
+@handled
+def unarchive_cmd(name: NAME, db: DbOption = None) -> None:
+    """Bring an archived deck back to the list."""
+    session = open_cli_session(db, create=False)
+    desktop_service.unarchive(session, name)
+    out.print(f"deck [bold]{escape(name)}[/bold] back in the list")
+
+
+@deck_app.command("delete")
+@handled
+def delete_cmd(
+    name: NAME,
+    confirm: Annotated[
+        str | None,
+        typer.Option("--confirm", help="Repeat the deck name to delete without the prompt."),
+    ] = None,
+    db: DbOption = None,
+) -> None:
+    """Delete a deck and all its versions. Cannot be undone."""
+    session = open_cli_session(db, create=False)
+    if confirm is None:
+        confirm = typer.prompt(f"This deletes {name} and all its versions. Type its name")
+    removed = desktop_service.delete_deck(session, name, confirm)
+    out.print(f"deck [bold]{escape(name)}[/bold] deleted ({removed} versions)")

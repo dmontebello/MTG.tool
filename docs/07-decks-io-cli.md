@@ -88,6 +88,8 @@ Tutti i comandi accettano `--json` per output macchina e `--db PATH`.
 | `mtgtool deck save NAME FILE --note TEXT` | nuova versione da lista completa |
 | `mtgtool deck diff NAME V1 V2` | diff carte + delta metriche |
 | `mtgtool deck history NAME` | versioni con nota, power, prezzo, sparkline del power |
+| `mtgtool deck archive NAME` / `deck unarchive NAME` | nasconde / rimette in lista un mazzo (versioni conservate) |
+| `mtgtool deck delete NAME [--confirm NAME]` | elimina mazzo e versioni; senza `--confirm` chiede di scrivere il nome |
 | `mtgtool deck marginal NAME [--top 15]` | Δ marginale per carta (doc 04 §13) |
 | `mtgtool deck suggest NAME [--role ROLE] [--max-price EUR]` | carte del pool con v_c più alto non nel mazzo, con Δ stimato |
 | `mtgtool deck theme NAME [--set THEME]` | mostra/forza il tema |
