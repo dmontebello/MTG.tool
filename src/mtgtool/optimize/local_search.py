@@ -182,13 +182,27 @@ class Evaluator:
         spent += sum(b.price_cents * sel.basics.get(b.color, 0) for b in self.pool.basics)
         return spent + self.pool.commander_price_cents
 
+    def spend(self, sel: Selection) -> int:
+        """What the user has to buy: cards not in V0 plus basic copies beyond V0's (T05)."""
+        new = sum(self.by_id[o].price_cents for o in sel.cards if o not in self.base_ids)
+        extra = sum(
+            b.price_cents * max(0, sel.basics.get(b.color, 0) - b.in_base)
+            for b in self.pool.basics
+        )
+        return new + extra
+
+    def budget_used(self, sel: Selection, settings: Settings) -> int:
+        return self.spend(sel) if settings.budget_mode == "spend" else self.cost(sel)
+
     def feasible(self, sel: Selection, settings: Settings) -> bool:
         """Constraints (1)(2)(3)(5)(8)(9) of docs/06 §4 (the soft ones are the objective's job)."""
         cfg = self.cfg
         cards = [self.by_id[o].entry for o in sel.cards]
         if sum(sel.basics.values()) + len(sel.cards) != cfg.metrics.n_cards:  # (1)
             return False
-        if self.cost(sel) > settings.budget_cents:  # (2)
+        if self.budget_used(sel, settings) > settings.budget_cents:  # (2)
+            return False
+        if settings.replace_ids & set(sel.cards):  # T05
             return False
         if any(c.locked and c.oracle_id not in sel.cards for c in self.pool.candidates):  # (3)
             return False
@@ -317,7 +331,7 @@ def local_search(
         iterations += 1
         outs = [m for m in evaluator.marginals(best, best_report) if m.oracle_id not in locked]
         outs = outs[: opt.ls_out_candidates]  # least useful first (docs/04 §13 order)
-        residual = settings.budget_cents - evaluator.cost(best)
+        residual = settings.budget_cents - evaluator.budget_used(best, settings)
         out_prices = [
             evaluator.by_id[m.oracle_id].price_cents for m in outs if m.oracle_id in evaluator.by_id
         ]
@@ -325,7 +339,9 @@ def local_search(
         pool_ins = [
             c.oracle_id
             for c in ranked
-            if c.oracle_id not in best.cards and c.price_cents <= residual + priciest
+            if c.oracle_id not in best.cards
+            and c.oracle_id not in settings.replace_ids
+            and c.price_cents <= residual + priciest
         ]
         ins = pool_ins[: max(0, opt.ls_in_candidates - len(basic_moves))] + basic_moves
         champion: tuple[float, Selection, FullReport] | None = None

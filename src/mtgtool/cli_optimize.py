@@ -132,7 +132,7 @@ def register(app: typer.Typer, deck_app: typer.Typer) -> None:
     @handled
     def run_cmd(
         name: Annotated[str, typer.Argument(help="Deck name.")],
-        budget: Annotated[float, typer.Option("--budget", help="Total budget in EUR.")],
+        budget: Annotated[float, typer.Option("--budget", help="EUR (see --budget-mode).")],
         max_changes: Annotated[
             int | None, typer.Option("--max-changes", help="Max cards removed (default: config).")
         ] = None,
@@ -155,6 +155,18 @@ def register(app: typer.Typer, deck_app: typer.Typer) -> None:
         lands: Annotated[
             int | None, typer.Option("--lands", help="Force exactly this many lands.")
         ] = None,
+        budget_mode: Annotated[
+            str,
+            typer.Option(
+                "--budget-mode",
+                help="total: whole deck <= budget; spend: cards to buy <= budget; "
+                "net: cards to buy - cards taken out <= budget.",
+            ),
+        ] = "total",
+        replace: Annotated[
+            list[str] | None,
+            typer.Option("--replace", help="A card of the deck you want out (repeatable)."),
+        ] = None,
         db: DbOption = None,
         json_: JsonOption = False,
     ) -> None:
@@ -170,6 +182,8 @@ def register(app: typer.Typer, deck_app: typer.Typer) -> None:
             max_bracket=max_bracket,
             allow_break_combo=allow_break_combo,
             lands=lands,
+            budget_mode=budget_mode,
+            replace=tuple(replace or ()),
             progress=progress_printer,
         )
         result, cfg = outcome.result, session.cfg
