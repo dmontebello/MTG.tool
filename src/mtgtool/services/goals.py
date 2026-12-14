@@ -23,6 +23,8 @@ from mtgtool.metrics.goals import (
     GoalResult,
     check_goal,
     evaluate_goal,
+    from_shown,
+    to_shown,
     values_from_payload,
 )
 from mtgtool.metrics.playstyles import GoalEffect, Playstyle, PlaystyleError, Playstyles, combine
@@ -167,6 +169,75 @@ def effect(session: Session, name: str) -> GoalEffect:
 
 def style(session: Session, key: str) -> Playstyle:
     return playstyles(session).styles[key]
+
+
+# ------------------------------------------------------------------ text for the user
+def number_text(value: float) -> str:
+    """A number with the decimal comma, no trailing zeros ("8,1", "10")."""
+    return f"{value:.1f}".rstrip("0").rstrip(".").replace(".", ",") if value % 1 else f"{value:.0f}"
+
+
+def value_text(metric: str, value: float | None) -> str:
+    """A metric value as the user reads it ("62%", "8,1", "140,50 €")."""
+    if value is None:
+        return "—"
+    shown = to_shown(metric, value)
+    unit = REGISTRY[metric].unit
+    if unit == "%":
+        return f"{shown:.0f}%"
+    if unit == "€":
+        return f"{shown:,.2f}".replace(",", "\0").replace(".", ",").replace("\0", ".") + " €"
+    return number_text(shown)
+
+
+def band_text(metric: str, lo: float | None, hi: float | None) -> str:
+    """ "6–9", "≥ 10" or "≤ 150 €": the goal's band as the user reads it."""
+    suffix = "%" if REGISTRY[metric].percent else (" €" if REGISTRY[metric].unit == "€" else "")
+
+    def show(v: float) -> str:
+        return number_text(to_shown(metric, v))
+
+    if lo is not None and hi is not None:
+        return f"{show(lo)}–{show(hi)}{suffix}"
+    if lo is not None:
+        return f"≥ {show(lo)}{suffix}"
+    assert hi is not None
+    return f"≤ {show(hi)}{suffix}"
+
+
+def parse_goal(text: str) -> Goal:
+    """``metric:min:max`` as typed by the user (probabilities in percent, an empty end is open)."""
+    parts = text.split(":")
+    if len(parts) != 3 or not parts[0].strip():
+        raise ServiceError(f"goal {text!r}: use metric:min:max (leave min or max empty if open)")
+    metric = parts[0].strip()
+    if metric not in REGISTRY:
+        raise ServiceError(f"unknown metric {metric!r} (known: {', '.join(REGISTRY)})")
+    try:
+        lo, hi = (
+            from_shown(metric, float(p.replace(",", "."))) if p.strip() else None for p in parts[1:]
+        )
+    except ValueError as exc:
+        raise ServiceError(f"goal {text!r}: min and max must be numbers") from exc
+    try:
+        return check_goal(Goal(metric, lo, hi))
+    except GoalError as exc:
+        raise ServiceError(str(exc)) from exc
+
+
+def resolve_tags(session: Session, text: str) -> tuple[str, ...]:
+    """Playstyle keys from a comma list of keys or Italian names ("Drain,Aristocratici")."""
+    styles = playstyles(session).styles
+    by_name = {**{k.lower(): k for k in styles}, **{s.label.lower(): k for k, s in styles.items()}}
+    keys: list[str] = []
+    for part in (p.strip() for p in text.split(",")):
+        if not part:
+            continue
+        if part.lower() not in by_name:
+            known = ", ".join(s.label for s in styles.values())
+            raise ServiceError(f"unknown playstyle {part!r} (known: {known})")
+        keys.append(by_name[part.lower()])
+    return tuple(dict.fromkeys(keys))
 
 
 set = set_goals

@@ -30,6 +30,7 @@ from mtgtool.report_render import arrow as _arrow
 from mtgtool.report_render import render_report, render_sim_deltas
 from mtgtool.services import decks as decks_service
 from mtgtool.services import desktop as desktop_service
+from mtgtool.services import goals as goals_service
 from mtgtool.services import optimize as optimize_service
 from mtgtool.services import stats as stats_service
 from mtgtool.services.errors import CardNotFound, ServiceError
@@ -628,6 +629,85 @@ def note_cmd(
     session = open_cli_session(db, create=False)
     desktop_service.set_version_note(session, name, version, text)
     out.print(f"deck [bold]{escape(name)}[/bold] v{version}: note changed")
+
+
+@deck_app.command("goals")
+@handled
+def goals_cmd(
+    name: NAME,
+    set_playstyle: Annotated[
+        str | None,
+        typer.Option(
+            "--set-playstyle",
+            help='Replace the playstyles: "Drain,Aristocratici" ("" removes them all).',
+        ),
+    ] = None,
+    goal: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--goal",
+            help="Add or replace a goal as metric:min:max (probabilities in %; empty end = open).",
+        ),
+    ] = None,
+    remove_goal: Annotated[
+        list[str] | None, typer.Option("--remove-goal", help="Remove the goal of a metric.")
+    ] = None,
+    version: VERSION = None,
+    db: DbOption = None,
+    json_: JsonOption = False,
+) -> None:
+    """Show the playstyles and goals of a deck (chosen by you), or change them."""
+    session = open_cli_session(db, create=False)
+    saved = goals_service.get(session, name)
+    if set_playstyle is not None or goal or remove_goal:
+        tags = (
+            goals_service.resolve_tags(session, set_playstyle)
+            if set_playstyle is not None
+            else saved.playstyles
+        )
+        kept = {g.metric: g for g in saved.goals}
+        for metric in remove_goal or ():
+            if kept.pop(metric, None) is None:
+                raise ServiceError(f"{name} has no goal for {metric}")
+        for text in goal or ():
+            parsed = goals_service.parse_goal(text)
+            kept[parsed.metric] = parsed
+        saved = goals_service.set_goals(session, name, tags, list(kept.values()))
+    statuses = goals_service.evaluate(session, name, version)
+    styles = goals_service.playstyles(session).styles
+    if json_:
+        emit_json(
+            {
+                "playstyles": list(saved.playstyles),
+                "goals": [
+                    {
+                        "metric": s.metric,
+                        "min": s.lo,
+                        "max": s.hi,
+                        "value": s.value,
+                        "score": s.score,
+                        "state": s.state,
+                    }
+                    for s in statuses
+                ],
+            }
+        )
+        return
+    labels = ", ".join(styles[t].label for t in saved.playstyles) or "nessuno"
+    out.print(f"[bold]{escape(name)}[/bold] — playstyle: {escape(labels)}")
+    if not statuses:
+        out.print("nessun traguardo (aggiungine uno con --goal metrica:min:max)")
+        return
+    table = Table("Traguardo", "Fascia", "Ora", "Stato")
+    shown = {"ok": "dentro", "off": "fuori", "unknown": "non calcolabile"}
+    for s in statuses:
+        table.add_row(
+            s.label,
+            goals_service.band_text(s.metric, s.lo, s.hi),
+            goals_service.value_text(s.metric, s.value),
+            shown[s.state],
+        )
+    out.print(table)
 
 
 @deck_app.command("delete")
