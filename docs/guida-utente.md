@@ -132,7 +132,8 @@ dalle carte e non dal caso.
 2. Aggiungi e togli carte: compaiono in **Modifiche in sospeso** e puoi annullarle una per una.
 3. Il pannello dei **delta** si aggiorna da solo: power, pilastri, terre, prezzo, combo.
    *Simula modifiche* rifà la simulazione con le stesse partite della versione di partenza.
-4. **Salva versione** (`Ctrl+S`) chiede una nota (obbligatoria). La versione precedente resta salvata.
+4. **Salva versione** (`Ctrl+S`) funziona solo se il mazzo ha **esattamente 100 carte** e chiede una
+   nota (obbligatoria). La versione precedente resta salvata.
 
 Da terminale:
 

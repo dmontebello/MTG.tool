@@ -195,7 +195,13 @@ def import_row(
         text = _strip_lines(text, numbers)
         ignored = tuple(probe.unresolved)
     outcome = decks_service.import_deck(
-        session, row.internal_name, text, "calibration", allow_invalid=True, on_note=lambda _: None
+        session,
+        row.internal_name,
+        text,
+        "calibration",
+        allow_invalid=True,
+        on_note=lambda _: None,
+        check_size=False,  # temporary DB copy; up to 2 unknown cards may have been dropped
     )
     if not outcome.ok or outcome.failure:
         return "; ".join((*outcome.errors, outcome.failure or "")) or "import failed", ()

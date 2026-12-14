@@ -76,9 +76,6 @@ def import_cmd(
     name: NAME,
     file: Annotated[str, typer.Argument(help="Text file, or - for stdin.")],
     note: Annotated[str, typer.Option("--note", help="Version note.")] = "",
-    allow_invalid: Annotated[
-        bool, typer.Option("--allow-invalid", help="Save incomplete lists (work in progress).")
-    ] = False,
     commander: Annotated[
         list[str] | None,
         typer.Option(
@@ -96,7 +93,7 @@ def import_cmd(
         name,
         _read_text(file),
         note,
-        allow_invalid=allow_invalid,
+        allow_invalid=False,
         on_note=_dim,
         commanders=tuple(commander or ()),
     )
@@ -125,14 +122,13 @@ def save_cmd(
     name: NAME,
     file: Annotated[str, typer.Argument(help="Complete list, or - for stdin.")],
     note: Annotated[str, typer.Option("--note", help="Version note.")] = "",
-    allow_invalid: Annotated[bool, typer.Option("--allow-invalid")] = False,
     db: DbOption = None,
 ) -> None:
     """Save a new version from a complete list."""
     session = open_cli_session(db, create=False)
     decks_service.require_deck(session, name)
     outcome = decks_service.save_version(
-        session, name, _read_text(file), note, allow_invalid=allow_invalid, on_note=_dim
+        session, name, _read_text(file), note, allow_invalid=False, on_note=_dim
     )
     for line in outcome.errors:
         err.print(f"[red]error:[/red] {escape(line)}", highlight=False)
@@ -506,7 +502,6 @@ def edit_cmd(
         bool,
         typer.Option("--save", help="With --suggestions: store the result (needs --note)."),
     ] = False,
-    allow_invalid: Annotated[bool, typer.Option("--allow-invalid")] = False,
     db: DbOption = None,
     json_: JsonOption = False,
 ) -> None:
@@ -531,12 +526,12 @@ def edit_cmd(
         if suggestions is not None:
             plan = optimize_service.edit_from_suggestions(
                 session, name, suggestions, _parse_picks(pick), add or [], remove or [],
-                preview=preview, allow_invalid=allow_invalid,
+                preview=preview, allow_invalid=False,
             )  # fmt: skip
         else:
             plan = decks_service.prepare_edit(
                 session, name, add or [], remove or [], from_version,
-                preview=preview, allow_invalid=allow_invalid,
+                preview=preview, allow_invalid=False,
             )  # fmt: skip
     except CardNotFound as exc:
         hints = f" — did you mean: {', '.join(exc.suggestions)}" if exc.suggestions else ""
