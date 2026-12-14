@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from mtgtool.gui.labels import it_error
 from mtgtool.gui.status_panel import PILLARS, PanelDelta, euro, make_label, panel_delta
 from mtgtool.gui.theme import delta_text, tones
 from mtgtool.gui.widgets import eur
@@ -537,10 +538,12 @@ class SuggestionsArea(QWidget):
         wrong = [e for e in plan.errors if e.startswith("deck has ")]
         if wrong:
             text += (
-                f" — ATTENZIONE: {wrong[0]}. Nel Mazzo aggiungi o togli carte fino ad averne "
-                "esattamente 100 prima di salvare."
+                f" — ATTENZIONE: {it_error(wrong[0])}. Nel Mazzo aggiungi o togli carte "
+                "fino ad averne esattamente 100 prima di salvare."
             )
-        text += "".join(f"\n{m}" for m in (*plan.problems, *plan.errors) if m not in wrong)
+        text += "".join(
+            f"\n{it_error(m)}" for m in (*plan.problems, *plan.errors) if m not in wrong
+        )
         self.chosen_detail.setText(text)
         self.last_delta = (
             panel_delta(plan.comparison.old_stats, plan.comparison.new_stats)

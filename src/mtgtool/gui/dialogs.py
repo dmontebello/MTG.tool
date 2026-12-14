@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
     QWizardPage,
 )
 
+from mtgtool.gui.labels import it_error
 from mtgtool.gui.widgets import button, spin
 from mtgtool.services import decks, desktop, prices, settings, sync
 
@@ -116,7 +117,9 @@ class ImportForm(QWidget):
 
         def imported(outcome: decks.ImportOutcome) -> None:
             if outcome.failure or not outcome.ok:
-                self.error.setText(outcome.failure or "\n".join(outcome.errors))
+                self.error.setText(
+                    outcome.failure or "\n".join(it_error(m) for m in outcome.errors)
+                )
             else:
                 self.main_window.reload(name)
                 done()

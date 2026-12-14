@@ -29,6 +29,7 @@ from mtgtool.gui.analysis_area import AnalysisArea
 from mtgtool.gui.deck_area import DeckArea
 from mtgtool.gui.dialogs import DeleteDeckDialog, FirstRun, ImportDialog, Settings
 from mtgtool.gui.help import GuideDialog, about_text
+from mtgtool.gui.labels import it_error
 from mtgtool.gui.library_tree import LibraryTree
 from mtgtool.gui.status_panel import StatusPanel
 from mtgtool.gui.suggestions_area import SuggestionsArea
@@ -472,7 +473,7 @@ class MainWindow(QMainWindow):
             self.close()
 
     def error(self, msg: str) -> None:
-        box = QMessageBox(QMessageBox.Icon.Warning, "MTGtool", msg, parent=self)
+        box = QMessageBox(QMessageBox.Icon.Warning, "MTGtool", it_error(msg), parent=self)
         box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         box.open()
 
