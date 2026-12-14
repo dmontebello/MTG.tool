@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Menu e finestre</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#15171C}
+a{color:#E0A33B}a:hover{color:#F2C06A}
+button{font-family:inherit}
+.th{display:flex;align-items:center;gap:4px}
+</style>
+</helmet>
+<div style="font-family: Inter, sans-serif; color: #E6E8EC; background: #15171C; width: 1440px; height: 760px; box-sizing: border-box; padding: 40px; display: flex; gap: 32px; font-size: 13px">
+  <section role="dialog" aria-label="Elimina mazzo" style="background: #1D2027; border: 1px solid #3A404B; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px; box-sizing: border-box; width: 380px; align-self: flex-start">
+    <h2 style="margin: 0; font-size: 17px">Eliminare «LIESA-MIO»?</h2>
+    <p style="margin: 0; color: #C9CED6; line-height: 1.5">Verranno eliminate definitivamente <b>3 versioni</b> con le loro note, statistiche e suggerimenti salvati. Non si può annullare.</p>
+    <p style="margin: 0; font-size: 12px; color: #9AA3AE; line-height: 1.5">Se vuoi solo toglierlo dalla lista, usa «Archivia»: lo ritrovi in Archiviati.</p>
+    <label style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; color: #9AA3AE">Per confermare scrivi il nome del mazzo</span><input value="LIESA-MIO" style="background: #15171C; border: 1px solid #3A404B; border-radius: 6px; color: #E6E8EC; padding: 8px 10px; font: inherit"></label>
+    <div style="display: flex; gap: 8px; justify-content: flex-end"><button style="background: transparent; color: #E6E8EC; border: 1px solid #2C313A; border-radius: 6px; padding: 9px 14px">Archivia invece</button><button style="background: transparent; color: #E6E8EC; border: 1px solid #2C313A; border-radius: 6px; padding: 9px 14px">Annulla</button><button style="background: #C8642E; color: #FFF7F0; border: 0; border-radius: 6px; padding: 9px 14px; font-weight: 600">Elimina</button></div>
+  </section>
+
+  <section role="dialog" aria-label="Obiettivi del mazzo" style="background: #1D2027; border: 1px solid #3A404B; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px; box-sizing: border-box; width: 560px">
+    <h2 style="margin: 0; font-size: 17px">Obiettivi di Liesa, Shroud of Dusk</h2>
+    <p style="margin: 0; font-size: 12px; color: #9AA3AE; line-height: 1.5">Dicono al tool che cosa è «meglio» per questo mazzo. Li scegli tu; servono ai semafori dello Stato e ai Suggerimenti.</p>
+    <div style="display: flex; flex-direction: column; gap: 8px"><span style="font-weight: 600">Come deve girare</span>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px"><button aria-pressed="true" style="padding: 7px 12px; border-radius: 999px; border: 1px solid #E0A33B; background: #3A3122; color: #F2C06A">Drain</button><button aria-pressed="true" style="padding: 7px 12px; border-radius: 999px; border: 1px solid #E0A33B; background: #3A3122; color: #F2C06A">Aristocratici</button><button aria-pressed="false" style="padding: 7px 12px; border-radius: 999px; border: 1px solid #3A404B; background: transparent; color: #C9CED6">Combo</button><button aria-pressed="true" style="padding: 7px 12px; border-radius: 999px; border: 1px solid #E0A33B; background: #3A3122; color: #F2C06A">Comandante presto</button><button aria-pressed="false" style="padding: 7px 12px; border-radius: 999px; border: 1px solid #3A404B; background: transparent; color: #C9CED6">Lifegain</button><button aria-pressed="false" style="padding: 7px 12px; border-radius: 999px; border: 1px solid #3A404B; background: transparent; color: #C9CED6">Controllo</button><button aria-pressed="false" style="padding: 7px 12px; border-radius: 999px; border: 1px solid #3A404B; background: transparent; color: #C9CED6">Token</button><button aria-pressed="false" style="padding: 7px 12px; border-radius: 999px; border: 1px solid #3A404B; background: transparent; color: #C9CED6">Voltron</button><button aria-pressed="false" style="padding: 7px 12px; border-radius: 999px; border: 1px solid #3A404B; background: transparent; color: #C9CED6">Stax</button><button aria-pressed="false" style="padding: 7px 12px; border-radius: 999px; border: 1px solid #3A404B; background: transparent; color: #C9CED6">Ramp</button></div>
+      <span style="font-size: 11px; color: #9AA3AE">Proposti dal tema EDHREC: Lifegain, Aristocratici (non attivati: decidi tu)</span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 8px"><span style="font-weight: 600">Traguardi (fascia ideale)</span>
+      <div style="display: grid; grid-template-columns: 1.6fr 1fr 1fr 0.8fr; gap: 8px; font-size: 12px; color: #9AA3AE"><span>Metrica</span><span>min</span><span>max</span><span>ora</span></div>
+      <div style="display: grid; grid-template-columns: 1.6fr 1fr 1fr 0.8fr; gap: 8px; align-items: center"><span>Drain per turno</span><input aria-label="Drain per turno minimo" value="6" style="background: #15171C; border: 1px solid #2C313A; border-radius: 6px; color: #E6E8EC; padding: 6px 8px; font: inherit"><input aria-label="Drain per turno massimo" value="9" style="background: #15171C; border: 1px solid #2C313A; border-radius: 6px; color: #E6E8EC; padding: 6px 8px; font: inherit"><span style="color: #8CC8F5">● 8,1</span></div>
+      <div style="display: grid; grid-template-columns: 1.6fr 1fr 1fr 0.8fr; gap: 8px; align-items: center"><span>Liesa in campo entro T4</span><input aria-label="Liesa in campo entro T4 minimo" value="70%" style="background: #15171C; border: 1px solid #2C313A; border-radius: 6px; color: #E6E8EC; padding: 6px 8px; font: inherit"><input aria-label="Liesa in campo entro T4 massimo" value="—" style="background: #15171C; border: 1px solid #2C313A; border-radius: 6px; color: #E6E8EC; padding: 6px 8px; font: inherit"><span style="color: #F08A4B">● 62%</span></div>
+      <div style="display: grid; grid-template-columns: 1.6fr 1fr 1fr 0.8fr; gap: 8px; align-items: center"><span>Rimozioni</span><input aria-label="Rimozioni minimo" value="10" style="background: #15171C; border: 1px solid #2C313A; border-radius: 6px; color: #E6E8EC; padding: 6px 8px; font: inherit"><input aria-label="Rimozioni massimo" value="—" style="background: #15171C; border: 1px solid #2C313A; border-radius: 6px; color: #E6E8EC; padding: 6px 8px; font: inherit"><span style="color: #8CC8F5">● 11</span></div>
+      <div style="display: grid; grid-template-columns: 1.6fr 1fr 1fr 0.8fr; gap: 8px; align-items: center"><span>Terre</span><input aria-label="Terre minimo" value="33" style="background: #15171C; border: 1px solid #2C313A; border-radius: 6px; color: #E6E8EC; padding: 6px 8px; font: inherit"><input aria-label="Terre massimo" value="37" style="background: #15171C; border: 1px solid #2C313A; border-radius: 6px; color: #E6E8EC; padding: 6px 8px; font: inherit"><span style="color: #F08A4B">● 32</span></div>
+      <button style="background: transparent; color: #E6E8EC; border: 1px solid #2C313A; border-radius: 6px; padding: 9px 14px; align-self: flex-start">+ Aggiungi traguardo</button>
+    </div>
+    <p style="margin: 0; font-size: 11px; color: #9AA3AE; line-height: 1.5">Sopra il «max» una metrica non dà più punti: es. drain oltre 9 non conta, i cambi vanno su ciò che manca.</p>
+    <div style="display: flex; gap: 8px; justify-content: flex-end"><button style="background: transparent; color: #E6E8EC; border: 1px solid #2C313A; border-radius: 6px; padding: 9px 14px">Annulla</button><button style="background: #E0A33B; color: #1A1407; border: 0; border-radius: 6px; padding: 9px 14px; font-weight: 600">Salva obiettivi</button></div>
+  </section>
+
+  <div style="display: flex; flex-direction: column; gap: 24px; width: 340px">
+    <div role="menu" aria-label="Menu della versione" style="background: #262A32; border: 1px solid #3A404B; border-radius: 8px; padding: 6px; display: flex; flex-direction: column">
+      <span style="padding: 4px 10px 6px; font-size: 11px; color: #9AA3AE">tasto destro su una versione (v2)</span>
+      <button role="menuitem" style="text-align: left; background: transparent; border: 0; color: #E6E8EC; padding: 8px 10px; border-radius: 5px">Apri</button>
+      <button role="menuitem" style="text-align: left; background: transparent; border: 0; color: #E6E8EC; padding: 8px 10px; border-radius: 5px">Confronta con quella aperta</button>
+      <button role="menuitem" style="text-align: left; background: transparent; border: 0; color: #E6E8EC; padding: 8px 10px; border-radius: 5px">Riparti da questa (nuova versione)</button>
+      <button role="menuitem" style="text-align: left; background: transparent; border: 0; color: #E6E8EC; padding: 8px 10px; border-radius: 5px">Modifica la nota…</button>
+      <button role="menuitem" style="text-align: left; background: transparent; border: 0; color: #E6E8EC; padding: 8px 10px; border-radius: 5px">Copia lista per Moxfield</button>
+    </div>
+    <div role="menu" aria-label="Menu della colonna" style="background: #262A32; border: 1px solid #3A404B; border-radius: 8px; padding: 6px; display: flex; flex-direction: column">
+      <span style="padding: 4px 10px 6px; font-size: 11px; color: #9AA3AE">tasto destro sull'intestazione di una colonna</span>
+      <button role="menuitem" style="text-align: left; background: transparent; border: 0; color: #E6E8EC; padding: 8px 10px; border-radius: 5px">Ordina crescente</button>
+      <button role="menuitem" style="text-align: left; background: transparent; border: 0; color: #E6E8EC; padding: 8px 10px; border-radius: 5px">Ordina decrescente</button>
+      <button role="menuitem" style="text-align: left; background: transparent; border: 0; color: #E6E8EC; padding: 8px 10px; border-radius: 5px">Rimuovi ordinamento</button>
+    </div>
+    <div style="background: #1D2027; border: 1px solid #2C313A; border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 6px">
+      <span style="font-weight: 600">Salva versione</span>
+      <span style="font-size: 12px; color: #9AA3AE">Nota (obbligatoria)</span>
+      <input value="−Sol Ring +Arcane Signet" style="background: #15171C; border: 1px solid #2C313A; border-radius: 6px; color: #E6E8EC; padding: 8px 10px; font: inherit">
+      <span style="font-size: 11px; color: #9AA3AE">Attivo solo con 100 / 100 carte.</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":760}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

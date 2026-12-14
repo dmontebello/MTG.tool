@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Area Suggerimenti</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#15171C}
+a{color:#E0A33B}a:hover{color:#F2C06A}
+button{font-family:inherit}
+.th{display:flex;align-items:center;gap:4px}
+</style>
+</helmet>
+<div style="font-family: Inter, sans-serif; color: #E6E8EC; background: #15171C; min-height: 900px; display: flex; flex-direction: column; font-size: 13px">
+<header style="display: flex; align-items: center; gap: 24px; padding: 0 20px; height: 56px; background: #1D2027; border-bottom: 1px solid #2C313A; flex-wrap: wrap">
+    <div style="font-weight: 700; font-size: 16px; letter-spacing: 0.2px">MTG<span style="color: #E0A33B">tool</span></div>
+    <nav style="display: flex; gap: 4px" aria-label="Aree di lavoro">
+      <a href="Main.dc.html" style="padding: 8px 16px; border-radius: 6px; color: #9AA3AE; text-decoration: none">Mazzo</a>
+      <a href="Analisi.dc.html" style="padding: 8px 16px; border-radius: 6px; color: #9AA3AE; text-decoration: none">Analisi</a>
+      <a href="Suggerimenti.dc.html" style="padding: 8px 16px; border-radius: 6px; background: #2C313A; color: #E6E8EC; text-decoration: none; font-weight: 600">Suggerimenti</a>
+    </nav>
+    <div style="flex: 1"></div>
+    <button style="background: transparent; color: #E6E8EC; border: 1px solid #2C313A; border-radius: 6px; padding: 8px 12px">Importa da Moxfield</button>
+    <button style="background: transparent; color: #E6E8EC; border: 1px solid #2C313A; border-radius: 6px; padding: 8px 12px">Aggiorna dati</button>
+    <button aria-label="Impostazioni" style="background: transparent; color: #9AA3AE; border: 1px solid #2C313A; border-radius: 6px; padding: 8px 10px">Impostazioni</button>
+    <button aria-label="Aiuto" style="background: transparent; color: #9AA3AE; border: 1px solid #2C313A; border-radius: 6px; padding: 8px 10px">? Aiuto</button>
+  </header>
+  <div style="display: flex; flex: 1; flex-wrap: wrap; min-height: 0">
+    <aside style="width: 300px; background: #1A1D23; border-right: 1px solid #2C313A; padding: 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
+      <h2 style="margin: 0; font-size: 15px; font-weight: 600">Cosa vuoi ottenere?</h2>
+      <fieldset style="border: 1px solid #2C313A; border-radius: 8px; padding: 10px 12px; margin: 0; display: flex; flex-direction: column; gap: 8px">
+        <legend style="font-size: 12px; color: #9AA3AE; padding: 0 4px">Tipo di budget</legend>
+        <label style="display: flex; gap: 8px; align-items: flex-start"><input type="radio" name="m"> <span>Costo totale del mazzo<br><span style="font-size: 12px; color: #9AA3AE">«voglio una versione da 150 €»</span></span></label>
+        <label style="display: flex; gap: 8px; align-items: flex-start"><input type="radio" name="m" checked> <span>Spesa per le carte nuove<br><span style="font-size: 12px; color: #9AA3AE">«ho 50 €, cosa compro?»</span></span></label>
+        <label style="display: flex; gap: 8px; align-items: flex-start"><input type="radio" name="m"> <span>Spesa netta<br><span style="font-size: 12px; color: #9AA3AE">ciò che togli paga ciò che metti</span></span></label>
+      </fieldset>
+      <label style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; color: #9AA3AE">Cifra (€)</span><input value="50" style="background: #15171C; border: 1px solid #2C313A; border-radius: 6px; color: #E6E8EC; padding: 8px 10px; font: inherit"></label>
+      <label style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; color: #9AA3AE">Massimo carte da cambiare</span><input value="20" style="background: #15171C; border: 1px solid #2C313A; border-radius: 6px; color: #E6E8EC; padding: 8px 10px; font: inherit"><span style="font-size: 11px; color: #9AA3AE">È un limite: cambia solo ciò che migliora il mazzo.</span></label>
+      <label style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; color: #9AA3AE">Carte da sostituire (facoltativo)</span><input placeholder="es. Esper Sentinel" style="background: #15171C; border: 1px solid #2C313A; border-radius: 6px; color: #E6E8EC; padding: 8px 10px; font: inherit"></label>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label style="display: flex; gap: 8px"><input type="checkbox" checked> Rispetta gli obiettivi del mazzo</label>
+        <label style="display: flex; gap: 8px"><input type="checkbox" checked> Mantieni il tema</label>
+        <label style="display: flex; gap: 8px"><input type="checkbox"> Consenti di rompere combo</label>
+        <label style="display: flex; gap: 8px; align-items: center">Bracket massimo <select style="background: #15171C; border: 1px solid #2C313A; border-radius: 6px; color: #E6E8EC; padding: 8px 10px; font: inherit; padding: 4px 6px"><option>3</option><option>4</option></select></label>
+      </div>
+      <button style="background: #E0A33B; color: #1A1407; border: 0; border-radius: 6px; padding: 11px 14px; font-weight: 600">Cerca suggerimenti</button>
+      <span style="font-size: 11px; color: #9AA3AE">Nessuna modifica al mazzo finché non scegli tu.</span>
+    </aside>
+
+    <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+      <div style="padding: 16px 20px; border-bottom: 1px solid #2C313A; display: flex; flex-direction: column; gap: 6px">
+        <h1 style="margin: 0; font-size: 20px; font-weight: 700">Suggerimenti per Liesa, Shroud of Dusk <span style="color: #9AA3AE; font-weight: 500">· da v3</span></h1>
+        <div style="display: flex; gap: 16px; flex-wrap: wrap; color: #C9CED6"><span>8 suggerimenti · 8 cambi su 20 consentiti</span><span>Se li applicassi tutti: spesa 49,58 € su 50 €, power 7,0, Consistency +2,9</span><span style="color: #9AA3AE">vincoli allentati: nessuno</span></div>
+      </div>
+      <div style="flex: 1; overflow: auto; padding: 8px 20px">
+        <table style="width: 100%; border-collapse: collapse">
+          <thead><tr style="color: #9AA3AE; font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; text-align: left">
+            <th style="padding: 8px 6px; width: 28px"><span style="position: absolute; left: -9999px">Scegli</span></th><th style="padding: 8px 6px; width: 28px">#</th><th style="padding: 8px 6px">Tipo</th><th style="padding: 8px 6px">Esce</th><th style="padding: 8px 6px">Entra</th><th style="padding: 8px 6px">Perché</th><th style="padding: 8px 6px; text-align: right">Δ prezzo</th><th style="padding: 8px 6px; text-align: right">Δ power</th><th style="padding: 8px 6px; text-align: right; color: #F2C06A">Δ pilastro ▼</th>
+          </tr></thead>
+          <tbody>
+            <tr style="border-top: 1px solid #23272F; background: #262A32;"><td style="padding: 8px 6px"><input type="checkbox" aria-label="Scegli suggerimento 1" checked></td><td style="padding: 8px 6px; color: #9AA3AE">1</td><td style="padding: 8px 6px; color: #9AA3AE">Scambio</td><td style="padding: 8px 6px; color: #F5B48A">Sol Ring</td><td style="padding: 8px 6px; color: #8CC8F5">Arcane Signet</td><td style="padding: 8px 6px; color: #9AA3AE">ramp, budget</td><td style="padding: 8px 6px; text-align: right">−1,20 €</td><td style="padding: 8px 6px; text-align: right">±0,0</td><td style="padding: 8px 6px; text-align: right">C +0,8</td></tr>
+            <tr style="border-top: 1px solid #23272F; background: #262A32;"><td style="padding: 8px 6px"><input type="checkbox" aria-label="Scegli suggerimento 2" checked></td><td style="padding: 8px 6px; color: #9AA3AE">2</td><td style="padding: 8px 6px; color: #9AA3AE">Scambio</td><td style="padding: 8px 6px; color: #F5B48A">Imperial Seal</td><td style="padding: 8px 6px; color: #8CC8F5">Enlightened Tutor</td><td style="padding: 8px 6px; color: #9AA3AE">tutor, budget</td><td style="padding: 8px 6px; text-align: right">−17,20 €</td><td style="padding: 8px 6px; text-align: right">±0,0</td><td style="padding: 8px 6px; text-align: right">C −0,4</td></tr>
+            <tr style="border-top: 1px solid #23272F;"><td style="padding: 8px 6px"><input type="checkbox" aria-label="Scegli suggerimento 3"></td><td style="padding: 8px 6px; color: #9AA3AE">3</td><td style="padding: 8px 6px; color: #9AA3AE">Entrata</td><td style="padding: 8px 6px; color: #F5B48A">—</td><td style="padding: 8px 6px; color: #8CC8F5">Zulaport Cutthroat</td><td style="padding: 8px 6px; color: #9AA3AE">drain (con base)</td><td style="padding: 8px 6px; text-align: right">+0,90 €</td><td style="padding: 8px 6px; text-align: right">+0,1</td><td style="padding: 8px 6px; text-align: right">W +1,2</td></tr>
+            <tr style="border-top: 1px solid #23272F;"><td style="padding: 8px 6px"><input type="checkbox" aria-label="Scegli suggerimento 4"></td><td style="padding: 8px 6px; color: #9AA3AE">4</td><td style="padding: 8px 6px; color: #9AA3AE">Scambio</td><td style="padding: 8px 6px; color: #F5B48A">Starscape Cleric</td><td style="padding: 8px 6px; color: #8CC8F5">Cruel Celebrant</td><td style="padding: 8px 6px; color: #9AA3AE">drain, valore basso</td><td style="padding: 8px 6px; text-align: right">+0,60 €</td><td style="padding: 8px 6px; text-align: right">±0,0</td><td style="padding: 8px 6px; text-align: right">W +0,6</td></tr>
+            <tr style="border-top: 1px solid #23272F;"><td style="padding: 8px 6px"><input type="checkbox" aria-label="Scegli suggerimento 5"></td><td style="padding: 8px 6px; color: #9AA3AE">5</td><td style="padding: 8px 6px; color: #9AA3AE">Scambio</td><td style="padding: 8px 6px; color: #F5B48A">Vindicate</td><td style="padding: 8px 6px; color: #8CC8F5">Anguished Unmaking</td><td style="padding: 8px 6px; color: #9AA3AE">rimozione</td><td style="padding: 8px 6px; text-align: right">+3,40 €</td><td style="padding: 8px 6px; text-align: right">±0,0</td><td style="padding: 8px 6px; text-align: right">I +0,9</td></tr>
+            <tr style="border-top: 1px solid #23272F;"><td style="padding: 8px 6px"><input type="checkbox" aria-label="Scegli suggerimento 6"></td><td style="padding: 8px 6px; color: #9AA3AE">6</td><td style="padding: 8px 6px; color: #9AA3AE">Scambio</td><td style="padding: 8px 6px; color: #F5B48A">Tainted Field</td><td style="padding: 8px 6px; color: #8CC8F5">Caves of Koilos</td><td style="padding: 8px 6px; color: #9AA3AE">terra stappata</td><td style="padding: 8px 6px; text-align: right">+0,80 €</td><td style="padding: 8px 6px; text-align: right">±0,0</td><td style="padding: 8px 6px; text-align: right">E +0,7</td></tr>
+            <tr style="border-top: 1px solid #23272F;"><td style="padding: 8px 6px"><input type="checkbox" aria-label="Scegli suggerimento 7"></td><td style="padding: 8px 6px; color: #9AA3AE">7</td><td style="padding: 8px 6px; color: #9AA3AE">Base</td><td style="padding: 8px 6px; color: #F5B48A">Plains ×1</td><td style="padding: 8px 6px; color: #8CC8F5">Swamp ×1</td><td style="padding: 8px 6px; color: #9AA3AE">fonti B</td><td style="padding: 8px 6px; text-align: right">±0</td><td style="padding: 8px 6px; text-align: right">±0,0</td><td style="padding: 8px 6px; text-align: right">E +0,2</td></tr>
+            <tr style="border-top: 1px solid #23272F;"><td style="padding: 8px 6px"><input type="checkbox" aria-label="Scegli suggerimento 8"></td><td style="padding: 8px 6px; color: #9AA3AE">8</td><td style="padding: 8px 6px; color: #9AA3AE">Scambio</td><td style="padding: 8px 6px; color: #F5B48A">Swiftfoot Boots</td><td style="padding: 8px 6px; color: #8CC8F5">Mother of Runes</td><td style="padding: 8px 6px; color: #9AA3AE">protezione</td><td style="padding: 8px 6px; text-align: right">+0,30 €</td><td style="padding: 8px 6px; text-align: right">±0,0</td><td style="padding: 8px 6px; text-align: right">I +0,5</td></tr>
+          </tbody>
+        </table>
+        <p style="margin: 10px 0 0; font-size: 11px; color: #9AA3AE">All'apertura nessuna casella è spuntata: qui l'utente ne ha scelte 2. «(con base)»: il suggerimento singolo cambia il numero di carte, si pareggia con una terra base.</p>
+      </div>
+      <div style="border-top: 1px solid #3A404B; background: #1D2027; padding: 12px 20px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+        <span style="font-weight: 600">Scelti da te: 2</span>
+        <span style="color: #C9CED6">spesa 0 € · risparmio 18,40 € · 100 / 100 carte</span>
+        <div style="flex: 1"></div>
+        <button style="background: #E0A33B; color: #1A1407; border: 0; border-radius: 6px; padding: 9px 16px; font-weight: 600">Porta nel mazzo →</button>
+      </div>
+    </main>
+    <aside style="width: 320px; background: #1A1D23; border-left: 1px solid #2C313A; padding: 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+      <h2 style="margin: 0; font-size: 11px; color: #9AA3AE; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 600">Stato del mazzo · con le tue scelte</h2>
+      <div style="display: flex; align-items: baseline; gap: 10px">
+        <span style="font-size: 40px; font-weight: 700">7,0</span>
+        <span style="color: #9AA3AE">power</span>
+        <span style="margin-left: auto; color: #8CC8F5; font-weight: 600">±0,0</span>
+      </div>
+      <p style="margin: -10px 0 0; font-size: 12px; color: #9AA3AE">Minimo 7: il mazzo ha una combo veloce.</p>
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <div><div style="display: flex; justify-content: space-between"><span>Consistency</span><span>54 <span style="color: #8CC8F5">+0,8</span></span></div><div style="height: 6px; background: #2C313A; border-radius: 3px; margin-top: 4px"><div style="width: 54%; height: 6px; background: #8CC8F5; border-radius: 3px"></div></div></div>
+        <div><div style="display: flex; justify-content: space-between"><span>Efficiency</span><span>61</span></div><div style="height: 6px; background: #2C313A; border-radius: 3px; margin-top: 4px"><div style="width: 61%; height: 6px; background: #8CC8F5; border-radius: 3px"></div></div></div>
+        <div><div style="display: flex; justify-content: space-between"><span>Interaction</span><span>48</span></div><div style="height: 6px; background: #2C313A; border-radius: 3px; margin-top: 4px"><div style="width: 48%; height: 6px; background: #8CC8F5; border-radius: 3px"></div></div></div>
+        <div><div style="display: flex; justify-content: space-between"><span>Win</span><span>57</span></div><div style="height: 6px; background: #2C313A; border-radius: 3px; margin-top: 4px"><div style="width: 57%; height: 6px; background: #8CC8F5; border-radius: 3px"></div></div></div>
+      </div>
+      <div style="border-top: 1px solid #2C313A; padding-top: 14px; display: flex; flex-direction: column; gap: 8px">
+        <div style="display: flex; justify-content: space-between"><span style="font-weight: 600">Obiettivi</span><a href="Dialoghi.dc.html" style="font-size: 12px">modifica</a></div>
+        <div style="display: flex; gap: 8px"><span style="color: #8CC8F5">●</span><span style="flex: 1">Drain 6–9 per turno</span><span>8,1</span></div>
+        <div style="display: flex; gap: 8px"><span style="color: #F08A4B">●</span><span style="flex: 1">Liesa entro il T4</span><span>62% / 70%</span></div>
+        <div style="display: flex; gap: 8px"><span style="color: #8CC8F5">●</span><span style="flex: 1">Rimozioni ≥ 10</span><span>11</span></div>
+      </div>
+      <div style="border-top: 1px solid #2C313A; padding-top: 14px; display: flex; flex-direction: column; gap: 6px">
+        <div style="display: flex; justify-content: space-between"><span style="font-weight: 600">Prezzo</span><span style="font-weight: 600">712,40 € <span style="color: #8CC8F5">−1,20</span></span></div>
+        <div style="display: flex; justify-content: space-between; font-size: 12px; color: #9AA3AE"><span>Profilo: Gioco (it, en · ≥ SP)</span><a href="#" style="font-size: 12px">cambia</a></div>
+      </div>
+      <div style="border-top: 1px solid #2C313A; padding-top: 14px">
+        <div style="font-weight: 600; margin-bottom: 8px">Curva di mana</div>
+        <div style="display: flex; align-items: flex-end; gap: 6px; height: 70px">
+          <div style="flex: 1; height: 20%; background: #3A404B; border-radius: 2px"></div><div style="flex: 1; height: 70%; background: #3A404B; border-radius: 2px"></div><div style="flex: 1; height: 100%; background: #3A404B; border-radius: 2px"></div><div style="flex: 1; height: 80%; background: #3A404B; border-radius: 2px"></div><div style="flex: 1; height: 45%; background: #3A404B; border-radius: 2px"></div><div style="flex: 1; height: 25%; background: #3A404B; border-radius: 2px"></div><div style="flex: 1; height: 10%; background: #3A404B; border-radius: 2px"></div>
+        </div>
+        <div style="display: flex; gap: 6px; font-size: 11px; color: #9AA3AE; margin-top: 4px"><span style="flex: 1; text-align: center">0</span><span style="flex: 1; text-align: center">1</span><span style="flex: 1; text-align: center">2</span><span style="flex: 1; text-align: center">3</span><span style="flex: 1; text-align: center">4</span><span style="flex: 1; text-align: center">5</span><span style="flex: 1; text-align: center">6+</span></div>
+      </div>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

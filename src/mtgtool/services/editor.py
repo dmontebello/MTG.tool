@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, replace
 
@@ -74,6 +75,36 @@ def search(
         if len(found) >= limit:
             break
     return list(found.values())[:limit]
+
+
+def edhrec_ideas(s: Session, deck_name: str, version: int, legal: bool = True) -> list[Hit]:
+    """EDHREC cards of the commander that are not in the version, in its colours, best first."""
+    deck = decks.require_deck(s, deck_name)
+    edh = repo_edhrec.card_stats(s.conn, deck["commander_slug"])
+    if not edh:
+        return []
+    loaded = decks.load_deck(s, deck_name, version)
+    colors = commander_identity(loaded.entries)
+    present = {e.card.oracle_id for e in loaded.entries}
+    profile = repo_prices.active_profile_name(s.conn, s.cfg)
+    repo_prices.ensure_profile_prices(s.conn, s.cfg, profile)
+    found: list[Hit] = []
+    for oid, (inclusion, synergy) in edh.items():
+        if oid in present:
+            continue
+        row = s.conn.execute(
+            "SELECT c.name, c.color_identity, c.legal_commander, p.price_cents FROM card c "
+            "LEFT JOIN card_price_profile p ON p.oracle_id=c.oracle_id AND p.profile=? "
+            "WHERE c.oracle_id=?",
+            (profile, oid),
+        ).fetchone()
+        if row is None or (legal and not row["legal_commander"]):
+            continue
+        if any(color not in colors for color in json.loads(row["color_identity"])):
+            continue
+        found.append(Hit(row["name"], row["price_cents"], inclusion, synergy))
+    found.sort(key=lambda h: (-(h.synergy or 0.0), -(h.inclusion or 0.0), h.name))
+    return found[: s.cfg.gui.search_limit]
 
 
 def role_names() -> list[str]:

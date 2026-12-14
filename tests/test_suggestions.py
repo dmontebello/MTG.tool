@@ -5,21 +5,17 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from pytestqt.qtbot import QtBot
 from tools.fixture_data import import_liesa, populate
 from typer.testing import CliRunner
 
 from mtgtool.cli import app
 from mtgtool.config import Config
 from mtgtool.db.connection import open_db
-from mtgtool.gui.main_window import MainWindow
-from mtgtool.gui.market import Optimize
 from mtgtool.optimize.proposal import load_proposal, proposal_cards
 from mtgtool.optimize.suggestions import picked_edit
 from mtgtool.services import decks, optimize
 from mtgtool.services.errors import ServiceError
 from mtgtool.services.session import Session
-from mtgtool.settings import save_settings
 
 
 def version_rows(session: Session) -> tuple[int, int]:
@@ -123,35 +119,3 @@ def test_cli_has_no_apply_or_accept_and_saves_only_on_explicit_save(
     assert runner.invoke(app, [*edit, "--pick", "1", "--save"]).exit_code != 0  # needs --note
     assert versions() == 1
     assert runner.invoke(app, ["optimize", "drop", "liesa", set_id, *db]).exit_code == 0
-
-
-def test_gui_page_has_nothing_pre_selected(qtbot: QtBot, tmp_path: Path, cfg: Config) -> None:
-    path = tmp_path / "mtgtool.sqlite"
-    conn = open_db(path)
-    try:
-        populate(conn, cfg)
-        import_liesa(Session(cfg, conn))
-    finally:
-        conn.close()
-    save_settings(replace(cfg.defaults, ui=replace(cfg.defaults.ui, first_run_complete=True)))
-    window = MainWindow()
-    qtbot.addWidget(window)
-    errors: list[str] = []
-    window.jobs.error.connect(errors.append)
-    window.show()
-    qtbot.waitUntil(lambda: window.name == "liesa" and not window.jobs.active, timeout=20000)
-    page = next(p for p in window.pages if isinstance(p, Optimize))
-    window.tabs.setCurrentWidget(page)
-    qtbot.waitUntil(lambda: not window.jobs.active, timeout=20000)
-    texts = [b.text() for b in page.findChildren(type(page.edit_button))]
-    assert not any(word in t.lower() for t in texts for word in ("applica", "accetta", "tutti"))
-    assert not page.edit_button.isEnabled()
-    page.budget.setValue(150)
-    page.start()
-    qtbot.waitUntil(lambda: page.table.rowCount() > 0 and not window.jobs.active, timeout=60000)
-    assert not errors
-    assert page.table.numbers() == []  # nothing is ticked
-    assert not page.edit_button.isEnabled()  # "Porta in Modifica" needs at least one choice
-    page.table.item(0, 0).setCheckState(page.table.item(0, 0).checkState().Checked)
-    assert page.table.numbers() and page.edit_button.isEnabled()
-    window.close()

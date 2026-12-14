@@ -82,10 +82,59 @@ nel keyring e cancellare il file.
 
 ## 5. GUI — schermate
 
-Finestra principale: barra laterale sinistra con l'elenco mazzi (nome, commander, versione, power,
-prezzo, profilo prezzi) + pulsanti Nuovo/Importa/Archivia; area centrale a schede per il mazzo
-selezionato; barra di stato in basso (sync, attività, profilo prezzi attivo). Tema chiaro/scuro.
-Scorciatoie: `Ctrl+I` importa, `Ctrl+S` salva versione, `Ctrl+E` copia lista per Moxfield, `F5` ricalcola.
+**Rev. 2026-12-14 (S01) — nuova struttura.** Riferimento visivo: `docs/ui-tavole/` (tavole 1–3).
+Le dieci schede (Panoramica, Carte, Mana, Simulazione, Drain, Combo, Versioni, Modifica, Suggerimenti
+budget, Prezzi) sono sostituite da **tre aree di lavoro** scelte da una barra in alto; i paragrafi
+§5.1–§5.10 descrivono il contenuto delle pagine e restano validi dove indicato nella tabella.
+
+Finestra principale (`gui/main_window.py`):
+- **Barra in alto** (56 px, `gui/topbar.py`): nome app; pulsanti-area *Mazzo*, *Analisi*,
+  *Suggerimenti* (uno attivo); a destra *Importa da Moxfield*, *Aggiorna dati*, *Impostazioni*,
+  *? Aiuto*.
+- **Sinistra**: libreria dei mazzi (elenco con il menu del tasto destro) + Nuovo/Archivia, visibile
+  nell'area Mazzo (le tavole 2 e 3 non la mostrano).
+- **Centro**: l'area attiva (`QStackedWidget` con tre pagine: `gui/deck_area.py` `DeckArea`,
+  `gui/analysis_area.py` `AnalysisArea`, `gui/suggestions_area.py` `SuggestionsArea`).
+- **Destra** (320 px, aree Mazzo e Suggerimenti, nascosta in Analisi): `gui/status_panel.py`
+  `StatusPanel`, "Stato del mazzo".
+- Barra di stato in basso (sync, attività, profilo prezzi attivo). Tema chiaro/scuro.
+- Scorciatoie: `Ctrl+1/2/3` aree, `Ctrl+I` importa, `Ctrl+S` salva versione, `Ctrl+E` copia lista
+  per Moxfield, `F5` ricalcola, `F1` guida.
+
+Dove sono finite le vecchie schede:
+
+| Scheda | Ora |
+|---|---|
+| Panoramica | Analisi › riquadro "Pilastri e power" (Dettagli = pagina con i motivi); power e pilastri anche nello StatusPanel |
+| Carte | Mazzo › lista unica (Q.tà, Carta, Costo, Ruoli, Valore nel mazzo, Prezzo); doppio clic = dettaglio carta (§5.11) |
+| Mana | Analisi › riquadro "Mana" (Dettagli = §5.3); curva anche nello StatusPanel |
+| Simulazione | Analisi › riquadro "Simulazione" con il pulsante (Dettagli = §5.4) |
+| Drain | Analisi › riquadro "Drain" (Dettagli = §5.5) |
+| Combo | Analisi › riquadro "Combo" (Dettagli = §5.6; "Prova nel mazzo" aggiunge la carta alle modifiche in sospeso) |
+| Versioni | Analisi › riquadro "Storia delle versioni" (Dettagli = §5.7) |
+| Modifica | Mazzo (§5.8) |
+| Suggerimenti budget | Suggerimenti (§5.9) |
+| Prezzi | Colonna Prezzo del Mazzo; totale e profilo nello StatusPanel; "Aggiorna dati" in alto |
+
+**StatusPanel.** Per la versione aperta: power grande con il motivo di eventuali minimi/tetti, i 4
+pilastri con barra, "Obiettivi" (segnaposto disattivato fino a S04), prezzo totale con il profilo
+d'acquisto e il link "cambia" (apre Impostazioni › Profili), curva di mana. `show_delta(delta)` scrive
+accanto a ogni numero la differenza (blu se migliora, arancio se peggiora, grigio se uguale); senza
+delta non c'è nessun numero accanto. Lo usano le modifiche in sospeso (Mazzo) e le scelte
+(Suggerimenti).
+
+**Area Mazzo.** Intestazione (nome · vN, chip "N / 100 carte" arancio se ≠ 100, Bracket, Tema),
+campo "+ Aggiungi carta" con "Idee da EDHREC", lista carte con "−" per riga, barra "Modifiche in
+sospeso" (chip "− Carta ×"/"+ Carta ×", Annulla tutto, Simula modifiche, Salva versione… attivo solo
+con esattamente 100 carte e il calcolo pronto). Il raggruppamento per tipo arriva in S02.
+
+**Area Analisi.** Una pagina scorrevole a griglia (3 colonne, 2 sotto i 1100 px). "Confronta con"
+(default la versione precedente, "nessuna"): power, pilastri, terre, costo medio, drain e combo
+mostrano la differenza. Ogni riquadro ha "Dettagli" (pagina completa) e "← Indietro".
+
+**Area Suggerimenti.** Colonna "Cosa vuoi ottenere?" (tipo di budget, cifra, massimo carte da
+cambiare, carte da sostituire, opzioni), tabella dei suggerimenti (#, Tipo, Esce, Entra, Perché,
+Δ prezzo, Δ power, Δ pilastro), barra "Scelti da te" con "Porta nel mazzo →".
 
 ### 5.1 Panoramica
 Testata: commander, tema primario/secondari, bracket (tool e Spellbook), **Power X.X/10** grande,

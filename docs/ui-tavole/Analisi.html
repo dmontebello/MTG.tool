@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Area Analisi</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#15171C}
+a{color:#E0A33B}a:hover{color:#F2C06A}
+button{font-family:inherit}
+.th{display:flex;align-items:center;gap:4px}
+</style>
+</helmet>
+<div style="font-family: Inter, sans-serif; color: #E6E8EC; background: #15171C; min-height: 900px; display: flex; flex-direction: column; font-size: 13px">
+<header style="display: flex; align-items: center; gap: 24px; padding: 0 20px; height: 56px; background: #1D2027; border-bottom: 1px solid #2C313A; flex-wrap: wrap">
+    <div style="font-weight: 700; font-size: 16px; letter-spacing: 0.2px">MTG<span style="color: #E0A33B">tool</span></div>
+    <nav style="display: flex; gap: 4px" aria-label="Aree di lavoro">
+      <a href="Main.dc.html" style="padding: 8px 16px; border-radius: 6px; color: #9AA3AE; text-decoration: none">Mazzo</a>
+      <a href="Analisi.dc.html" style="padding: 8px 16px; border-radius: 6px; background: #2C313A; color: #E6E8EC; text-decoration: none; font-weight: 600">Analisi</a>
+      <a href="Suggerimenti.dc.html" style="padding: 8px 16px; border-radius: 6px; color: #9AA3AE; text-decoration: none">Suggerimenti</a>
+    </nav>
+    <div style="flex: 1"></div>
+    <button style="background: transparent; color: #E6E8EC; border: 1px solid #2C313A; border-radius: 6px; padding: 8px 12px">Importa da Moxfield</button>
+    <button style="background: transparent; color: #E6E8EC; border: 1px solid #2C313A; border-radius: 6px; padding: 8px 12px">Aggiorna dati</button>
+    <button aria-label="Impostazioni" style="background: transparent; color: #9AA3AE; border: 1px solid #2C313A; border-radius: 6px; padding: 8px 10px">Impostazioni</button>
+    <button aria-label="Aiuto" style="background: transparent; color: #9AA3AE; border: 1px solid #2C313A; border-radius: 6px; padding: 8px 10px">? Aiuto</button>
+  </header>
+  <div style="padding: 16px 20px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid #2C313A">
+    <h1 style="margin: 0; font-size: 20px; font-weight: 700">Liesa, Shroud of Dusk <span style="color: #9AA3AE; font-weight: 500">· v3</span></h1>
+    <span style="color: #9AA3AE">Confronta con</span>
+    <select style="background: #1D2027; color: #E6E8EC; border: 1px solid #2C313A; border-radius: 6px; padding: 6px 8px; font: inherit"><option>v2 · 13/12</option><option>v1 · 12/12</option><option>nessuna</option></select>
+    <div style="flex: 1"></div>
+    <span style="font-size: 12px; color: #9AA3AE">Le cifre blu/arancio sono la differenza rispetto alla versione scelta</span>
+  </div>
+  <div style="padding: 20px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+    <section style="background: #1D2027; border: 1px solid #2C313A; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0">
+      <h2 style="margin: 0; font-size: 14px; font-weight: 600">Pilastri e power</h2>
+      <div style="display: flex; align-items: baseline; gap: 8px"><span style="font-size: 34px; font-weight: 700">7,0</span><span style="color: #9AA3AE">power · bracket 3</span></div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+        <div style="background: #15171C; border-radius: 8px; padding: 10px"><div style="color: #9AA3AE; font-size: 12px">Consistency</div><div style="font-size: 20px; font-weight: 600">54 <span style="font-size: 13px; color: #8CC8F5">+2,1</span></div></div>
+        <div style="background: #15171C; border-radius: 8px; padding: 10px"><div style="color: #9AA3AE; font-size: 12px">Efficiency</div><div style="font-size: 20px; font-weight: 600">61 <span style="font-size: 13px; color: #8CC8F5">+0,4</span></div></div>
+        <div style="background: #15171C; border-radius: 8px; padding: 10px"><div style="color: #9AA3AE; font-size: 12px">Interaction</div><div style="font-size: 20px; font-weight: 600">48 <span style="font-size: 13px; color: #F08A4B">−1,0</span></div></div>
+        <div style="background: #15171C; border-radius: 8px; padding: 10px"><div style="color: #9AA3AE; font-size: 12px">Win</div><div style="font-size: 20px; font-weight: 600">57 <span style="font-size: 13px; color: #9AA3AE">±0</span></div></div>
+      </div>
+      <p style="margin: 0; font-size: 12px; color: #9AA3AE">Perché 7,0: combo veloce (minimo 7). Senza: 6,4.</p>
+    </section>
+    <section style="background: #1D2027; border: 1px solid #2C313A; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0">
+      <h2 style="margin: 0; font-size: 14px; font-weight: 600">Mana</h2>
+      <div style="display: flex; gap: 16px">
+        <div style="flex: 1"><div style="font-size: 12px; color: #9AA3AE">Terre</div><div style="font-size: 20px; font-weight: 600">32 <span style="font-size: 12px; color: #9AA3AE">consigliate 36–38</span></div></div>
+        <div style="flex: 1"><div style="font-size: 12px; color: #9AA3AE">Costo medio</div><div style="font-size: 20px; font-weight: 600">3,05</div></div>
+      </div>
+      <div style="display: flex; align-items: flex-end; gap: 6px; height: 80px"><div style="flex: 1; height: 20%; background: #3A404B; border-radius: 2px"></div><div style="flex: 1; height: 70%; background: #3A404B; border-radius: 2px"></div><div style="flex: 1; height: 100%; background: #3A404B; border-radius: 2px"></div><div style="flex: 1; height: 80%; background: #3A404B; border-radius: 2px"></div><div style="flex: 1; height: 45%; background: #3A404B; border-radius: 2px"></div><div style="flex: 1; height: 25%; background: #3A404B; border-radius: 2px"></div><div style="flex: 1; height: 10%; background: #3A404B; border-radius: 2px"></div></div>
+      <div style="display: flex; gap: 6px; font-size: 11px; color: #9AA3AE"><span style="flex: 1; text-align: center">0</span><span style="flex: 1; text-align: center">1</span><span style="flex: 1; text-align: center">2</span><span style="flex: 1; text-align: center">3</span><span style="flex: 1; text-align: center">4</span><span style="flex: 1; text-align: center">5</span><span style="flex: 1; text-align: center">6+</span></div>
+      <div style="display: flex; gap: 12px; font-size: 12px"><span>Fonti W <b>19</b> / 21 consigliate</span><span>Fonti B <b>22</b> / 21</span></div>
+    </section>
+    <section style="background: #1D2027; border: 1px solid #2C313A; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0">
+      <h2 style="margin: 0; font-size: 14px; font-weight: 600">Simulazione</h2>
+      <div style="display: flex; gap: 8px; align-items: center"><button style="background: #E0A33B; color: #1A1407; border: 0; border-radius: 6px; padding: 8px 14px; font-weight: 600">Simula 5000 partite</button><span style="font-size: 12px; color: #9AA3AE">ultima: 3 s · stesso seed di v2</span></div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; font-size: 12px">
+        <div>Tieni la mano a 7: <b>56%</b></div><div>Liesa in campo (media): <b>T 4,3</b></div>
+        <div>Senza terre (screw): <b>6,5%</b></div><div>Troppe terre (flood): <b>0,5%</b></div>
+        <div>Combo entro T8: <b>21%</b></div><div>Mulligan: <b>44%</b></div>
+      </div>
+      <div style="display: flex; align-items: flex-end; gap: 4px; height: 60px"><div style="flex: 1; height: 5%; background: #8CC8F5; border-radius: 2px"></div><div style="flex: 1; height: 12%; background: #8CC8F5; border-radius: 2px"></div><div style="flex: 1; height: 30%; background: #8CC8F5; border-radius: 2px"></div><div style="flex: 1; height: 55%; background: #8CC8F5; border-radius: 2px"></div><div style="flex: 1; height: 80%; background: #8CC8F5; border-radius: 2px"></div><div style="flex: 1; height: 100%; background: #8CC8F5; border-radius: 2px"></div><div style="flex: 1; height: 90%; background: #8CC8F5; border-radius: 2px"></div><div style="flex: 1; height: 70%; background: #8CC8F5; border-radius: 2px"></div></div>
+      <div style="font-size: 11px; color: #9AA3AE">Turno in cui Liesa entra in campo (T1–T8)</div>
+    </section>
+    <section style="background: #1D2027; border: 1px solid #2C313A; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0">
+      <h2 style="margin: 0; font-size: 14px; font-weight: 600">Drain</h2>
+      <div style="font-size: 20px; font-weight: 600">8,1 <span style="font-size: 12px; color: #9AA3AE">vita persa per avversario per turno, a regime</span></div>
+      <div style="display: flex; align-items: flex-end; gap: 6px; height: 70px"><div style="flex: 1; height: 5%; background: #E0A33B; border-radius: 2px"></div><div style="flex: 1; height: 15%; background: #E0A33B; border-radius: 2px"></div><div style="flex: 1; height: 35%; background: #E0A33B; border-radius: 2px"></div><div style="flex: 1; height: 60%; background: #E0A33B; border-radius: 2px"></div><div style="flex: 1; height: 80%; background: #E0A33B; border-radius: 2px"></div><div style="flex: 1; height: 95%; background: #E0A33B; border-radius: 2px"></div><div style="flex: 1; height: 100%; background: #E0A33B; border-radius: 2px"></div></div>
+      <div style="font-size: 12px; color: #9AA3AE">Fonti principali: Vito, Blood Artist, Zulaport Cutthroat, Sanguine Bond</div>
+    </section>
+    <section style="background: #1D2027; border: 1px solid #2C313A; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0">
+      <h2 style="margin: 0; font-size: 14px; font-weight: 600">Combo</h2>
+      <div style="display: flex; gap: 16px"><div><div style="font-size: 20px; font-weight: 600">10</div><div style="font-size: 12px; color: #9AA3AE">complete nel mazzo</div></div><div><div style="font-size: 20px; font-weight: 600">14</div><div style="font-size: 12px; color: #9AA3AE">a una carta (nei colori)</div></div></div>
+      <ul style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 12px">
+        <li>Exquisite Blood + Sanguine Bond</li><li>Vito + Exquisite Blood</li><li>Liesa + Blood Artist + sacrificio a costo 0</li>
+      </ul>
+      <a href="#" style="font-size: 12px">Vedi tutte</a>
+    </section>
+    <section style="background: #1D2027; border: 1px solid #2C313A; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0">
+      <h2 style="margin: 0; font-size: 14px; font-weight: 600">Storia delle versioni</h2>
+      <div style="display: flex; align-items: flex-end; gap: 18px; height: 90px; padding: 0 8px">
+        <div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px"><div style="width: 100%; height: 60px; background: #3A404B; border-radius: 3px"></div><span style="font-size: 11px; color: #9AA3AE">v1</span></div>
+        <div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px"><div style="width: 100%; height: 66px; background: #3A404B; border-radius: 3px"></div><span style="font-size: 11px; color: #9AA3AE">v2</span></div>
+        <div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px"><div style="width: 100%; height: 72px; background: #E0A33B; border-radius: 3px"></div><span style="font-size: 11px; color: #9AA3AE">v3</span></div>
+      </div>
+      <div style="font-size: 12px; color: #9AA3AE">Mostra: <select style="background: #15171C; color: #E6E8EC; border: 1px solid #2C313A; border-radius: 5px; padding: 3px 6px; font: inherit"><option>Consistency</option><option>Power</option><option>Prezzo</option></select></div>
+      <div style="font-size: 12px">v3: «budget 150, scelte 1-4-7» · −3 carte, +3 carte, −18,40 €</div>
+    </section>
+  </div>
+  <p style="margin: 0 20px 20px; font-size: 12px; color: #9AA3AE">Ogni riquadro ha un «Dettagli» che apre la tabella completa (ordinabile) al posto della pagina, con «Indietro» in alto. Nessuna scheda separata.</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
