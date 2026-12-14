@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QModelIndex, Qt
-from PySide6.QtWidgets import QLabel, QPushButton
+from PySide6.QtWidgets import QHeaderView, QLabel, QPushButton
 from pytestqt.qtbot import QtBot
 from tools.fixture_data import import_liesa, populate
 from typer.testing import CliRunner
@@ -143,6 +143,11 @@ def test_suggestions_area_nothing_ticked_and_bring_to_deck(
     area.start()
     qtbot.waitUntil(lambda: area.table.rowCount() > 0 and not window.jobs.active, timeout=60000)
     assert not errors
+    header = area.table.horizontalHeader()  # "Perché" stretches, the rest fits its content
+    assert header.sectionResizeMode(5) == QHeaderView.ResizeMode.Stretch
+    assert header.sectionResizeMode(3) == QHeaderView.ResizeMode.ResizeToContents
+    assert area.table.horizontalScrollBar().maximum() == 0
+    assert area.table.item(0, 5).toolTip()  # the full reason is in the tooltip
     assert "20 cambi su 20" in area.counts.text()  # cards of V0 taken out, not exits plus entries
     assert area.table.numbers() == []  # nothing is ticked
     assert not area.bring_button.isEnabled()  # "Porta nel mazzo" needs at least one choice

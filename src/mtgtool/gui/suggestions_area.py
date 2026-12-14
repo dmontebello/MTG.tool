@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QFrame,
     QGroupBox,
     QHBoxLayout,
+    QHeaderView,
     QLabel,
     QLineEdit,
     QPushButton,
@@ -56,6 +57,7 @@ SUGGESTION_COLUMNS = (
     "Δ power",
     "Δ pilastro",
 )
+REASON_COLUMN = 5
 KIND_LABELS = {"swap": "Scambio", "out": "Uscita", "in": "Entrata", "basic": "Base"}
 PILLAR_LETTERS = {"Consistency": "C", "Efficiency": "E", "Interaction": "I", "Win": "W"}
 PICK_DELAY_MS = 300  # recalculation of the chosen suggestions after the last choice (doc 11 §5.9)
@@ -101,8 +103,19 @@ class SuggestionTable(QTableWidget):
         self.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.setSortingEnabled(True)
-        for column, width in enumerate((28, 32, 70, 140, 140, 150, 80, 70)):
-            self.setColumnWidth(column, width)
+        # "Perché" takes the room that is left; the other columns fit their content, so the table
+        # never needs a horizontal scroll bar (the full text is in the tooltip).
+        header = self.horizontalHeader()
+        header.setStretchLastSection(False)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        for column in range(len(SUGGESTION_COLUMNS)):
+            mode = (
+                QHeaderView.ResizeMode.Stretch
+                if column == REASON_COLUMN
+                else QHeaderView.ResizeMode.ResizeToContents
+            )
+            header.setSectionResizeMode(column, mode)
+        self.setTextElideMode(Qt.TextElideMode.ElideRight)
         self.itemChanged.connect(self.changed)
 
     def changed(self, item: QTableWidgetItem) -> None:
@@ -125,10 +138,12 @@ class SuggestionTable(QTableWidget):
             leaving = QTableWidgetItem(
                 (f"{s.out_qty} × " if s.out_qty > 1 else "") + s.out_name if s.out_name else "—"
             )
+            leaving.setToolTip(leaving.text())
             leaving.setForeground(QColor(t.worse))
             entering = QTableWidgetItem(
                 (f"{s.in_qty} × " if s.in_qty > 1 else "") + s.in_name if s.in_name else "—"
             )
+            entering.setToolTip(entering.text())
             entering.setForeground(QColor(t.better))
             reason = QTableWidgetItem(s.reason + (" (con base)" if s.with_base else ""))
             reason.setForeground(QColor(t.muted))
