@@ -99,6 +99,39 @@ def archive(session: Session, name: str) -> None:
         session.conn.execute("UPDATE deck SET archived=1 WHERE name=?", (name,))
 
 
+def unarchive(session: Session, name: str) -> None:
+    with session.conn:
+        session.conn.execute("UPDATE deck SET archived=0 WHERE name=?", (name,))
+
+
+def delete_deck(session: Session, name: str, confirm: str) -> int:
+    """Delete a deck and everything saved with it; returns how many versions were removed.
+
+    ``confirm`` must repeat the deck name: an explicit choice of the user (AGENTS.md rule 9).
+    """
+    if confirm != name:
+        raise ServiceError("to delete a deck, type its name exactly")
+    conn = session.conn
+    row = conn.execute("SELECT deck_id FROM deck WHERE name = ?", (name,)).fetchone()
+    if row is None:
+        raise ServiceError(f"unknown deck {name!r}")
+    deck_id = int(row[0])
+    count_sql = "SELECT COUNT(*) FROM deck_version WHERE deck_id = ?"
+    versions = int(conn.execute(count_sql, (deck_id,)).fetchone()[0])
+    tables = [
+        str(r[0])
+        for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+        if r[0] not in ("deck", "deck_version")
+        and any(c[1] == "deck_id" for c in conn.execute(f"PRAGMA table_info({r[0]})"))
+    ]
+    with conn:
+        for table in tables:  # children first, then the versions, then the deck
+            conn.execute(f"DELETE FROM {table} WHERE deck_id = ?", (deck_id,))
+        conn.execute("DELETE FROM deck_version WHERE deck_id = ?", (deck_id,))
+        conn.execute("DELETE FROM deck WHERE deck_id = ?", (deck_id,))
+    return versions
+
+
 def preferences(
     session: Session, theme: str, images: bool, games: int, batch: int, seed: int
 ) -> None:

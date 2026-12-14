@@ -6,17 +6,19 @@ from pathlib import Path
 from time import perf_counter
 from typing import Any
 
-from PySide6.QtCore import Qt, QTimer, Slot
+from PySide6.QtCore import QPoint, Qt, QTimer, Slot
 from PySide6.QtGui import QAction, QCloseEvent
 from PySide6.QtWidgets import (
     QApplication,
     QDialog,
     QFileDialog,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
     QListWidget,
     QListWidgetItem,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QProgressBar,
     QStackedWidget,
@@ -68,6 +70,8 @@ class MainWindow(QMainWindow):
         left.addWidget(QLabel("Libreria mazzi"))
         self.library_list = QListWidget()
         self.library_list.currentItemChanged.connect(self.selected)
+        self.library_list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.library_list.customContextMenuRequested.connect(self.library_menu)
         left.addWidget(self.library_list)
         left.addLayout(row(button("Nuovo", self.new_deck), button("Importa", self.import_deck)))
         left.addWidget(button("Archivia…", self.archive))
@@ -255,6 +259,43 @@ class MainWindow(QMainWindow):
                 lambda s, p, c: desktop.archive(s, name),
                 lambda _: self.reload(),
             )
+
+    def library_menu(self, pos: QPoint) -> None:
+        item = self.library_list.itemAt(pos)
+        if item is None:
+            return
+        self.library_list.setCurrentItem(item)
+        menu = QMenu(self)
+        menu.addAction("Copia lista per Moxfield", lambda: self.export())
+        menu.addAction("Archivia", lambda: self.archive())
+        menu.addSeparator()
+        menu.addAction("Elimina mazzo…", lambda: self.delete_deck())
+        menu.exec(self.library_list.viewport().mapToGlobal(pos))
+
+    def delete_deck(self) -> None:
+        name = self.name
+        if not name:
+            return
+        typed, ok = QInputDialog.getText(
+            self,
+            "Elimina mazzo",
+            f"Eliminare definitivamente «{name}» e tutte le sue versioni?\n"
+            "Non si può annullare (per nasconderlo soltanto usa «Archivia»).\n\n"
+            "Per confermare scrivi il nome del mazzo:",
+        )
+        if not ok:
+            return
+        if typed != name:
+            QMessageBox.warning(
+                self, "Elimina mazzo", "Il nome non corrisponde: il mazzo non è stato eliminato."
+            )
+            return
+        self.jobs.start(
+            "delete",
+            "Eliminazione",
+            lambda s, p, c: desktop.delete_deck(s, name, typed),
+            lambda _: self.reload(),
+        )
 
     def export(self, version: int | None = None, file: bool = False) -> None:
         name = self.name
