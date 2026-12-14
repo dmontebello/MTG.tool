@@ -1,0 +1,7 @@
+
+Text | Suggerimenti #7 da v2 · budget 50.00 €. Nessuno è selezionato né applicato: scegli tu, carta per carta. I Δ valgono per il singolo suggerimento applicato da solo; * = valutato con una base che tiene il mazzo a 99 carte.
+Combo mantenute · Exquisite Blood + Sanguine Bond, Exquisite Blood + Vito, Thorn of the Dusk Rose, Ashnod's Altar + Mikaeus, the Unhallowed, Mikaeus, the Unhallowed + Phyrexian Altar, Carrion Feeder + Mikaeus, the Unhallowed, Mikaeus, the Unhallowed + Viscera Seer, Karmic Guide + Reveillark + Viscera Seer, Ashnod's Altar + Karmic Guide + Reveillark, Karmic Guide + Phyrexian Altar + Reveillark, Carrion Feeder + Karmic Guide + Reveillark    Perse · nessuna
+Vincoli rilassati · nessuno | QLabel | enabled=True
+Text | Selezionati: 0 | QLabel | enabled=True
+Text | Se li applicassi tutti (solo informativo, simulato): spesa 49.58 € · power 7.0 · Consistency 67.4 · Efficiency 62.8 · Interaction 53.5 · Win 62.9 | QLabel | enabled=True
+

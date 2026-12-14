@@ -1,0 +1,24 @@
+## mtgtool --version 
+mtgtool 0.2.1
+## mtgtool deck list (the test deck is archived) 
+                      decks                       
+┌───────────┬─────────┬───────┬───────┬──────────┐
+│ name      │ version │ cards │ power │    price │
+├───────────┼─────────┼───────┼───────┼──────────┤
+│ GAIN&PAIN │      v2 │   100 │   7.7 │  35.96 € │
+│ LIESA-MIO │      v1 │   100 │   7.0 │ 291.14 € │
+│ liesa     │      v2 │   100 │   7.0 │ 690.13 € │
+└───────────┴─────────┴───────┴───────┴──────────┘
+## mtgtool deck history liesa (no version was saved by T04/T05 tests) 
+                                history — liesa                                
+┌─────────┬──────────────────┬─────────────────────────────┬───────┬──────────┐
+│ version │ date             │ note                        │ power │ price    │
+├─────────┼──────────────────┼─────────────────────────────┼───────┼──────────┤
+│ v1      │ 2026-12-13T12:41 │ v1 lista di prova           │ 7.0   │ 713.52 € │
+│ v2      │ 2026-12-13T22:39 │ Release 0.2.0 prova: 3      │ 7.0   │ 690.13 € │
+│         │                  │ scelte dai suggerimenti     │       │          │
+│         │                  │ budget                      │       │          │
+└─────────┴──────────────────┴─────────────────────────────┴───────┴──────────┘
+power: ▁▁
+price: █▁
+done 
