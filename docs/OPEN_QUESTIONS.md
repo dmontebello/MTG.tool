@@ -106,3 +106,5 @@ Formato: `- [ ] (doc §) domanda — stato / decisione`.
 
 - [x] (T02, prerequisito prima del passo 1) Il branch `feat-help-menu` va creato dopo il merge di T01. Al 2026-12-14 la PR #20 è aperta e `main` aggiornato (`3c7ece9`) non contiene T01 né `docs/guida-utente.md`. Riprendere T02 dopo il merge. **Risolto 2026-12-14**: T01 è stato mergiato e T02 completato (`d19976a`).
 - [ ] (T04, intestazione) Il task dice di partire da `main` "DOPO il merge di T03": il 2026-12-14 T03 (release 0.2.1) non è ancora mergiato (`pyproject.toml` è 0.2.0, nessun tag) e il branch `fix-deck-size-100` è partito da `main` (`d19976a`, con T01 e T02) su indicazione esplicita dell'utente. T04 non tocca versione, `uv.lock` né `packaging/`, quindi non ci sono sovrapposizioni con T03; l'ordine di merge resta a chi gestisce le PR.
+
+- [x] (T07, passo 4) Risolto 2026-12-14: si invertono solo i valori dentro ogni categoria; numeri prima del testo, vuoti in fondo

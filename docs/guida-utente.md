@@ -85,6 +85,9 @@ Seleziona un mazzo nella colonna a sinistra. Le schede in alto:
 | **Suggerimenti budget** | Proposte di carte per rientrare in un budget (§7) |
 | **Prezzi** | Costo del mazzo con il tuo profilo d'acquisto |
 
+In ogni tabella: **clic** sull'intestazione di una colonna = ordina (secondo clic: al contrario);
+**tasto destro** sull'intestazione = *Rimuovi ordinamento*.
+
 ### I quattro pilastri (0–100)
 
 - **Consistency** — quanto spesso il mazzo fa ciò che deve: mani buone, terre giuste, pescate, tutor.
