@@ -1,0 +1,164 @@
+## mtgtool optimize liesa --budget-mode net --budget 0 --replace "Esper Sentinel" 
+Esper Sentinel is not in the main deck: it cannot be replaced
+## exit code 1 (Esper Sentinel is not in the deck: the most expensive card of liesa, Imperial Seal, is used instead) 
+## mtgtool optimize liesa --budget-mode net --budget 0 --replace "Imperial Seal" 
+pool: 1041 candidates
+highs: OPTIMAL in 0.1 s
+local search #1: objective 10.451 (1 swaps tried)
+Suggerimenti #8 per "liesa" (budget 690,13 €; se li applicassi tutti: spesa 
+636,99 €, risparmio 53,14 €)
+Prezzi: profilo Gioco (it, en · ≥ SP · no foil)
+               Suggerimenti (nessuno è selezionato né applicato)               
+┌──┬─────────┬┬┬┬─────────┬──────────────┬───────────────────┬───────┬────────┐
+│  │ tipo    ││││ Δ prez… │ Δ power (ba… │         Δ C/E/I/W │ Δ te… │ Δ com… │
+├──┼─────────┼┼┼┼─────────┼──────────────┼───────────────────┼───────┼────────┤
+│  │ scambio ││││ +0,23 € │ +0.00 (+0.1… │ +2.8/+1.3/+1.3/+… │    +1 │     +0 │
+│  │ uscita… ││││ -0,13 € │ +0.00 (+0.1… │ +2.6/+1.1/+0.6/+… │    +1 │     +0 │
+│  │ uscita… ││││ -0,20 € │ +0.00 (+0.1… │ +2.6/+1.2/+0.6/-… │    +1 │     +0 │
+│  │ scambio ││││ +2,79 € │ +0.00 (+0.1… │ +2.6/+0.4/+1.6/+… │    +1 │     +0 │
+│  │ scambio ││││ +0,00 € │ +0.00 (+0.1… │ +2.8/+0.5/+0.5/+… │    +1 │     +0 │
+│  │ uscita… ││││ -6,72 € │ +0.00 (+0.0… │ +2.1/+0.2/+0.6/+… │    +1 │     +0 │
+│  │ scambio ││││ -0,02 € │ +0.00 (+0.0… │ +2.0/+0.3/+0.5/+… │    +1 │     +0 │
+│  │ uscita… ││││ -7,99 € │ +0.00 (+0.0… │ +2.3/+0.6/-1.6/+… │    +1 │     +0 │
+│  │ scambio ││││ -118,9… │ +0.00 (+0.0… │ +1.8/+0.1/+0.5/+… │    +1 │     +0 │
+│  │ scambio ││││ +0,07 € │ +0.00 (+0.0… │ +0.0/+0.5/+0.0/+… │    +0 │     +1 │
+│  │ scambio ││││ +2,69 € │ +0.00 (+0.0… │ +1.3/+0.4/+1.3/-… │    +0 │     +0 │
+│  │ scambio ││││ -0,38 € │ +0.00 (+0.0… │ +1.6/+0.0/+0.5/+… │    +1 │     +0 │
+│  │ entrat… ││││ +1,32 € │ +0.00 (+0.0… │ +1.5/-0.1/-0.1/+… │    +0 │     +0 │
+│  │ uscita… ││││ -1,42 € │ +0.00 (+0.0… │ +1.6/-0.2/+0.6/+… │    +1 │     +0 │
+│  │ entrat… ││││ +1,45 € │ +0.00 (+0.0… │ -2.3/+4.2/-0.1/-… │    -1 │     +0 │
+│  │ scambio ││││ +0,14 € │ +0.00 (+0.0… │ +0.8/+0.5/+0.3/-… │    +0 │     +0 │
+│  │ scambio ││││ -0,34 € │ +0.00 (+0.0… │ +0.7/-0.0/+0.9/+… │    +0 │     +0 │
+│  │ scambio ││││ +0,28 € │ +0.00 (+0.0… │ +0.0/+0.5/+0.0/+… │    +0 │     +0 │
+│  │ scambio ││││ -11,41… │ +0.00 (+0.0… │ +0.0/+0.4/+0.9/+… │    +0 │     +0 │
+│  │ entrat… ││││ +10,19… │ +0.00 (+0.0… │ +1.1/-0.1/-0.1/-… │    +0 │     +0 │
+│  │ scambio ││││ -14,88… │ +0.00 (+0.0… │ +0.0/+0.5/+0.3/-… │    +0 │     +0 │
+│  │ entrat… ││││ +0,19 € │ +0.00 (+0.0… │ -0.0/-0.1/+1.0/-… │    +0 │     +0 │
+│  │ entrat… ││││ +4,33 € │ +0.00 (+0.0… │ +0.0/+0.1/+0.1/+… │    +0 │     +0 │
+│  │ entrat… ││││ +6,08 € │ +0.00 (+0.0… │ +0.0/+0.1/+0.1/+… │    +0 │     +0 │
+│  │ entrat… ││││ +3,59 € │ +0.00 (+0.0… │ +0.0/+0.1/+0.1/+… │    +0 │     +0 │
+│  │ entrat… ││││ +4,39 € │ +0.00 (+0.0… │ +0.0/+0.1/+0.1/+… │    +0 │     +0 │
+│  │ entrat… ││││ +9,48 € │ +0.00 (+0.0… │ +0.0/+0.1/+0.1/+… │    +0 │     +0 │
+│  │ entrat… ││││ +0,11 € │ +0.00 (+0.0… │ +0.0/-0.0/+0.1/+… │    +0 │     +0 │
+│  │ entrat… ││││ +6,90 € │ +0.00 (+0.0… │ +0.0/-0.0/+0.1/+… │    +0 │     +0 │
+│  │ base *  ││││ -0,70 € │ +0.00 (+0.0… │ +0.0/+0.0/+0.0/+… │    +0 │     +0 │
+│  │ scambio ││││ -0,51 € │ +0.00 (-0.0… │ -0.2/-0.2/-0.2/+… │    +0 │     +0 │
+│  │ scambio ││││ -0,24 € │ +0.00 (-0.0… │ -0.2/-0.3/-0.3/+… │    +0 │     +0 │
+│  │ base *  ││││ -0,80 € │ +0.00 (-0.0… │ -0.4/-0.8/-0.5/-… │    +0 │     +0 │
+│  │ entrat… ││││ +18,20… │ +0.00 (-0.0… │ -1.6/+0.0/-0.6/-… │    -1 │     +0 │
+│  │ entrat… ││││ +17,27… │ +0.00 (-0.0… │ -2.4/-0.2/-0.6/+… │    -1 │     +0 │
+│  │ entrat… ││││ +3,56 € │ +0.00 (-0.0… │ -2.4/-0.2/-0.6/+… │    -1 │     +0 │
+│  │ entrat… ││││ +1,44 € │ +0.00 (-0.0… │ -2.4/-0.2/-0.6/+… │    -1 │     +0 │
+│  │ entrat… ││││ +3,73 € │ +0.00 (-0.0… │ -2.4/-0.2/-0.6/+… │    -1 │     +0 │
+│  │ entrat… ││││ +0,50 € │ +0.00 (-0.0… │ -2.0/-0.9/-0.6/+… │    -1 │     +0 │
+│  │ entrat… ││││ +0,91 € │ +0.00 (-0.1… │ -2.1/-1.0/-0.6/+… │    -1 │     +0 │
+│  │ entrat… ││││ +3,59 € │ +0.00 (-0.1… │ -2.6/-0.4/-0.6/-… │    -1 │     +0 │
+│  │ entrat… ││││ +8,14 € │ +0.00 (-0.1… │ -2.6/-0.7/-0.6/+… │    -1 │     +0 │
+└──┴─────────┴┴┴┴─────────┴──────────────┴───────────────────┴───────┴────────┘
+Ogni Δ vale per il suggerimento applicato DA SOLO alla versione di partenza (* 
+= valutato con una base che tiene il mazzo a 99 carte). Scegli con `deck edit 
+NAME --suggestions ID --pick N,N --preview`.
+Vincoli rilassati: nessuno
+Combo mantenute: Exquisite Blood + Sanguine Bond; Exquisite Blood + Vito, Thorn
+of the Dusk Rose; Ashnod's Altar + Mikaeus, the Unhallowed; Mikaeus, the 
+Unhallowed + Phyrexian Altar; Carrion Feeder + Mikaeus, the Unhallowed; 
+Mikaeus, the Unhallowed + Viscera Seer; Karmic Guide + Reveillark + Viscera 
+Seer; Ashnod's Altar + Karmic Guide + Reveillark; Karmic Guide + Phyrexian 
+Altar + Reveillark; Carrion Feeder + Karmic Guide + Reveillark
+solver highs 0.1 s · ricerca locale 0.9 s (2 iterazioni, obiettivo 10.21 → 
+10.45) · max cambi 20
+Se li applicassi tutti (informativo, simulato): liesa v2
+- 1 Mirkwood Bats
+- 1 Syr Konrad, the Grim
+- 1 Imperial Seal
+- 1 Sheoldred's Edict
+- 1 Wrath of God
+- 1 Flawless Maneuver
+- 8 Swamp
+- 1 Lyra Dawnbringer
+- 1 Read the Bones
+- 1 Teysa Karlov
+- 1 Skullclamp
+- 1 Dictate of Erebos
+- 1 Martyr's Bond
+- 1 Night's Whisper
+- 1 Thought Vessel
+- 1 Reanimate
+- 1 Pitiless Plunderer
+- 1 Butcher of Malakir
+- 1 Sun Titan
+- 1 Unburial Rites
+- 1 Damnation
++ 1 Sword of Light and Shadow
++ 1 Soul's Attendant
++ 1 Lazotep Quarry
++ 1 Eye of Ugin
++ 1 Brightclimb Pathway // Grimclimb Pathway
++ 1 Resplendent Angel
++ 1 Dark Ritual
++ 1 Authority of the Consuls
++ 1 Blind Obedience
++ 1 Tarnished Citadel
++ 1 Stardew Valley
++ 1 The Great Mound
++ 1 Sanctum of Ugin
++ 1 Rainbow Vale
++ 1 Witch of the Moors
++ 1 The Gold Saucer
++ 1 Fountainport
++ 1 Exemplar of Light
++ 1 Kaya's Guile
++ 1 Damn
++ 1 Well of Lost Dreams
++ 1 Fumigate
++ 1 Endless Sands
++ 1 Suture Priest
++ 1 Shineshadow Snarl
++ 1 HELIOS One
++ 1 Forbidden Orchard
++ 1 Black Market Connections
++ 1 Bloodchief Ascension
++ 1 Vault of Champions
++ 1 Liesa, Forgotten Archangel
++ 1 Vizkopa Guildmage
++ 1 City of Brass
++ 1 Soul Warden
++ 1 Generous Gift
+~ Plains: 8 → 1
+Power 7.0 → 7.1 = (+0.1)
+  Consistency   61.7 →  71.6 ↑ (+10.0)
+  Efficiency    55.8 →  63.9 ↑ (+8.1)
+  Interaction   50.0 →  54.4 ↑ (+4.4)
+  Win           58.6 →  64.0 ↑ (+5.4)
+  vs v2 (same seed and shuffles):
+    keep7_rate           0.596 → 0.635 ↑ +0.039
+    avg_mulligans        0.561 → 0.500 ↓ -0.061
+    p_land_drops_t4      0.759 → 0.759 ↓ -0.000
+    mana_spent_ratio     0.909 → 0.897 ↓ -0.012
+    commander_mean_turn  4.923 → 5.081 ↑ +0.159
+    screw_rate           0.041 → 0.035 ↓ -0.006
+    flood_rate           0.008 → 0.019 ↑ +0.011
+    cards_cast_by_t6     6.682 → 6.750 ↑ +0.068
+    p_key_t4             0.811 → 0.803 ↓ -0.008
+    p_combo_t4           0.193 → 0.164 ↓ -0.029
+    p_key_t6             0.889 → 0.883 ↓ -0.007
+    p_combo_t6           0.265 → 0.231 ↓ -0.034
+    p_key_t8             0.938 → 0.942 ↑ +0.004
+    p_combo_t8           0.349 → 0.315 ↓ -0.034
+                   metric deltas                   
+┌──────────────────┬────────┬────────┬────────┬───┐
+│ metric           │     v2 │  tutti │  delta │   │
+├──────────────────┼────────┼────────┼────────┼───┤
+│ avg_mv           │   3.26 │   2.95 │  -0.31 │ ↓ │
+│ land_count       │  34.00 │  35.00 │  +1.00 │ ↑ │
+│ castability_mean │   0.70 │   0.73 │  +0.04 │ ↑ │
+│ ramp_eff         │   9.27 │   9.13 │  -0.14 │ ↓ │
+│ tutor_count      │   5.00 │   6.00 │  +1.00 │ ↑ │
+│ removal_eff      │   9.52 │   9.25 │  -0.27 │ ↓ │
+│ board_wipe_eff   │   4.40 │   4.30 │  -0.10 │ ↓ │
+│ counter_eff      │   0.00 │   0.00 │  +0.00 │ = │
+│ instant_ratio    │   0.50 │   0.44 │  -0.06 │ ↓ │
+│ price_eur        │ 690.13 │ 636.99 │ -53.14 │ ↓ │
+└──────────────────┴────────┴────────┴────────┴───┘
+## exit code 0 
+done 
