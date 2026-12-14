@@ -43,6 +43,15 @@ def open_window(qtbot: QtBot) -> tuple[MainWindow, list[str]]:
     return window, errors
 
 
+def test_help_has_no_menu_bar_and_f1_stays(qtbot: QtBot, desktop_deck: Path) -> None:
+    window, errors = open_window(qtbot)
+    assert window.menuBar().actions() == []  # the "Aiuto" menu bar is gone
+    assert "F1" in [a.shortcut().toString() for a in window.actions()]
+    assert not errors
+    qtbot.waitUntil(lambda: not window.jobs.active, timeout=20000)
+    window.close()
+
+
 def test_open_every_area_and_live_cli_equivalence(qtbot: QtBot, desktop_deck: Path) -> None:
     # Test execution occurs after pytest startup. compute.run uses an explicit spawn context
     # and its child target is a module-level function; collection has no process side effects.

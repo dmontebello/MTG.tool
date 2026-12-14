@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QButtonGroup, QFrame, QHBoxLayout, QLabel, QPushButton
+from PySide6.QtWidgets import QButtonGroup, QFrame, QHBoxLayout, QLabel, QMenu, QPushButton
 
 from mtgtool.gui.theme import tones
 
@@ -22,6 +22,7 @@ class TopBar(QFrame):
         update_data: Callable[[], object],
         settings: Callable[[], object],
         guide: Callable[[], object],
+        about: Callable[[], object],
     ) -> None:
         super().__init__()
         self.setObjectName("topbar")
@@ -53,12 +54,18 @@ class TopBar(QFrame):
             ("Importa da Moxfield", import_deck),
             ("Aggiorna dati", None),
             ("Impostazioni", settings),
-            ("? Aiuto", guide),
         ):
             if handler is None:
                 box.addWidget(self.update_button)
             else:
                 box.addWidget(self.action(text, handler))
+        self.help_button = QPushButton("? Aiuto")  # the only Aiuto: the F1 shortcut is the window's
+        self.help_button.setObjectName("bar")
+        self.help_menu = QMenu(self.help_button)
+        self.help_menu.addAction("Guida utente (F1)").triggered.connect(lambda: guide())
+        self.help_menu.addAction("Informazioni su MTGtool").triggered.connect(lambda: about())
+        self.help_button.setMenu(self.help_menu)
+        box.addWidget(self.help_button)
         self.restyle()
 
     @staticmethod
