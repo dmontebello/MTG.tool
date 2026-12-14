@@ -1,6 +1,8 @@
 # T07 — Ordinamento delle tabelle: clic sull'intestazione, tasto destro "Rimuovi ordinamento"
 
-> Codice già provato dall'architetto su `main` (con T01–T05): pytest, mypy e ruff puliti.
+> Codice già provato dall'architetto su `main` (con T01–T06): pytest, mypy e ruff puliti.
+> Rev. 2026-12-14: corretto l'ordine decrescente (segnalato da Codex in OPEN_QUESTIONS): si invertono
+> solo i valori dentro ogni categoria; numeri sempre prima del testo, vuoti sempre in fondo.
 
 Branch: `feat-table-sort` (da `main` aggiornato). PR: "T07: ordinamento tabelle".
 Vale per tutte le tabelle costruite con `Table` di `gui/widgets.py` (quasi tutte). La tabella dei
@@ -24,10 +26,13 @@ In `__init__`, dopo `self.rows: list[Sequence[Any]] = []` aggiungi:
         self.original: list[Sequence[Any]] = []
 ```
 
-## Passo 3 — funzione `sort_key`
+## Passo 3 — tipo `SortKey` e funzione `sort_key`
 Subito PRIMA di `class Table(QTableView):` aggiungi:
 ```python
-def sort_key(value: Any) -> tuple[int, float, str]:
+SortKey = tuple[int, float, str]
+
+
+def sort_key(value: Any) -> SortKey:
     """Numbers (also "1,234.50 €", "56%", "+0.8") before text; empty values last."""
     if value is None or value == "" or value == "—":
         return (2, 0.0, "")
@@ -75,9 +80,17 @@ alla riga PRIMA di `    def selected(self)` con:
     def apply_sort(self, column: int, descending: bool) -> None:
         self.sorted_column, self.descending = column, descending
         self.records.beginResetModel()
-        self.records.rows = sorted(
-            self.records.original, key=lambda r: sort_key(r[column]), reverse=descending
-        )
+        groups: dict[int, list[tuple[SortKey, Sequence[Any]]]] = {0: [], 1: [], 2: []}
+        for record in self.records.original:
+            key = sort_key(record[column])
+            groups[key[0]].append((key, record))
+        ordered: list[Sequence[Any]] = []
+        for category in (0, 1, 2):  # numbers, then text, then empty: only values flip order
+            items = sorted(
+                groups[category], key=lambda kr: kr[0], reverse=descending and category != 2
+            )
+            ordered.extend(record for _, record in items)
+        self.records.rows = ordered
         self.records.endResetModel()
         order = Qt.SortOrder.DescendingOrder if descending else Qt.SortOrder.AscendingOrder
         self.horizontalHeader().setSortIndicatorShown(True)
@@ -130,6 +143,16 @@ def test_click_sorts_and_clear_restores(qtbot: QtBot) -> None:
     table.sort_by(0)
     table.clear_sort()
     assert table.sorted_column == -1
+
+
+def test_descending_keeps_numbers_first_and_empty_last(qtbot: QtBot) -> None:
+    table = Table("Valore")
+    qtbot.addWidget(table)
+    table.fill([(1,), ("abc",), ("—",), (2,), ("Zeta",)])
+    table.sort_by(0)
+    assert [r[0] for r in table.records.rows] == [1, 2, "abc", "Zeta", "—"]
+    table.sort_by(0)
+    assert [r[0] for r in table.records.rows] == [2, 1, "Zeta", "abc", "—"]
 ```
 
 ## Passo 6 — Documentazione
