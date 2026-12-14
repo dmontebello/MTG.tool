@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QProgressBar, QPushBu
 
 from mtgtool.gui.charts import Chart
 from mtgtool.gui.theme import delta_color, delta_text
+from mtgtool.gui.widgets import euro
 from mtgtool.services import stats
 
 PILLARS = ("Consistency", "Efficiency", "Interaction", "Win")
@@ -29,10 +30,9 @@ def comma(value: float, digits: int = 1) -> str:
     return f"{value:.{digits}f}".replace(".", ",")
 
 
-def euro(cents: int) -> str:
-    """ "1.234,50 €" (Italian separators)."""
-    text = f"{cents / 100:,.2f}".replace(",", "\0").replace(".", ",").replace("\0", ".")
-    return f"{text} €"
+def profile_text(label: str) -> str:
+    """ "Profilo: Gioco (it, en · ≥ SP · no foil)": the label starts with "profilo " already."""
+    return f"Profilo: {label.removeprefix('profilo ')}"
 
 
 def make_label(text: str = "", name: str = "") -> QLabel:
@@ -173,7 +173,7 @@ class StatusPanel(QFrame):
                 word = "Minimo" if driver["kind"] == "floor" else "Tetto"
                 limits.append(f"{word} {driver['value']:g}: {driver['label_it']}.")
         self.reason.setText(" ".join(limits))
-        self.profile.setText(f"Profilo: {report.profile_label}")
+        self.profile.setText(profile_text(report.profile_label))
         missing = list(payload["price_missing"])
         self.missing.setText(f"{len(missing)} carte senza prezzo" if missing else "")
         hist = report.analysis.report.base.curve.histogram

@@ -29,6 +29,7 @@ from mtgtool.gui.analysis_area import AnalysisArea
 from mtgtool.gui.deck_area import DeckArea
 from mtgtool.gui.dialogs import DeleteDeckDialog, FirstRun, ImportDialog, Settings
 from mtgtool.gui.help import GuideDialog, about_text
+from mtgtool.gui.labels import it_error
 from mtgtool.gui.library_tree import LibraryTree
 from mtgtool.gui.status_panel import StatusPanel
 from mtgtool.gui.suggestions_area import SuggestionsArea
@@ -65,6 +66,7 @@ class MainWindow(QMainWindow):
             lambda: self.sync_data(sync.SyncRequest(all=True)),
             self.settings,
             self.show_guide,
+            self.show_about,
         )
         self.topbar.area_selected.connect(self.set_area)
         outer.addWidget(self.topbar)
@@ -116,17 +118,12 @@ class MainWindow(QMainWindow):
             ("Ctrl+2", "Analisi", lambda: self.set_area(1)),
             ("Ctrl+3", "Suggerimenti", lambda: self.set_area(2)),
             ("F5", "Ricalcola", self.reload),
+            ("F1", "Guida utente", self.show_guide),
         ):
             a = QAction(title, self)
             a.setShortcut(shortcut)
             a.triggered.connect(lambda checked=False, func=action: func())
             self.addAction(a)
-        help_menu = self.menuBar().addMenu("Aiuto")
-        guide = help_menu.addAction("Guida utente")
-        guide.setShortcut("F1")
-        guide.triggered.connect(lambda checked=False: self.show_guide())
-        about = help_menu.addAction("Informazioni su MTGtool")
-        about.triggered.connect(lambda checked=False: self.show_about())
         self.last_tick = perf_counter()
         self.heartbeat = QTimer(self)
         self.heartbeat.setTimerType(Qt.TimerType.PreciseTimer)
@@ -472,7 +469,7 @@ class MainWindow(QMainWindow):
             self.close()
 
     def error(self, msg: str) -> None:
-        box = QMessageBox(QMessageBox.Icon.Warning, "MTGtool", msg, parent=self)
+        box = QMessageBox(QMessageBox.Icon.Warning, "MTGtool", it_error(msg), parent=self)
         box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         box.open()
 

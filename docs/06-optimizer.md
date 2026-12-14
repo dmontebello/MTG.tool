@@ -202,6 +202,11 @@ Intestazione della tabella: "Esce / Entra (abbinamento indicativo)". La proposta
 L'esito del solver + ricerca locale (insieme S*) si scompone in **suggerimenti numerati** 1..n:
 - **scambio** `esce X → entra Y` per ogni coppia dell'abbinamento indicativo di §6 (ruolo condiviso ≥ 0.5);
 - **uscita** singola e **entrata** singola per le carte rimaste fuori dalle coppie;
+  *Rev. S05 (2026-12-15):* prima di lasciarle singole, uscite ed entrate rimaste si abbinano in tre
+  passaggi: (a) ruolo condiviso con intensità ≥ 0.2 in entrambe, (b) stesso gruppo di tipo
+  (Creature/Terre/… come `services/decklist.group_cards`), (c) le restanti per valore (uscita a valore
+  più basso con entrata a valore più alto). Lo scambio di questi passaggi ha il motivo con prefisso
+  «abbinamento indicativo:». Restano singoli solo gli esuberi se uscite ed entrate sono in numero diverso;
 - **base**: `−k Plains` / `+k Swamp` come suggerimenti a sé.
 Per ognuno: motivo (§6), Δ prezzo, e **Δ se applicato DA SOLO a V0** su power, pilastri, terre,
 castabilità, combo (calcolo deterministico senza simulazione, come `deck marginal`, doc 04 §13). Per i

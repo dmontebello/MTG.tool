@@ -133,6 +133,9 @@ def area_style() -> str:
     QFrame#cell {{ background: {t.background}; border-radius: 8px; }}
     QFrame#pendingbar {{ background: {t.raised}; border-top: 1px solid {t.border}; }}
     QLabel#h1 {{ font-size: 20px; font-weight: 700; }}
+    QTableView::indicator {{ width: 14px; height: 14px; border: 1px solid #9AA3AE;
+        border-radius: 3px; background: transparent; }}
+    QTableView::indicator:checked {{ background: {t.accent}; border-color: {t.accent}; }}
     """
 
 

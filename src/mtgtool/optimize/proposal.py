@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from mtgtool.domain.models import DeckCard, DeckEntry
+from mtgtool.services.decklist import type_group
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,6 +29,8 @@ class Change:
 PAIR_MIN_INTENSITY = (
     0.5  # docs/06 §6: a pair needs a shared role at least this strong in BOTH cards
 )
+LOOSE_PAIR_INTENSITY = 0.2  # docs/06 §6bis (Rev. S05): second pass, a weaker shared role
+LOOSE_PREFIX = "abbinamento indicativo: "
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,6 +50,16 @@ def _shared_role(out: DeckEntry, entering: DeckEntry) -> tuple[str, float] | Non
     """Shared role with the best weakest-side intensity, if ≥ ``PAIR_MIN_INTENSITY`` on both."""
     a, b = _roles(out), _roles(entering)
     common = [(min(a[r], b[r]), r) for r in a if r in b and min(a[r], b[r]) >= PAIR_MIN_INTENSITY]
+    if not common:
+        return None
+    score, role = max(common)
+    return role, score
+
+
+def _loose_role(out: DeckEntry, entering: DeckEntry) -> tuple[str, float] | None:
+    """Like ``_shared_role`` with the lower threshold of the second pass."""
+    a, b = _roles(out), _roles(entering)
+    common = [(min(a[r], b[r]), r) for r in a if r in b and min(a[r], b[r]) >= LOOSE_PAIR_INTENSITY]
     if not common:
         return None
     score, role = max(common)
@@ -100,7 +113,8 @@ def pair_changes(
 
     The solver picks a SET of cards, not 1:1 swaps: a pair is shown only when both cards share a
     role with intensity ≥ ``PAIR_MIN_INTENSITY`` (greedy by intensity, then price gap). Every other
-    card keeps its own reason (``out_reason`` / ``in_reason``).
+    card keeps its own reason (``out_reason`` / ``in_reason``), unless the second pass of Rev. S05
+    pairs it (weaker shared role, same type group, then by value: "abbinamento indicativo").
     """
     ctx = ctx or ReasonContext()
 
@@ -119,14 +133,60 @@ def pair_changes(
     paired: list[tuple[int, int, str]] = []
     used_out: set[int] = set()
     used_in: set[int] = set()
-    for _score, _gap, _a, _b, oi, ii, role in sorted(candidates):
-        if oi in used_out or ii in used_in:
-            continue
+
+    def take(oi: int, ii: int, label: str) -> None:
         used_out.add(oi)
         used_in.add(ii)
-        paired.append((oi, ii, role))
+        paired.append((oi, ii, label))
+
+    for _score, _gap, _a, _b, oi, ii, role in sorted(candidates):
+        if oi not in used_out and ii not in used_in:
+            take(oi, ii, f"{role.lower()}: stesso ruolo")
+    # Rev. S05 (docs/06 §6bis): the cards left over are paired anyway, in three more passes, so the
+    # user does not have to match leaving and entering cards by hand. A swap of these passes is
+    # marked "abbinamento indicativo". Only a difference in the NUMBER of cards leaves singles.
+    loose: list[tuple[float, int, str, str, int, int, str]] = []
+    for oi, (out, out_qty) in enumerate(removed):
+        for ii, (entering, in_qty) in enumerate(added):
+            if oi in used_out or ii in used_in:
+                continue
+            shared = _loose_role(out, entering)
+            if shared:
+                gap = abs(cents(entering) * in_qty - cents(out) * out_qty)
+                loose.append(
+                    (-shared[1], gap, out.card.name, entering.card.name, oi, ii, shared[0])
+                )
+    for _score, _gap, _a, _b, oi, ii, role in sorted(loose):
+        if oi not in used_out and ii not in used_in:
+            take(oi, ii, f"{LOOSE_PREFIX}{role.lower()}")
+
+    def value(entry: DeckEntry) -> float:
+        return ctx.values.get(entry.card.oracle_id, 0.0)
+
+    def free(used: set[int], count: int) -> list[int]:
+        return [i for i in range(count) if i not in used]
+
+    outs = sorted(
+        free(used_out, len(removed)), key=lambda i: (value(removed[i][0]), removed[i][0].card.name)
+    )
+    for oi in outs:  # same type group: lowest-value exit with the highest-value entry
+        group = type_group(removed[oi][0].card)[0]
+        match = sorted(
+            (ii for ii in free(used_in, len(added)) if type_group(added[ii][0].card)[0] == group),
+            key=lambda ii: (-value(added[ii][0]), added[ii][0].card.name),
+        )
+        if match:
+            take(oi, match[0], f"{LOOSE_PREFIX}stesso tipo ({type_group(removed[oi][0].card)[1]})")
+    rest_out = sorted(
+        free(used_out, len(removed)), key=lambda i: (value(removed[i][0]), removed[i][0].card.name)
+    )
+    rest_in = sorted(
+        free(used_in, len(added)), key=lambda i: (-value(added[i][0]), added[i][0].card.name)
+    )
+    for oi, ii in zip(rest_out, rest_in, strict=False):
+        take(oi, ii, f"{LOOSE_PREFIX}valore")
     rows: list[Change] = []
-    for oi, ii, role in sorted(paired, key=lambda p: (-cents(removed[p[0]][0]), p[0])):
+    for oi, ii, label in sorted(paired, key=lambda p: (-cents(removed[p[0]][0]), p[0])):
         (out, out_qty), (entering, in_qty) = removed[oi], added[ii]
         diff = cents(entering) * in_qty - cents(out) * out_qty
         rows.append(
@@ -137,7 +197,7 @@ def pair_changes(
                 entering.card.name,
                 in_qty,
                 cents(entering),
-                f"{role.lower()}: stesso ruolo, {_eur(diff)}",
+                f"{label}, {_eur(diff)}",
             )
         )
     lone_out = sorted(

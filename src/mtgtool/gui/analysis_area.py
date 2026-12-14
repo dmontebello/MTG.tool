@@ -28,9 +28,10 @@ from mtgtool.gui.analysis import DeckPage, Mana, Overview
 from mtgtool.gui.charts import Chart
 from mtgtool.gui.market import Combos
 from mtgtool.gui.simulation import Drain, Simulation
-from mtgtool.gui.status_panel import PILLARS, comma, euro, make_label, span
+from mtgtool.gui.status_panel import PILLARS, comma, make_label, span
 from mtgtool.gui.theme import delta_color, delta_text
 from mtgtool.gui.versions import Versions
+from mtgtool.gui.widgets import euro
 from mtgtool.services import history, live, stats
 
 if TYPE_CHECKING:

@@ -29,7 +29,7 @@ from PySide6.QtWidgets import (
 from mtgtool.domain.models import DeckEntry
 from mtgtool.gui.analysis import open_detail
 from mtgtool.gui.deck_list import VALUE, CardRow, DeckTree, GroupRows
-from mtgtool.gui.labels import ROLE_LABELS, role_label
+from mtgtool.gui.labels import ROLE_LABELS, it_error, role_label
 from mtgtool.gui.status_panel import make_label, panel_delta
 from mtgtool.gui.versions import DeltaTable
 from mtgtool.gui.widgets import Table, eur
@@ -449,7 +449,9 @@ class DeckArea(QWidget):
         if gen != self.generation:
             return
         self.plan = plan
-        self.notice.setText(" · ".join((*plan.problems, *plan.errors, *plan.warnings)))
+        self.notice.setText(
+            " · ".join(it_error(m) for m in (*plan.problems, *plan.errors, *plan.warnings))
+        )
         if plan.comparison:
             self.delta_dialog.table.comparison(plan.comparison)
         self.show_delta()

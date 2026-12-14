@@ -40,8 +40,15 @@ def spin(lo: int, hi: int, value: int) -> QSpinBox:
     return s
 
 
+def euro(cents: int) -> str:
+    """ "1.234,50 €" (Italian separators): the one price format of the whole interface."""
+    text = f"{cents / 100:,.2f}".replace(",", "\0").replace(".", ",").replace("\0", ".")
+    return f"{text} €"
+
+
 def eur(cents: int | None) -> str:
-    return "—" if cents is None else f"{cents / 100:,.2f} €"
+    """Like :func:`euro`, with "—" for a missing price."""
+    return "—" if cents is None else euro(cents)
 
 
 class Rows(QAbstractTableModel):

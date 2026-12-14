@@ -65,3 +65,12 @@ def test_edhrec_ideas_are_legal_new_cards_in_the_colours(liesa: Session) -> None
 def test_version_stats_of_a_saved_version(liesa: Session) -> None:
     payload = history.version_stats(liesa, "liesa", 1)
     assert {"power", "pillars", "lands", "combos", "price_total_cents"} <= set(payload)
+
+
+def test_profile_text_does_not_repeat_the_word() -> None:
+    from mtgtool.gui.status_panel import profile_text
+
+    assert (
+        profile_text("profilo Gioco (it, en · ≥ SP · no foil)")
+        == "Profilo: Gioco (it, en · ≥ SP · no foil)"
+    )

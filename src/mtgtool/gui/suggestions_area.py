@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QFrame,
     QGroupBox,
     QHBoxLayout,
+    QHeaderView,
     QLabel,
     QLineEdit,
     QPushButton,
@@ -33,9 +34,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from mtgtool.gui.status_panel import PILLARS, PanelDelta, euro, make_label, panel_delta
+from mtgtool.gui.labels import it_error
+from mtgtool.gui.status_panel import PILLARS, PanelDelta, make_label, panel_delta
 from mtgtool.gui.theme import delta_text, tones
-from mtgtool.gui.widgets import eur
+from mtgtool.gui.widgets import eur, euro
 from mtgtool.optimize.suggestions import Suggestion
 from mtgtool.services import compute, decks, optimize
 from mtgtool.services.progress import CancelToken, ProgressFn
@@ -55,6 +57,9 @@ SUGGESTION_COLUMNS = (
     "Δ power",
     "Δ pilastro",
 )
+REASON_COLUMN = 5
+NAME_COLUMNS = (3, 4)
+NAME_MAX_WIDTH = 130
 KIND_LABELS = {"swap": "Scambio", "out": "Uscita", "in": "Entrata", "basic": "Base"}
 PILLAR_LETTERS = {"Consistency": "C", "Efficiency": "E", "Interaction": "I", "Win": "W"}
 PICK_DELAY_MS = 300  # recalculation of the chosen suggestions after the last choice (doc 11 §5.9)
@@ -100,8 +105,20 @@ class SuggestionTable(QTableWidget):
         self.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.setSortingEnabled(True)
-        for column, width in enumerate((28, 32, 70, 140, 140, 150, 80, 70)):
-            self.setColumnWidth(column, width)
+        # "Perché" takes the room that is left; the other columns fit their content, so the table
+        # never needs a horizontal scroll bar (the full text is in the tooltip).
+        header = self.horizontalHeader()
+        header.setStretchLastSection(False)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        for column in range(len(SUGGESTION_COLUMNS)):
+            if column == REASON_COLUMN:
+                mode = QHeaderView.ResizeMode.Stretch
+            elif column in NAME_COLUMNS:  # fits its content up to a cap, so "Perché" keeps room
+                mode = QHeaderView.ResizeMode.Interactive
+            else:
+                mode = QHeaderView.ResizeMode.ResizeToContents
+            header.setSectionResizeMode(column, mode)
+        self.setTextElideMode(Qt.TextElideMode.ElideRight)
         self.itemChanged.connect(self.changed)
 
     def changed(self, item: QTableWidgetItem) -> None:
@@ -124,10 +141,12 @@ class SuggestionTable(QTableWidget):
             leaving = QTableWidgetItem(
                 (f"{s.out_qty} × " if s.out_qty > 1 else "") + s.out_name if s.out_name else "—"
             )
+            leaving.setToolTip(leaving.text())
             leaving.setForeground(QColor(t.worse))
             entering = QTableWidgetItem(
                 (f"{s.in_qty} × " if s.in_qty > 1 else "") + s.in_name if s.in_name else "—"
             )
+            entering.setToolTip(entering.text())
             entering.setForeground(QColor(t.better))
             reason = QTableWidgetItem(s.reason + (" (con base)" if s.with_base else ""))
             reason.setForeground(QColor(t.muted))
@@ -160,6 +179,8 @@ class SuggestionTable(QTableWidget):
                     )
                 self.setItem(r, c, item)
         self.setSortingEnabled(True)
+        for column in NAME_COLUMNS:
+            self.setColumnWidth(column, min(self.sizeHintForColumn(column) + 12, NAME_MAX_WIDTH))
         self.blockSignals(False)
         self.picked.emit()
 
@@ -430,9 +451,14 @@ class SuggestionsArea(QWidget):
         self.shown = shown
         self.table.fill(shown.suggestions)
         self.title.setText(f"Suggerimenti per {self.main_window.name} · da v{shown.base_version}")
-        changes = sum(max(s.out_qty, s.in_qty) for s in shown.suggestions)
+        real = [s for s in shown.suggestions if s.kind != "basic"]
+        taken = sum(s.out_qty for s in real)  # cards of V0 taken out: the changes of doc 06 (4)
+        added = sum(s.in_qty for s in real)
         allowed = f" su {self.limit} consentiti" if self.limit else ""
-        self.counts.setText(f"{len(shown.suggestions)} suggerimenti · {changes} cambi{allowed}")
+        self.counts.setText(
+            f"{len(shown.suggestions)} suggerimenti · {taken} cambi{allowed} "
+            f"({taken} tolte, {added} aggiunte)"
+        )
         pillars = ", ".join(f"{PILLAR_LETTERS[p]} {v:.0f}" for p, v in shown.pillars.items())
         self.all_applied.setText(
             f"Se li applicassi tutti (solo informativo): spesa {euro(shown.spent_cents)} su "
@@ -532,10 +558,12 @@ class SuggestionsArea(QWidget):
         wrong = [e for e in plan.errors if e.startswith("deck has ")]
         if wrong:
             text += (
-                f" — ATTENZIONE: {wrong[0]}. Nel Mazzo aggiungi o togli carte fino ad averne "
-                "esattamente 100 prima di salvare."
+                f" — ATTENZIONE: {it_error(wrong[0])}. Nel Mazzo aggiungi o togli carte "
+                "fino ad averne esattamente 100 prima di salvare."
             )
-        text += "".join(f"\n{m}" for m in (*plan.problems, *plan.errors) if m not in wrong)
+        text += "".join(
+            f"\n{it_error(m)}" for m in (*plan.problems, *plan.errors) if m not in wrong
+        )
         self.chosen_detail.setText(text)
         self.last_delta = (
             panel_delta(plan.comparison.old_stats, plan.comparison.new_stats)
