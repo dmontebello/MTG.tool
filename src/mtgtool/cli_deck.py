@@ -603,6 +603,33 @@ def unarchive_cmd(name: NAME, db: DbOption = None) -> None:
     out.print(f"deck [bold]{escape(name)}[/bold] back in the list")
 
 
+@deck_app.command("rename")
+@handled
+def rename_cmd(
+    old: Annotated[str, typer.Argument(help="Current name of the deck.")],
+    new: Annotated[str, typer.Argument(help="New name of the deck.")],
+    db: DbOption = None,
+) -> None:
+    """Give a deck another name (versions and statistics follow it)."""
+    session = open_cli_session(db, create=False)
+    desktop_service.rename_deck(session, old, new)
+    out.print(f"deck [bold]{escape(old)}[/bold] is now [bold]{escape(new.strip())}[/bold]")
+
+
+@deck_app.command("note")
+@handled
+def note_cmd(
+    name: NAME,
+    version: Annotated[int, typer.Argument(help="Version number.")],
+    text: Annotated[str, typer.Argument(help="New note of the version (not empty).")],
+    db: DbOption = None,
+) -> None:
+    """Change the note of a saved version; its cards do not change."""
+    session = open_cli_session(db, create=False)
+    desktop_service.set_version_note(session, name, version, text)
+    out.print(f"deck [bold]{escape(name)}[/bold] v{version}: note changed")
+
+
 @deck_app.command("delete")
 @handled
 def delete_cmd(

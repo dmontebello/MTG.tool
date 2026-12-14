@@ -13,6 +13,8 @@ from threading import Lock
 import httpx
 
 from mtgtool.config import Gui, UserSettings, cache_path, data_dir, db_path, override_file
+from mtgtool.db import repo_decks
+from mtgtool.metrics.common import commander_identity
 from mtgtool.services import cards, decks, maintenance
 from mtgtool.services.errors import ServiceError
 from mtgtool.services.progress import CancelToken, ProgressFn
@@ -55,6 +57,26 @@ def worker_session(cancel: CancelToken) -> Iterator[Session]:
 
 
 @dataclass(frozen=True, slots=True)
+class VersionNode:
+    """A saved version in the library tree."""
+
+    version: int
+    created_at: str  # ISO date and time
+    note: str
+
+
+@dataclass(frozen=True, slots=True)
+class DeckNode:
+    """A deck of the library tree: its colours and its versions (newest first)."""
+
+    name: str
+    commander: str
+    colors: str  # colour identity of the commander in WUBRG order ("WB")
+    archived: bool
+    versions: tuple[VersionNode, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class Library:
     gui: Gui
     decks: list[tuple[decks.DeckSummary, str]]
@@ -65,6 +87,7 @@ class Library:
     size: int
     deck_size: int  # cards of a complete deck, commander included
     max_changes: int  # default limit of cards changed by a search for suggestions
+    tree: list[DeckNode]  # every deck, archived ones included
 
 
 def library(session: Session, progress: ProgressFn, cancel: CancelToken) -> Library:
@@ -95,7 +118,60 @@ def library(session: Session, progress: ProgressFn, cancel: CancelToken) -> Libr
         size,
         session.cfg.metrics.n_cards + 1,
         session.cfg.opt.max_changes_default,
+        library_tree(session),
     )
+
+
+def library_tree(session: Session) -> list[DeckNode]:
+    """Every deck (archived ones too, by name) with its versions, the newest first."""
+    nodes = []
+    for deck in repo_decks.list_decks(session.conn, include_archived=True):
+        versions = tuple(
+            VersionNode(v["version"], v["created_at"], v["note"])
+            for v in reversed(repo_decks.list_versions(session.conn, deck["deck_id"]))
+        )
+        latest = versions[0].version if versions else None
+        entries = decks.load_deck(session, deck["name"], latest).entries if versions else []
+        commanders = ", ".join(e.card.name for e in entries if e.board == "commander")
+        nodes.append(
+            DeckNode(
+                deck["name"],
+                commanders,
+                "".join(commander_identity(entries)),
+                bool(deck["archived"]),
+                versions,
+            )
+        )
+    return nodes
+
+
+def rename_deck(session: Session, old: str, new: str) -> None:
+    """Give a deck another name (its versions, statistics and suggestions follow it)."""
+    new = new.strip()
+    deck = decks.require_deck(session, old)
+    if not new:
+        raise ServiceError("the new name of the deck cannot be empty")
+    if new == old:
+        return
+    if repo_decks.get_deck(session.conn, new) is not None:
+        raise ServiceError(f"a deck named {new!r} already exists")
+    with session.conn:
+        session.conn.execute("UPDATE deck SET name = ? WHERE deck_id = ?", (new, deck["deck_id"]))
+
+
+def set_version_note(session: Session, name: str, version: int, note: str) -> None:
+    """Change the note of a saved version (the cards of the version stay as they are)."""
+    note = note.strip()
+    if not note:
+        raise ServiceError("the note of a version cannot be empty")
+    deck = decks.require_deck(session, name)
+    if repo_decks.get_version(session.conn, deck["deck_id"], version) is None:
+        raise ServiceError(f"deck {name!r} has no version {version}")
+    with session.conn:
+        session.conn.execute(
+            "UPDATE deck_version SET note = ? WHERE deck_id = ? AND version = ?",
+            (note, deck["deck_id"], version),
+        )
 
 
 def archive(session: Session, name: str) -> None:
