@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QResizeEvent
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QButtonGroup,
@@ -60,6 +60,7 @@ SUGGESTION_COLUMNS = (
 REASON_COLUMN = 5
 NAME_COLUMNS = (3, 4)
 NAME_MAX_WIDTH = 130
+REASON_MIN_WIDTH = 220  # "Perché" never shrinks below this: the name columns give way first
 KIND_LABELS = {"swap": "Scambio", "out": "Uscita", "in": "Entrata", "basic": "Base"}
 PILLAR_LETTERS = {"Consistency": "C", "Efficiency": "E", "Interaction": "I", "Win": "W"}
 PICK_DELAY_MS = 300  # recalculation of the chosen suggestions after the last choice (doc 11 §5.9)
@@ -89,6 +90,28 @@ def wrapped(text: str) -> QLabel:
 
 def amount(cents: int) -> str:
     return delta_text(cents / 100, 2, " €") if cents else "±0 €"
+
+
+def count_text(suggestions: Sequence[Suggestion], limit: int) -> str:
+    """The count line: the changes of doc 06 (4) leave out the basic lands, the totals do not."""
+    real = [s for s in suggestions if s.kind != "basic"]
+    basics = [s for s in suggestions if s.kind == "basic"]
+    taken = sum(s.out_qty for s in real)  # cards of V0 taken out: the changes of doc 06 (4)
+    basics_out = sum(s.out_qty for s in basics)
+    basics_in = sum(s.in_qty for s in basics)
+    added = sum(s.in_qty for s in real) + basics_in
+    allowed = f" su {limit} consentiti" if limit else ""
+    out = f"{taken + basics_out} tolte" + (f" ({basics_out} terre base)" if basics_out else "")
+    into = f"{added} aggiunte" + (f" ({basics_in} terre base)" if basics_in else "")
+    return (
+        f"{len(suggestions)} suggerimenti · {taken} cambi{allowed}, terre base escluse "
+        f"· {out}, {into}"
+    )
+
+
+def unique(names: Sequence[str]) -> list[str]:
+    """``names`` without repeats, in their order (a combo can appear once per line)."""
+    return list(dict.fromkeys(names))
 
 
 class SuggestionTable(QTableWidget):
@@ -179,10 +202,28 @@ class SuggestionTable(QTableWidget):
                     )
                 self.setItem(r, c, item)
         self.setSortingEnabled(True)
-        for column in NAME_COLUMNS:
-            self.setColumnWidth(column, min(self.sizeHintForColumn(column) + 12, NAME_MAX_WIDTH))
+        self.fit_names()
         self.blockSignals(False)
         self.picked.emit()
+
+    def fit_names(self) -> None:
+        """Name columns fit their content up to a cap, and shrink further so that "Perché"
+        keeps at least ``REASON_MIN_WIDTH`` (the full names stay in the tooltips)."""
+        wanted = {c: min(self.sizeHintForColumn(c) + 12, NAME_MAX_WIDTH) for c in NAME_COLUMNS}
+        header = self.horizontalHeader()
+        others = sum(
+            header.sectionSize(c)
+            for c in range(self.columnCount())
+            if c != REASON_COLUMN and c not in NAME_COLUMNS
+        )
+        room = self.viewport().width() - others - REASON_MIN_WIDTH
+        share = max(60, room // len(NAME_COLUMNS))
+        for column, width in wanted.items():
+            self.setColumnWidth(column, min(width, share))
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        self.fit_names()
 
     def numbers(self) -> list[int]:
         """The numbers of the suggestions the user ticked."""
@@ -468,14 +509,7 @@ class SuggestionsArea(QWidget):
         self.shown = shown
         self.table.fill(shown.suggestions)
         self.title.setText(f"Suggerimenti per {self.main_window.name} · da v{shown.base_version}")
-        real = [s for s in shown.suggestions if s.kind != "basic"]
-        taken = sum(s.out_qty for s in real)  # cards of V0 taken out: the changes of doc 06 (4)
-        added = sum(s.in_qty for s in real)
-        allowed = f" su {self.limit} consentiti" if self.limit else ""
-        self.counts.setText(
-            f"{len(shown.suggestions)} suggerimenti · {taken} cambi{allowed} "
-            f"({taken} tolte, {added} aggiunte)"
-        )
+        self.counts.setText(count_text(shown.suggestions, self.limit))
         pillars = ", ".join(f"{PILLAR_LETTERS[p]} {v:.0f}" for p, v in shown.pillars.items())
         self.all_applied.setText(
             f"Se li applicassi tutti (solo informativo): spesa {euro(shown.spent_cents)} su "
@@ -484,8 +518,8 @@ class SuggestionsArea(QWidget):
         extra = f"vincoli allentati: {', '.join(shown.relaxed) or 'nessuno'}"
         if shown.combos_kept or shown.combos_lost:
             extra += (
-                f" · combo mantenute: {', '.join(shown.combos_kept) or 'nessuna'}"
-                f" · perse: {', '.join(shown.combos_lost) or 'nessuna'}"
+                f" · combo mantenute: {', '.join(unique(shown.combos_kept)) or 'nessuna'}"
+                f" · perse: {', '.join(unique(shown.combos_lost)) or 'nessuna'}"
             )
         self.relaxed.setText(extra)
 

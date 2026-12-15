@@ -102,6 +102,8 @@ def progress_printer(stage: str, done: int, total: int, message: str) -> None:
     """``ProgressFn`` of the CLI: messages in grey on stderr, warnings in yellow."""
     if stage == "warn":
         err.print(f"[yellow]{escape(message)}[/yellow]")
+    elif stage == "classify" and 0 < done < total:
+        return  # one line at the start and one at the end, not one line per batch
     elif message:
         err.print(f"[dim]{message}[/dim]", highlight=False)
 

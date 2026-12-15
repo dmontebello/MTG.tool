@@ -466,7 +466,7 @@ class AnalysisArea(QWidget):
         self.drain_value.setText(
             f"<span style='font-size: 20px; font-weight: 600'>{comma(now or 0.0, 2)}</span>"
             + change(diff(now, old_drain), 2)
-            + " <span style='font-size: 12px'>vita persa per avversario per turno, a regime</span>"
+            + " <span style='font-size: 12px'>PV persi dal tavolo per giro, a regime</span>"
         )
         self.drain_chart.bars([f"T{t}" for t in d.drain_round], list(d.drain_round.values()))
         self.drain_sources.setText("Fonti principali: " + ", ".join(n for n, _ in d.sources[:4]))

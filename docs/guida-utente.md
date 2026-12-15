@@ -187,6 +187,7 @@ Vuoi che il mazzo costi meno, o vuoi spendere un budget nel modo migliore?
 
 1. Area **Suggerimenti** (la terza della barra): nella colonna *Cosa vuoi ottenere?* imposta
    il budget, il numero massimo di cambi e le opzioni (mantieni tema, bracket massimo, combo).
+   Le terre base non contano nel massimo dei cambi: la riga dei conteggi dice quante ne escono.
 
    **Tipo di budget** — scegli cosa significa la cifra:
    - *Costo totale del mazzo*: l'intero mazzo deve costare al massimo quella cifra
