@@ -198,6 +198,13 @@ class ProfileForm(QWidget):
         }
 
 
+def token_state(present: bool) -> str:
+    """The CardTrader token line: the token itself is never shown."""
+    if present:
+        return "Token salvato ✓ (cifrato nel Gestore credenziali di Windows)"
+    return "Nessun token salvato"
+
+
 class Settings(QDialog):
     def __init__(self, window: MainWindow) -> None:
         super().__init__(window)
@@ -232,6 +239,10 @@ class Settings(QDialog):
         ct = tab("CardTrader")
         self.token = QLineEdit()
         self.token.setEchoMode(QLineEdit.EchoMode.Password)
+        self.has_token = lib.has_token
+        self.token_state = QLabel(token_state(self.has_token))
+        self.token_state.setWordWrap(True)
+        ct.addRow("Stato", self.token_state)
         ct.addRow("Token", self.token)
         ct.addRow(button("Verifica", self.verify), button("Salva token", self.save_token))
         ct.addRow(
@@ -241,6 +252,7 @@ class Settings(QDialog):
                     "token",
                     "Rimozione token",
                     lambda s, p, c: settings.forget_secret(settings.DEFAULT_TOKEN_NAME),
+                    lambda _: self.token_saved(False),
                 ),
             )
         )
@@ -313,13 +325,29 @@ class Settings(QDialog):
 
     def save_token(self) -> None:
         value = self.token.text().strip()
-        if value:
-            self.main_window.jobs.start(
-                "token",
-                "Salvataggio token",
-                lambda s, p, c: settings.store_secret(settings.DEFAULT_TOKEN_NAME, value),
-                lambda _: self.token.clear(),
+        if not value:
+            return
+        if (
+            self.has_token
+            and QMessageBox.question(
+                self,
+                "Token CardTrader",
+                "C'è già un token salvato. Vuoi sostituirlo con quello nuovo?",
             )
+            != QMessageBox.StandardButton.Yes
+        ):
+            return
+        self.main_window.jobs.start(
+            "token",
+            "Salvataggio token",
+            lambda s, p, c: settings.store_secret(settings.DEFAULT_TOKEN_NAME, value),
+            lambda _: self.token_saved(True),
+        )
+
+    def token_saved(self, present: bool) -> None:
+        self.token.clear()
+        self.has_token = present
+        self.token_state.setText(token_state(present))
 
     def change_profile(self, name: str) -> None:
         old = self.profile
@@ -395,6 +423,7 @@ class Settings(QDialog):
 
     def saved(self, _: Any) -> None:
         self.accept()
+        self.main_window.analysis.use_sim_settings(self.games.value(), self.seed.value())
         self.main_window.reload()
 
 
@@ -516,7 +545,10 @@ class DeleteDeckDialog(QDialog):
             "QPushButton:disabled { background: #5a4a42; color: #b9aaa2; }"
         )
         for b in (self.archive_button, self.cancel_button, self.delete_button):
+            b.setAutoDefault(False)
             line.addWidget(b)
+        # Enter deletes only once the name is written (it is disabled before): it never archives
+        self.delete_button.setDefault(True)
         box.addLayout(line)
         self.check()
 

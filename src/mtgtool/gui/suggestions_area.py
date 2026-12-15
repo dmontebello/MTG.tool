@@ -92,6 +92,10 @@ def amount(cents: int) -> str:
     return delta_text(cents / 100, 2, " €") if cents else "±0 €"
 
 
+def basics_text(n: int) -> str:
+    return "1 terra base" if n == 1 else f"{n} terre base"
+
+
 def count_text(suggestions: Sequence[Suggestion], limit: int) -> str:
     """The count line: the changes of doc 06 (4) leave out the basic lands, the totals do not."""
     real = [s for s in suggestions if s.kind != "basic"]
@@ -101,8 +105,8 @@ def count_text(suggestions: Sequence[Suggestion], limit: int) -> str:
     basics_in = sum(s.in_qty for s in basics)
     added = sum(s.in_qty for s in real) + basics_in
     allowed = f" su {limit} consentiti" if limit else ""
-    out = f"{taken + basics_out} tolte" + (f" ({basics_out} terre base)" if basics_out else "")
-    into = f"{added} aggiunte" + (f" ({basics_in} terre base)" if basics_in else "")
+    out = f"{taken + basics_out} tolte" + (f" ({basics_text(basics_out)})" if basics_out else "")
+    into = f"{added} aggiunte" + (f" ({basics_text(basics_in)})" if basics_in else "")
     return (
         f"{len(suggestions)} suggerimenti · {taken} cambi{allowed}, terre base escluse "
         f"· {out}, {into}"
