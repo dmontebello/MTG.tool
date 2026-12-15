@@ -13,9 +13,11 @@ from mtgtool.domain.models import DeckEntry, Role
 from mtgtool.metrics.assemble import FullReport, compute_full_report, sim_onboard
 from mtgtool.metrics.castability import seen
 from mtgtool.metrics.drivers import DriverRule
+from mtgtool.metrics.goals import total_score, values_from_report
 from mtgtool.metrics.lands import source_weight
 from mtgtool.metrics.marginal import Marginal, marginal_values
 from mtgtool.metrics.pillars import PILLAR_NAMES
+from mtgtool.metrics.playstyles import GoalEffect
 from mtgtool.optimize.candidates import Candidate, Pool
 from mtgtool.optimize.model import (
     GC_LIMIT_BRACKET_3,
@@ -68,10 +70,22 @@ def combos_for(
     return complete, list(near.values())
 
 
-def objective(report: FullReport, changes: int, cfg: Config) -> float:
-    """``power + w_pillars × Σ pillars − w_changes × changes`` (docs/06 §5)."""
-    pillars = sum(report.pillars[p] for p in PILLAR_NAMES)
-    return report.power_exact + cfg.opt.ls_w_pillars * pillars - cfg.opt.ls_w_changes * changes
+def objective(
+    report: FullReport,
+    changes: int,
+    cfg: Config,
+    goals: GoalEffect | None = None,
+    entries: Sequence[DeckEntry] = (),
+) -> float:
+    """``power + w_pillars × Σ weight_p × pillar_p + w_goals × Σ goal scores − w_changes × changes``
+    (docs/06 §5 and §8.3). Without ``goals`` it is the plain objective of §5."""
+    weights = goals.pillar_weights if goals else {}
+    pillars = sum(weights.get(p, 1.0) * report.pillars[p] for p in PILLAR_NAMES)
+    score = report.power_exact + cfg.opt.ls_w_pillars * pillars - cfg.opt.ls_w_changes * changes
+    if goals and goals.goals:
+        values = values_from_report(report, entries, cfg)
+        score += cfg.opt.w_goals * total_score(goals.goals, values, cfg)
+    return score
 
 
 class Evaluator:
@@ -93,7 +107,9 @@ class Evaluator:
         max_changes: int | None = None,
         keep_combos: Sequence[ComboInfo] = (),
         allow_break_combo: bool = False,
+        goals: GoalEffect | None = None,
     ) -> None:
+        self.goals = goals
         self.cfg = cfg
         self.pool = pool
         self.base_entries = base_entries
@@ -168,6 +184,11 @@ class Evaluator:
             piece_prices=self.prices,
         )
 
+    def score(self, sel: Selection, report: FullReport) -> float:
+        """The local search objective of a selection (with the deck's goals, if any)."""
+        entries = self.entries(sel) if self.goals and self.goals.goals else ()
+        return objective(report, self.changes(sel), self.cfg, self.goals, entries)
+
     def combos(self, sel: Selection) -> tuple[list[ComboInfo], list[ComboInfo]]:
         return combos_for(set(sel.cards) | self.commander_ids, self.pool_complete, self.pool_near)
 
@@ -186,8 +207,7 @@ class Evaluator:
         """What the user has to buy: cards not in V0 plus basic copies beyond V0's (T05)."""
         new = sum(self.by_id[o].price_cents for o in sel.cards if o not in self.base_ids)
         extra = sum(
-            b.price_cents * max(0, sel.basics.get(b.color, 0) - b.in_base)
-            for b in self.pool.basics
+            b.price_cents * max(0, sel.basics.get(b.color, 0) - b.in_base) for b in self.pool.basics
         )
         return new + extra
 
@@ -319,7 +339,7 @@ def local_search(
     started = time.perf_counter()
     best = start
     best_report = evaluator.report(best)
-    best_score = objective(best_report, evaluator.changes(best), cfg)
+    best_score = evaluator.score(best, best_report)
     start_score = best_score
     locked = {c.oracle_id for c in evaluator.pool.candidates if c.locked}
     ranked = sorted(evaluator.pool.candidates, key=lambda c: (-c.value, c.oracle_id))
@@ -359,7 +379,7 @@ def local_search(
                 if tried > opt.ls_max_pairs:
                     break
                 report = evaluator.report(move)
-                score = objective(report, evaluator.changes(move), cfg)
+                score = evaluator.score(move, report)
                 if champion is None or score > champion[0]:
                     champion = (score, move, report)
                 if score > best_score + jump:  # first improvement

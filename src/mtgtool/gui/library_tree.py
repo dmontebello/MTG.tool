@@ -310,8 +310,7 @@ class LibraryTree(QWidget):
         menu.setObjectName("deckmenu")
         self.add(menu, "open", "Apri ultima versione", name, latest)
         self.add(menu, "rename", "Rinomina…", name, latest)
-        goals = menu.addAction("Obiettivi del mazzo…")
-        goals.setEnabled(False)  # the goals arrive with S04
+        self.add(menu, "goals", "Obiettivi del mazzo…", name, latest)
         self.add(menu, "copy", "Copia lista per Moxfield", name, latest)
         if archived:
             self.add(menu, "unarchive", "Ripristina dall'archivio", name, latest)

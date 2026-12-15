@@ -165,6 +165,20 @@ sospeso* le differenze tra la versione aperta e questa: salvi solo tu, con *Salv
 (lo ritrovi con `mtgtool deck unarchive`); *Elimina mazzo…* lo cancella con tutte le versioni e
 chiede di scriverne il nome per conferma. L'eliminazione non si può annullare.
 
+**Obiettivi del mazzo:** nello *Stato del mazzo* (a destra) il link *modifica* sotto «Obiettivi», o il
+tasto destro sul mazzo › *Obiettivi del mazzo…*, apre il dialogo in cui dici al tool che cosa è «meglio»
+per questo mazzo. Scegli tu i **playstyle** (Drain, Aristocratici, Combo, Comandante presto, Lifegain,
+Controllo, Token, Voltron, Stax, Ramp: nessuno è attivo da solo; il tema EDHREC ti mostra solo quali
+sembrano adatti) e i **traguardi**, cioè una metrica con la sua fascia ideale (min e max, uno dei due può
+mancare). Quando attivi un playstyle compaiono come righe i suoi traguardi di partenza: li cambi o li
+togli prima di *Salva obiettivi*. Nello Stato un pallino per traguardo: blu = dentro la fascia, arancio
+= fuori, grigio = non calcolabile (serve la simulazione, che si lancia da Analisi). Sopra il «max» una
+metrica non dà più punti (il drain oltre 9 non conta, i cambi vanno su ciò che manca); per prezzo,
+bracket e turno medio del comandante il «max» è invece un limite. In *Suggerimenti*, «Rispetta gli
+obiettivi del mazzo» orienta la ricerca verso i tuoi playstyle e traguardi (si può togliere). Gli
+obiettivi sono del mazzo, non della versione, e non creano mai versioni. Da terminale:
+`mtgtool deck goals NOME --set-playstyle Drain,Combo --goal drain_per_turn:4:9`.
+
 ---
 
 ## 7. Suggerimenti budget

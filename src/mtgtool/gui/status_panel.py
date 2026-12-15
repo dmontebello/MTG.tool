@@ -2,16 +2,24 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton, QVBoxLayout
+from PySide6.QtWidgets import (
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QProgressBar,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 from mtgtool.gui.charts import Chart
-from mtgtool.gui.theme import delta_color, delta_text
+from mtgtool.gui.theme import delta_color, delta_text, tones
 from mtgtool.gui.widgets import euro
-from mtgtool.services import stats
+from mtgtool.services import goals, stats
 
 PILLARS = ("Consistency", "Efficiency", "Interaction", "Win")
 PANEL_WIDTH = 320
@@ -60,6 +68,7 @@ class StatusPanel(QFrame):
     """
 
     profile_requested = Signal()
+    goals_requested = Signal()
 
     def __init__(self) -> None:
         super().__init__()
@@ -108,15 +117,26 @@ class StatusPanel(QFrame):
             column.addWidget(bar)
             box.addLayout(column)
         box.addWidget(separator())
+        goals_head = QHBoxLayout()
         title = QLabel("Obiettivi")
         title.setStyleSheet("font-weight: 600")
-        box.addWidget(title)
+        goals_head.addWidget(title)
+        goals_head.addStretch(1)
+        self.goals_edit = QPushButton("modifica")
+        self.goals_edit.setObjectName("link")
+        self.goals_edit.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.goals_edit.clicked.connect(lambda: self.goals_requested.emit())
+        goals_head.addWidget(self.goals_edit)
+        box.addLayout(goals_head)
+        self.goals_rows = QVBoxLayout()  # one line per goal: dot, name and band, value
+        self.goals_rows.setSpacing(4)
+        box.addLayout(self.goals_rows)
         self.goals = QPushButton("Nessun obiettivo — imposta")
         self.goals.setObjectName("link")
         self.goals.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.goals.setEnabled(False)  # the goals dialog arrives with S04
-        self.goals.setToolTip("Gli obiettivi del mazzo arrivano con un prossimo aggiornamento.")
+        self.goals.clicked.connect(lambda: self.goals_requested.emit())
         box.addWidget(self.goals, 0, Qt.AlignmentFlag.AlignLeft)
+        self.show_goals([])
         box.addWidget(separator())
         price = QHBoxLayout()
         price_title = QLabel("Prezzo")
@@ -149,6 +169,33 @@ class StatusPanel(QFrame):
         box.addWidget(self.curve)
         box.addStretch(1)
         self.draw()
+
+    def show_goals(self, statuses: Sequence[goals.GoalStatus]) -> None:
+        """The deck's goals with a traffic light: blue inside, orange outside, grey unknown."""
+        while self.goals_rows.count():
+            item = self.goals_rows.takeAt(0)
+            if item is not None and (widget := item.widget()) is not None:
+                widget.deleteLater()
+        t = tones()
+        colors = {"ok": t.better, "off": t.worse, "unknown": t.muted}
+        for s in statuses:
+            line = QWidget()
+            row = QHBoxLayout(line)
+            row.setContentsMargins(0, 0, 0, 0)
+            band = goals.band_text(s.metric, s.lo, s.hi)
+            text = make_label(f"{s.label} {band}")
+            text.setWordWrap(True)
+            text.setToolTip(
+                f"Fascia ideale {band}. Valore ora: {goals.value_text(s.metric, s.value)}"
+            )
+            dot = make_label(span("●", colors[s.state]))
+            dot.setTextFormat(Qt.TextFormat.RichText)
+            row.addWidget(dot, 0)
+            row.addWidget(text, 1)
+            row.addWidget(make_label(goals.value_text(s.metric, s.value), "muted"), 0)
+            self.goals_rows.addWidget(line)
+        self.goals.setVisible(not statuses)
+        self.goals_edit.setVisible(bool(statuses))
 
     def set_caption(self, text: str) -> None:
         self.caption.setText(text.upper())

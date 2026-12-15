@@ -240,3 +240,195 @@ scelti esplicitamente dall'utente per numero; nulla è pre-selezionato.
   invariato). L'unione dei suggerimenti applicati tutti dà esattamente S*. Ogni suggerimento ha un Δ.
 - (O5) Liesa, `--budget 150`: nessuna uscita sotto 1 € motivata solo da quota/terre; documentare
   in `docs/OPEN_QUESTIONS.md` le uscite e i pilastri prima/dopo.
+
+## 8. Rev. S04 — Obiettivi (bozza 2026-12-15)
+
+Il mazzo può avere dei **playstyle** (tag) e dei **traguardi** (doc 04 §16), scelti dall'utente. Cambiano
+COSA l'ottimizzatore considera «meglio» per quel mazzo; non cambiano i vincoli (1)–(10) di §4, né
+l'output dei suggerimenti (§6bis), né la regola 9: i suggerimenti restano suggerimenti.
+
+### 8.1 Playstyle (`config/playstyles.toml`)
+
+Dieci tag, 0..n per mazzo. Per ogni tag:
+- `label_it`: nome mostrato;
+- `pillar_weights`: moltiplicatori dei 4 pilastri (Consistency, Efficiency, Interaction, Win; assente = 1,0);
+- `role_boost`: moltiplicatore per ruolo applicato a `opt.role_weight[r]` (assente = 1,0);
+- `default_goals`: traguardi che il dialogo «Obiettivi» PROPONE (precompilati, l'utente li toglie o li
+  cambia) quando attiva il tag; non vengono salvati finché l'utente non preme «Salva obiettivi».
+  Una proposta modificabile in una finestra non è una scelta fatta al posto dell'utente.
+
+I tag attivi si combinano così: `peso_p` = prodotto dei `pillar_weights[p]` dei tag attivi (1,0 senza
+tag), `boost_r` = prodotto dei `role_boost[r]`; entrambi limitati a
+`[⟨goals.pillar_weight_min=0.5⟩, ⟨goals.pillar_weight_max=2.0⟩]` e a `[1/⟨goals.role_boost_max=3.0⟩,
+⟨goals.role_boost_max⟩]`, perché tre tag insieme non portino un peso a 3,4 e lo rendano dominante.
+
+Contenuto proposto di `config/playstyles.toml` (i numeri sono una proposta da approvare; ogni
+`default_goals` usa le chiavi di doc 04 §16.1, le probabilità sono in 0–1):
+
+```toml
+# Playstyle (doc 06 §8). Ogni tag: pillar_weights, role_boost, default_goals.
+# Nessun tag è mai attivo da solo (AGENTS.md regola 9): li sceglie l'utente.
+
+[drain]
+label_it = "Drain"
+pillar_weights = { Win = 1.5 }
+role_boost = { DRAIN = 2.0, LIFEGAIN = 1.3, FINISHER = 1.2 }
+default_goals = [{ metric = "drain_per_turn", min = 4.0, max = 9.0 }]
+
+[aristocrats]
+label_it = "Aristocratici"
+pillar_weights = { Win = 1.2, Consistency = 1.1 }
+role_boost = { SAC_OUTLET = 2.0, DRAIN = 1.5, TOKEN_MAKER = 1.5, RECURSION = 1.5 }
+default_goals = [{ metric = "drain_per_turn", min = 3.0 }]
+
+[combo]
+label_it = "Combo"
+pillar_weights = { Win = 1.5, Consistency = 1.3 }
+role_boost = { TUTOR = 1.5, PROTECTION = 1.3, DRAW = 1.2, FINISHER = 1.2 }
+default_goals = [
+  { metric = "combo_by_t8", min = 0.5 },
+  { metric = "draw_count", min = 8 },
+]
+
+[early_commander]
+label_it = "Comandante presto"
+pillar_weights = { Efficiency = 1.5, Consistency = 1.2 }
+role_boost = { RAMP_ROCK = 1.4, RAMP_DORK = 1.4, FAST_MANA = 1.3, COST_REDUCER = 3.0 }
+default_goals = [
+  { metric = "commander_by_t4", min = 0.6 },
+  { metric = "commander_turn_mean", max = 3.5 },
+]
+
+[lifegain]
+label_it = "Lifegain"
+pillar_weights = { Win = 1.2 }
+role_boost = { LIFEGAIN = 3.0, DRAIN = 1.3 }
+default_goals = [{ metric = "drain_per_turn", min = 2.0 }]
+
+[control]
+label_it = "Controllo"
+pillar_weights = { Interaction = 1.6, Consistency = 1.2, Win = 0.8 }
+role_boost = { COUNTER = 1.8, REMOVAL = 1.4, BOARD_WIPE = 1.5, DRAW = 1.3, PROTECTION = 1.2 }
+default_goals = [
+  { metric = "removal_count", min = 10, max = 16 },
+  { metric = "draw_count", min = 8 },
+]
+
+[tokens]
+label_it = "Token"
+pillar_weights = { Win = 1.2, Interaction = 0.9 }
+role_boost = { TOKEN_MAKER = 3.0, SAC_OUTLET = 1.5, BOARD_WIPE = 0.5 }
+default_goals = [{ metric = "ramp_count", min = 8 }]
+
+[voltron]
+label_it = "Voltron"
+pillar_weights = { Win = 1.3, Consistency = 1.2, Efficiency = 1.1, Interaction = 0.8 }
+role_boost = { PROTECTION = 1.8, COST_REDUCER = 3.0, TUTOR = 1.2, BOARD_WIPE = 0.5 }
+default_goals = [
+  { metric = "commander_by_t4", min = 0.65 },
+  { metric = "commander_turn_mean", max = 3.5 },
+]
+
+[stax]
+label_it = "Stax"
+pillar_weights = { Efficiency = 1.3, Interaction = 1.2, Win = 0.8 }
+role_boost = { STAX = 3.0, RAMP_ROCK = 1.3, FAST_MANA = 1.2, PROTECTION = 1.2 }
+default_goals = [{ metric = "ramp_count", min = 10 }]
+
+[ramp]
+label_it = "Ramp"
+pillar_weights = { Efficiency = 1.4, Consistency = 1.1, Interaction = 0.9 }
+role_boost = { RAMP_ROCK = 1.4, RAMP_DORK = 1.4, RAMP_LAND = 1.6, FAST_MANA = 1.2, FINISHER = 1.2 }
+default_goals = [
+  { metric = "ramp_count", min = 10, max = 16 },
+  { metric = "lands", min = 33, max = 37 },
+]
+
+# Mappa tema EDHREC → tag. Il dialogo «Obiettivi» la usa SOLO per mostrare «Proposti dal tema EDHREC»
+# (non attivati: decide l'utente). Un tema non elencato non propone nulla.
+[theme_to_playstyle]
+"Lifegain" = ["lifegain"]
+"Lifedrain" = ["drain"]
+"Group Slug" = ["drain"]
+"Aristocrats" = ["aristocrats"]
+"Sacrifice" = ["aristocrats"]
+"Tokens" = ["tokens"]
+"Go Wide" = ["tokens"]
+"Voltron" = ["voltron"]
+"Stax" = ["stax"]
+"Control" = ["control"]
+"Counterspells" = ["control"]
+"Combo" = ["combo"]
+"Ramp" = ["ramp"]
+"Lands" = ["ramp"]
+```
+
+Una mappa tema→tag può proporre più tag per lo stesso tema; i temi del mazzo sono quelli di doc 03 §7
+(`theme.primary` e i secondari), nel nome che hanno in `edhrec_theme_card.theme`.
+
+### 8.2 Valore dei candidati (§3)
+
+Ovunque §3 usa `⟨opt.role_weight[r]⟩` (anche nel termine di ruolo di `v_land`) il peso diventa
+`opt.role_weight[r] × boost_r`. Nessun altro termine di `v_c` cambia. È l'unico effetto degli obiettivi
+sul modello lineare (§4): i traguardi non sono lineari e non entrano nel solver.
+
+### 8.3 Ricerca locale (§5)
+
+```
+objective(S) = power(S)
+             + ⟨opt.ls_w_pillars=0.02⟩ × Σ_p peso_p × pillar_p(S)
+             + ⟨opt.w_goals=2.0⟩ × Σ_traguardi punteggio(traguardo, S)
+             − ⟨opt.ls_w_changes=0.05⟩ × changes(S, V0)
+```
+
+Senza tag `peso_p = 1` e senza traguardi il termine dei traguardi è 0: l'obiettivo è esattamente quello di
+oggi (§5). La somma dei punteggi conta i soli traguardi calcolabili.
+
+**Limite dichiarato.** La ricerca locale non ri-simula (§5: riusa la `SimStats` di V0). I traguardi che
+richiedono la simulazione (`commander_by_t4`, `commander_turn_mean`, `combo_by_t8`) valgono quindi, durante
+la ricerca, come in V0 per ogni scambio: non spostano la scelta. Guidano la ricerca i traguardi
+calcolabili dalle carte (`removal_count`, `draw_count`, `ramp_count`, `lands`, `avg_mv`, `price_total`,
+`bracket`) e `drain_per_turn` (valutato con `onboard` di V0 per le carte già nel mazzo e con la stima
+senza sim del §7 per quelle nuove). Dopo la simulazione finale (§5) lo stato di TUTTI i traguardi è
+calcolato sull'insieme S* e mostrato nel report («traguardi: dentro/fuori/non calcolabile» prima → dopo).
+
+**Ordine di grandezza.** `w_goals = 2.0` per traguardo è volutamente grande rispetto al guadagno tipico di
+power di un cambio (centesimi–decimi di punto): un traguardo fuori fascia deve poter orientare la
+ricerca. Con `n` traguardi il termine pesa fino a `2n` punti. Da verificare su Liesa (vedi test) e,
+se domina, tarare `w_goals` (OPEN_QUESTIONS S04, c).
+
+Sopra il «max» di una metrica «più è meglio» il punteggio resta 1 (doc 04 §16.2): il drain oltre 9 non
+guadagna nulla, i cambi vanno su ciò che manca. Effetto atteso: su Liesa con tag Drain e traguardo drain
+6–9 non viene proposto un cambio il cui unico guadagno è il drain sopra 9.
+
+### 8.4 Opzione «Rispetta gli obiettivi del mazzo»
+
+Nell'area Suggerimenti (doc 11 §5.9): parametro `respect_goals` di `optimize.optimize(...)` e
+`suggestion_sets`. Attiva per impostazione predefinita SOLO se il mazzo ha almeno un tag o un
+traguardo; se l'utente la toglie, si usa l'obiettivo di oggi (senza tag né traguardi). Il set salvato
+ricorda se è stato calcolato con o senza obiettivi (campo `goals` nel JSON del report, con tag e
+traguardi usati). CLI: `optimize --no-goals` (predefinito: rispetta, se ci sono).
+
+### 8.5 Config proposta (`config/default.toml`)
+
+```toml
+[opt]
+w_goals = 2.0                # peso di ogni traguardo nell'obiettivo della ricerca locale (§8.3)
+
+[goals]
+pillar_weight_min = 0.5
+pillar_weight_max = 2.0
+role_boost_max = 3.0         # il prodotto dei role_boost sta in [1/max, max]
+```
+
+### 8.6 Test obbligatori (S04)
+
+- Senza tag né traguardi i suggerimenti sono identici a quelli di oggi (stesso seed): confronto su Liesa.
+- Con i tag il `role_boost` cambia l'ordine di `v_c` come atteso (es. «Comandante presto» alza i rituali
+  e le riduzioni di costo sopra il valore base); i limiti `pillar_weight_*` e `role_boost_max` valgono.
+- Liesa, tag Drain, traguardo `drain_per_turn` 6–9: confronto con e senza obiettivi; nessun cambio
+  proposto il cui unico guadagno sia il drain sopra 9. Risultato in `docs/OPEN_QUESTIONS.md`.
+- I traguardi con sim mancante sono grigi e non entrano nella somma; i traguardi da sim non cambiano la
+  scelta dentro la ricerca (valore costante di V0) ma compaiono nel report finale.
+- Nessun tag è attivo da solo; `default_goals` si propongono ma non si salvano senza «Salva obiettivi».
+- `optimize` continua a non scrivere in `deck_version` (regola 9).

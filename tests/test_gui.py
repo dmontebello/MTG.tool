@@ -14,8 +14,11 @@ from mtgtool.config import Config, override_file
 from mtgtool.db.connection import open_db
 from mtgtool.gui.deck_list import PRICE, VALUE
 from mtgtool.gui.dialogs import DeleteDeckDialog
+from mtgtool.gui.goals_dialog import GoalsDialog
 from mtgtool.gui.main_window import MainWindow
+from mtgtool.metrics.goals import Goal
 from mtgtool.services import decks, settings
+from mtgtool.services import goals as goals_service
 from mtgtool.services.session import Session
 from mtgtool.settings import save_settings
 
@@ -337,7 +340,7 @@ def test_library_menus_and_version_actions(qtbot: QtBot, two_versions: Path, cfg
         "Archivia",
         "Elimina mazzo…",
     ]
-    assert not deck[2].isEnabled() and all(a.isEnabled() for a in deck if a is not deck[2])
+    assert all(a.isEnabled() for a in deck)  # "Obiettivi del mazzo…" works since S04
     version = tree.version_menu("liesa", 1).actions()
     assert [a.text() for a in version] == [
         "Apri",
@@ -359,4 +362,63 @@ def test_library_menus_and_version_actions(qtbot: QtBot, two_versions: Path, cfg
     assert window.deck_area.moves == [("−", "Armageddon"), ("+", "Sol Ring")]
     qtbot.waitUntil(lambda: not window.jobs.active, timeout=30000)
     assert saved_versions(two_versions, cfg) == 2 and not errors
+    window.close()
+
+
+def test_goals_dialog_chosen_by_the_user_and_shown_in_the_status_panel(
+    qtbot: QtBot, desktop_deck: Path, cfg: Config
+) -> None:
+    window, errors = open_window(qtbot)
+    qtbot.waitUntil(lambda: not window.jobs.active, timeout=30000)
+    panel = window.status
+    assert panel.goals.isVisible() and not panel.goals_edit.isVisible()  # no goals yet
+    assert not window.suggestions.goals.isEnabled()  # nothing to respect
+    window.library_action("goals", "liesa", 1)  # "Obiettivi del mazzo…" of the library menu
+    qtbot.waitUntil(lambda: isinstance(window.dialog, GoalsDialog), timeout=30000)
+    dialog = window.dialog
+    assert isinstance(dialog, GoalsDialog)
+    assert not any(tag.isChecked() for tag in dialog.tags.values())  # no tag is on by itself
+    assert dialog.rows == []  # and no goal is proposed before the user picks a tag
+    dialog.tags["control"].setChecked(True)  # the tag proposes its goals as editable rows
+    assert {row.metric for row in dialog.rows} == {"removal_count", "draw_count"}
+    dialog.rows[1].remove.click()  # the user takes one away
+    removal = dialog.rows[0]
+    removal.lo.setText("10")
+    removal.hi.setText("16")
+    dialog.save_button.click()
+    qtbot.waitUntil(lambda: panel.goals_rows.count() == 1 and not window.jobs.active, timeout=30000)
+    assert panel.goals_edit.isVisible() and not panel.goals.isVisible()
+    assert window.suggestions.goals.isEnabled() and window.suggestions.goals.isChecked()
+    conn = open_db(desktop_deck)
+    try:
+        session = Session(cfg, conn)
+        saved = goals_service.get(session, "liesa")
+        assert saved.playstyles == ("control",)
+        assert saved.goals == (Goal("removal_count", 10, 16),)
+        assert saved_versions(desktop_deck, cfg) == 1  # no version is created
+    finally:
+        conn.close()
+    assert not errors
+    window.close()
+
+
+def test_goals_dialog_does_not_save_a_band_that_makes_no_sense(
+    qtbot: QtBot, desktop_deck: Path, cfg: Config
+) -> None:
+    window, errors = open_window(qtbot)
+    qtbot.waitUntil(lambda: not window.jobs.active, timeout=30000)
+    window.edit_goals()
+    qtbot.waitUntil(lambda: isinstance(window.dialog, GoalsDialog), timeout=30000)
+    dialog = window.dialog
+    assert isinstance(dialog, GoalsDialog)
+    dialog.add_empty("lands")
+    dialog.save_button.click()  # empty band: refused, the dialog stays
+    assert dialog.isVisible() and "lands" not in dialog.error.text() and dialog.error.text()
+    dialog.rows[0].lo.setText("40")
+    dialog.rows[0].hi.setText("30")
+    assert dialog.chosen_goals() is None
+    dialog.rows[0].hi.setText("")
+    assert dialog.chosen_goals() == [Goal("lands", 40, None)]
+    dialog.reject()
+    assert not errors
     window.close()

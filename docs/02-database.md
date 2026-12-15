@@ -196,6 +196,14 @@ CREATE TABLE proposal (
   status       TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','accepted','discarded'))
 );
 
+-- ===== Obiettivi del mazzo (S04, doc 04 §16): del mazzo, non della versione =====
+CREATE TABLE deck_goal (
+  deck_id    INTEGER PRIMARY KEY REFERENCES deck(deck_id),
+  playstyles TEXT NOT NULL DEFAULT '[]',   -- JSON: chiavi dei tag (config/playstyles.toml)
+  goals      TEXT NOT NULL DEFAULT '[]',   -- JSON: [{"metric", "min", "max"}]
+  updated_at TEXT NOT NULL
+);  -- migrazione 006
+
 -- ===== Utility =====
 CREATE TABLE sync_run (
   run_id INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -20,6 +20,7 @@ from mtgtool.optimize.proposal import delete_proposal, list_proposals, load_prop
 from mtgtool.optimize.run import OptimizeResult as OptimizeResult
 from mtgtool.optimize.run import optimize_deck
 from mtgtool.optimize.suggestions import Suggestion, picked_edit, suggestions_from_json
+from mtgtool.services import goals as goals_service
 from mtgtool.services.cards import find_card
 from mtgtool.services.decks import DeckVersion, EditPlan, load_deck, prepare_edit, require_deck
 from mtgtool.services.errors import ServiceError, UnknownRole
@@ -64,6 +65,7 @@ def optimize(
     lands: int | None = None,
     budget_mode: str = "total",
     replace: Sequence[str] = (),
+    respect_goals: bool | None = None,
     progress: ProgressFn = no_progress,
     cancel: CancelToken | None = None,
 ) -> OptimizeOutcome:
@@ -82,6 +84,12 @@ def optimize(
         if entry.locked:
             raise ServiceError(f"{card.name} is locked: unlock it before replacing it")
         replace_ids.add(card.oracle_id)
+    effect = None
+    if (
+        respect_goals is not False
+    ):  # default: respect the deck's goals when it has some (docs/06 §8.4)
+        wanted = goals_service.effect(session, name)
+        effect = wanted if wanted.tags or wanted.goals else None
     settings = Settings(
         budget_cents=round(budget_eur * 100),
         max_changes=max_changes if max_changes is not None else session.cfg.opt.max_changes_default,
@@ -91,6 +99,7 @@ def optimize(
         lands=lands,
         budget_mode=budget_mode,
         replace_ids=frozenset(replace_ids),
+        goals=effect,
     )
 
     def say(message: str) -> None:
