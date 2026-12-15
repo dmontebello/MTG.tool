@@ -391,6 +391,14 @@ class AnalysisArea(QWidget):
         self.sample = None
         self.simulation.start()
 
+    def use_sim_settings(self, games: int, seed: int) -> None:
+        """New defaults from Impostazioni: the "Simula N partite" button runs N at once."""
+        gui = self.main_window.require_library().gui
+        self.simulation.games.setRange(gui.min_games, gui.max_games)
+        self.simulation.games.setValue(games)
+        self.simulation.seed.setValue(seed)
+        self.reset_run_button()
+
     def reset_run_button(self) -> None:
         games = self.simulation.games.value()
         self.run_button.setText(f"Simula {games} partite" if games else "Simula")
