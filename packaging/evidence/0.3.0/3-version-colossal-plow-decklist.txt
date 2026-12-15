@@ -1,0 +1,65 @@
+# dopo l'aggiornamento (terminale aperto da Explorer) 
+> where mtgtool 
+C:\Users\montebello\AppData\Local\Programs\MTGtool\mtgtool.exe
+> mtgtool --version 
+mtgtool 0.3.0
+> mtgtool card "Colossal Plow" 
+Regole cambiate: aggiorno la classificazione delle carte…
+Classificazione carte
+Classificazione carte
+Classificazione carte
+Classificazione carte
+Classificazione carte
+Classificazione carte
+Classificazione carte
+Classificazione carte
+Classificazione carte
+Classificazione carte
+Classificazione carte
+Classificazione carte
+Classificazione carte
+Classificazione carte
+Classificazione carte
+Classificazione carte
+Classificazione carte
+Classificazione carte
+Colossal Plow  {2}  (cmc 2)
+Artifact — Vehicle
+Whenever this Vehicle attacks, add {W}{W}{W} and you gain 3 life. Until end of 
+turn, you don't lose this mana as steps and phases end.
+Crew 6 (Tap any number of creatures you control with total power 6 or more: 
+This Vehicle becomes an artifact creature until end of turn.)
+6/3
+identity: W · commander legal: yes · EDHREC rank 9148
+price (cheapest printing, Scryfall): 0.07 €
+              roles              
+┌──────────┬───────────┬────────┐
+│ role     │ intensity │ source │
+├──────────┼───────────┼────────┤
+│ LIFEGAIN │      0.80 │ otag   │
+└──────────┴───────────┴────────┘
+features: drain_trigger=8, is_repeatable=1, lifegain_amount=3, 
+mana_net_first_turn=1, mana_produced=3
+produce: ARTIFACTS (0.3), LIFEGAIN
+consume: ATTACK
+> mtgtool deck list 
+                      decks                       
+┌───────────┬─────────┬───────┬───────┬──────────┐
+│ name      │ version │ cards │ power │    price │
+├───────────┼─────────┼───────┼───────┼──────────┤
+│ GAIN&PAIN │      v2 │   100 │   7.7 │  35.96 € │
+│ LIESA-MIO │      v1 │   100 │   7.0 │ 291.14 € │
+│ liesa     │      v2 │   100 │   7.0 │ 690.13 € │
+└───────────┴─────────┴───────┴───────┴──────────┘
+> mtgtool deck history liesa 
+                                history — liesa                                
+┌─────────┬──────────────────┬─────────────────────────────┬───────┬──────────┐
+│ version │ date             │ note                        │ power │ price    │
+├─────────┼──────────────────┼─────────────────────────────┼───────┼──────────┤
+│ v1      │ 2026-12-13T12:41 │ v1 lista di prova           │ 7.0   │ 713.52 € │
+│ v2      │ 2026-12-13T22:39 │ Release 0.2.0 prova: 3      │ 7.0   │ 690.13 € │
+│         │                  │ scelte dai suggerimenti     │       │          │
+│         │                  │ budget                      │       │          │
+└─────────┴──────────────────┴─────────────────────────────┴───────┴──────────┘
+power: ▁▁
+price: █▁
