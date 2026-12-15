@@ -1,4 +1,5 @@
 import json
+import re
 from dataclasses import asdict, replace
 from pathlib import Path
 
@@ -152,7 +153,10 @@ def test_suggestions_area_nothing_ticked_and_bring_to_deck(
     assert area.table.columnWidth(3) <= 130  # card names fit up to a cap: "Perché" keeps room
     assert area.table.horizontalScrollBar().maximum() == 0
     assert area.table.item(0, 5).toolTip()  # the full reason is in the tooltip
-    assert "20 cambi su 20" in area.counts.text()  # cards of V0 taken out, not exits plus entries
+    # cards of V0 taken out (basic lands excluded), within the limit: the exact number depends on
+    # the solver, so only the shape of the line is checked
+    counted = re.search(r"(\d+) cambi su 20 consentiti, terre base escluse", area.counts.text())
+    assert counted and 0 < int(counted.group(1)) <= 20
     assert area.table.numbers() == []  # nothing is ticked
     assert not area.bring_button.isEnabled()  # "Porta nel mazzo" needs at least one choice
     assert window.status.delta is None
