@@ -56,14 +56,20 @@ class Versions(DeckPage):
         self.power, self.price = Chart("Power per versione"), Chart("Prezzo per versione · €")
         self.box.addLayout(row(self.power, self.price), 1)
         self.before, self.after = QComboBox(), QComboBox()
+        self.before.setToolTip("Prima versione da confrontare.")
+        self.after.setToolTip("Seconda versione da confrontare.")
         self.box.addLayout(
             row(
                 QLabel("Confronta"),
                 self.before,
                 QLabel("con"),
                 self.after,
-                button("Apri nel mazzo", self.edit),
-                button("Esporta versione…", self.export),
+                button("Apri nel mazzo", self.edit, "Apre la versione scelta nell'area Mazzo."),
+                button(
+                    "Esporta versione…",
+                    self.export,
+                    "Salva la versione in un file di testo per Moxfield.",
+                ),
             )
         )
         self.changes = Table("Carta", "Modifica")

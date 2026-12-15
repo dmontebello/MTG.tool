@@ -46,8 +46,13 @@ GROUP_CHOICES = (
 )
 
 
-def tool_button(text: str, name: str, action: Any) -> QPushButton:
+SAVE_TIP = "Salva le modifiche come nuova versione del mazzo (ti chiede una nota)."
+
+
+def tool_button(text: str, name: str, action: Any, tip: str = "") -> QPushButton:
     b = QPushButton(text)
+    if tip:
+        b.setToolTip(tip)
     b.setObjectName(name)
     b.clicked.connect(lambda: action())
     return b
@@ -111,8 +116,18 @@ class DeckArea(QWidget):
         self.query = QLineEdit()
         self.query.setPlaceholderText("+ Aggiungi carta: nome, tipo o testo (solo carte legali)")
         self.query.setClearButtonEnabled(True)
+        self.query.setToolTip(
+            "Cerca una carta legale da aggiungere al mazzo per nome, tipo o testo."
+        )
         search.addWidget(self.query, 1)
-        search.addWidget(tool_button("Idee da EDHREC", "ghost", self.show_ideas))
+        search.addWidget(
+            tool_button(
+                "Idee da EDHREC",
+                "ghost",
+                self.show_ideas,
+                "Mostra le carte che EDHREC consiglia per il comandante.",
+            )
+        )
         box.addLayout(search)
 
         self.finder = QFrame()
@@ -121,16 +136,26 @@ class DeckArea(QWidget):
         filters = QHBoxLayout()
         self.role = QComboBox()
         self.role.addItems(["Tutti i ruoli", *editor.role_names()])
+        self.role.setToolTip("Mostra solo le carte con questo ruolo.")
         self.cap = QDoubleSpinBox()
+        self.cap.setToolTip("Prezzo massimo delle carte cercate (0 = nessun limite).")
         self.cap.setRange(0, 100000)
         self.cap.setSpecialValueText("Prezzo libero")
         self.cap.setSuffix(" €")
         self.legal = QCheckBox("Solo legali")
         self.legal.setChecked(True)
+        self.legal.setToolTip("Mostra solo le carte legali nel formato Commander.")
         for widget in (self.role, self.cap, self.legal):
             filters.addWidget(widget)
         filters.addStretch(1)
-        filters.addWidget(tool_button("Aggiungi selezionata", "ghost", self.add_selected))
+        filters.addWidget(
+            tool_button(
+                "Aggiungi selezionata",
+                "ghost",
+                self.add_selected,
+                "Aggiunge la carta selezionata alle modifiche in sospeso.",
+            )
+        )
         found.addLayout(filters)
         self.results = Table("Carta", "Prezzo", "Inclusion", "Synergy")
         self.results.setColumnWidth(0, 260)
@@ -175,9 +200,16 @@ class DeckArea(QWidget):
         line.addWidget(chip_area, 1)
         self.pending_count = make_label("", "muted")
         line.addWidget(self.pending_count)
-        self.undo_all = tool_button("Annulla tutto", "ghost", self.clear_moves)
-        self.simulate_button = tool_button("Simula modifiche", "ghost", self.simulate)
-        self.save_button = tool_button("Salva versione…", "primary", self.save)
+        self.undo_all = tool_button(
+            "Annulla tutto", "ghost", self.clear_moves, "Scarta tutte le modifiche in sospeso."
+        )
+        self.simulate_button = tool_button(
+            "Simula modifiche",
+            "ghost",
+            self.simulate,
+            "Mostra come cambierebbe il mazzo con le modifiche, senza salvare.",
+        )
+        self.save_button = tool_button("Salva versione…", "primary", self.save, SAVE_TIP)
         for w in (self.undo_all, self.simulate_button, self.save_button):
             line.addWidget(w)
         bottom.addLayout(line)
@@ -370,7 +402,7 @@ class DeckArea(QWidget):
                 f"Servono esattamente {size} carte: ora ne hai {self.count}."
             )
         else:
-            self.save_button.setToolTip("")
+            self.save_button.setToolTip(SAVE_TIP)
 
     # ------------------------------------------------------------------ pending changes
     def remove(self, name: str) -> None:

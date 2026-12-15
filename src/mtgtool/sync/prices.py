@@ -101,7 +101,8 @@ def compute_profile_prices(
     """
     now = datetime.now(UTC).isoformat()
     listings = _listings_by_card(conn)
-    estimates = _estimates(conn, cfg, profile) if profile.fallback == "cardmarket" else {}
+    wants_estimates = profile.source == "cardmarket" or profile.fallback == "cardmarket"
+    estimates = _estimates(conn, cfg, profile) if wants_estimates else {}
     rows: list[tuple[str, str, int | None, str, int, int | None, str]] = []
     counts: dict[str, int] = defaultdict(int)
     unpriced = 0

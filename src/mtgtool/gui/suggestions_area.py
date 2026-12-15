@@ -288,6 +288,7 @@ class SuggestionsArea(QWidget):
         self.mode_buttons: dict[str, QRadioButton] = {}
         for key, label, hint in BUDGET_MODES:
             radio = QRadioButton(label)
+            radio.setToolTip(f"{label}: {hint}")
             self.modes.addButton(radio)
             self.mode_buttons[key] = radio
             kinds_box.addWidget(radio)
@@ -299,30 +300,45 @@ class SuggestionsArea(QWidget):
         self.budget = QDoubleSpinBox()
         self.budget.setRange(0, 100000)
         self.budget.setSuffix(" €")
+        self.budget.setToolTip("La cifra del budget, in euro, secondo il tipo scelto sopra.")
         col.addWidget(make_label("Cifra (€)", "muted"))
         col.addWidget(self.budget)
         self.changes = QSpinBox()
         self.changes.setRange(0, 100)
         self.changes.setSpecialValueText("Predefinito")
+        self.changes.setToolTip(
+            "Quante carte al massimo possono cambiare (le terre base non contano)."
+        )
         col.addWidget(make_label("Massimo carte da cambiare", "muted"))
         col.addWidget(self.changes)
         col.addWidget(wrapped("È un limite: cambia solo ciò che migliora il mazzo."))
         self.replace = QLineEdit()
         self.replace.setPlaceholderText("es. Esper Sentinel; Sol Ring")
+        self.replace.setToolTip(
+            "Carte del mazzo che vuoi sostituire: scrivi i nomi separati da punto e virgola."
+        )
         col.addWidget(make_label("Carte da sostituire (facoltativo)", "muted"))
         col.addWidget(self.replace)
         self.goals = QCheckBox("Rispetta gli obiettivi del mazzo")
+        self.goals.setToolTip(
+            "I suggerimenti tengono conto degli obiettivi salvati per questo mazzo."
+        )
         self.goals_key: tuple[object, ...] | None = None
         self.set_goals(goals.DeckGoals())
         self.theme = QCheckBox("Mantieni il tema")
         self.theme.setChecked(True)
+        self.theme.setToolTip("Non propone carte che tolgono il tema del mazzo.")
         self.breaks = QCheckBox("Consenti di rompere combo")
+        self.breaks.setToolTip("Permette ai suggerimenti di togliere carte che formano una combo.")
         col.addWidget(self.goals)
         col.addWidget(self.theme)
         col.addWidget(self.breaks)
         bracket = QHBoxLayout()
         bracket.addWidget(QLabel("Bracket massimo"))
         self.bracket = QComboBox()
+        self.bracket.setToolTip(
+            "Bracket massimo che il mazzo può raggiungere (Libero = nessun limite)."
+        )
         self.bracket.addItem("Libero", 0)
         for n in range(1, 6):
             self.bracket.addItem(str(n), n)
@@ -331,6 +347,9 @@ class SuggestionsArea(QWidget):
         col.addLayout(bracket)
         self.start_button = QPushButton("Cerca suggerimenti")
         self.start_button.setObjectName("primary")
+        self.start_button.setToolTip(
+            "Cerca i cambi migliori con questi vincoli (non modifica il mazzo)."
+        )
         self.start_button.clicked.connect(self.start)
         col.addWidget(self.start_button)
         col.addWidget(wrapped("Nessuna modifica al mazzo finché non scegli tu."))
@@ -358,6 +377,7 @@ class SuggestionsArea(QWidget):
         filters.setContentsMargins(20, 0, 20, 6)
         filters.addWidget(make_label("Mostra", "muted"))
         self.kind = QComboBox()
+        self.kind.setToolTip("Mostra solo i suggerimenti di questo tipo.")
         self.kind.addItem("Tutti i tipi", None)
         for key, label in KIND_LABELS.items():
             self.kind.addItem(label, key)
@@ -366,11 +386,13 @@ class SuggestionsArea(QWidget):
         filters.addStretch(1)
         filters.addWidget(make_label("Insiemi salvati", "muted"))
         self.saved = QComboBox()
+        self.saved.setToolTip("Riapre un insieme di suggerimenti già calcolato per questo mazzo.")
         self.saved.setMinimumWidth(220)
         self.saved.activated.connect(self.open_saved)
         filters.addWidget(self.saved)
         drop = QPushButton("Elimina insieme")
         drop.setObjectName("ghost")
+        drop.setToolTip("Elimina l'insieme di suggerimenti aperto.")
         drop.clicked.connect(self.drop)
         filters.addWidget(drop)
         centre.addLayout(filters)
@@ -400,6 +422,9 @@ class SuggestionsArea(QWidget):
         bottom.addWidget(self.chosen_detail, 1)
         self.bring_button = QPushButton("Porta nel mazzo →")
         self.bring_button.setObjectName("primary")
+        self.bring_button.setToolTip(
+            "Porta nel mazzo, come modifiche in sospeso, i cambi spuntati."
+        )
         self.bring_button.clicked.connect(self.bring)
         bottom.addWidget(self.bring_button)
         centre.addWidget(bar)

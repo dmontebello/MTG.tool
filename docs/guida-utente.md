@@ -231,6 +231,16 @@ paesi dei venditori, set esclusi, come calcolare il prezzo (es. media delle 3 of
 - Il profilo predefinito **"Gioco"** accetta italiano e inglese, condizione almeno *Slightly
   Played*, niente foil.
 - Gestisci i profili da **Impostazioni → Profili d'acquisto**; cambia il profilo attivo da *cambia* nel pannello Stato del mazzo (si apre la scheda Profili di Impostazioni).
+- Ogni campo del profilo è una scelta chiusa; passa il mouse su una voce per leggerne la spiegazione:
+  - **Fonte del prezzo**: *CardTrader* usa le offerte reali dei venditori (serve il token); *Cardmarket* usa il prezzo di tendenza e non guarda le offerte.
+  - **Lingue**: spunta quelle che accetteresti; nessuna spunta = qualsiasi lingua.
+  - **Condizione minima accettata**: le carte in condizioni peggiori sono ignorate.
+  - **Foil**: *No* ignora le offerte foil, *Sì, solo foil* conta solo quelle, *Indifferente* le conta tutte.
+  - **Accetta carte firmate / alterate / gradate** e **Solo venditori CardTrader Zero**: caselle che allargano o restringono le offerte valide.
+  - **Paesi dei venditori** (con ricerca) e **Escludi questi tipi di set**: elenchi a spunte; nessuna spunta tra i paesi = qualsiasi paese.
+  - **Prezzo da usare**: *Il più basso* prende l'offerta più economica; *Media delle N offerte più economiche* ne fa la media (di solito più stabile).
+  - **Copie minime disponibili nell'offerta**: ignora le offerte con meno copie.
+  - **Se CardTrader non ha offerte valide, usa il prezzo Cardmarket**: attiva solo con la fonte CardTrader.
 
 **Fonti dei prezzi:**
 - **CT** — CardTrader, offerte reali filtrate dal tuo profilo (serve il token).

@@ -31,6 +31,7 @@ LANGUAGES = (
 FOIL_MODES = ("exclude", "allow", "only")
 STRATEGIES = ("min", "avg_cheapest")
 FALLBACKS = ("cardmarket", "none")
+SOURCES = ("cardtrader", "cardmarket")
 
 SOURCE_CARDTRADER = "cardtrader"
 SOURCE_CARDMARKET = "cardmarket"
@@ -116,7 +117,14 @@ def price_from_valid(valid: Sequence[Listing], profile: PurchaseProfile) -> int 
 def price_listings(
     listings: Iterable[Listing], profile: PurchaseProfile, fallback_cents: int | None
 ) -> ProfilePrice:
-    """CardTrader price if any valid listing, else the Cardmarket estimate, else none."""
+    """CardTrader price if any valid listing, else the Cardmarket estimate, else none.
+
+    With ``source = "cardmarket"`` the listings are not looked at: the price is the estimate.
+    """
+    if profile.source == SOURCE_CARDMARKET:
+        if fallback_cents is None:
+            return ProfilePrice(None, SOURCE_NONE, 0, None)
+        return ProfilePrice(fallback_cents, SOURCE_CARDMARKET, 0, None)
     valid = valid_listings(listings, profile)
     price = price_from_valid(valid, profile)
     if price is not None:
@@ -140,6 +148,8 @@ def validate_profile(profile: PurchaseProfile) -> list[str]:
         problems.append(f"foil must be one of {FOIL_MODES}")
     if profile.price_strategy not in STRATEGIES:
         problems.append(f"price_strategy must be one of {STRATEGIES}")
+    if profile.source not in SOURCES:
+        problems.append(f"source must be one of {SOURCES}")
     if profile.fallback not in FALLBACKS:
         problems.append(f"fallback must be one of {FALLBACKS}")
     if profile.avg_n < 1:
@@ -166,4 +176,5 @@ def describe(profile: PurchaseProfile) -> str:
         parts.append("CT Zero")
     if profile.seller_countries:
         parts.append("venditori " + "/".join(profile.seller_countries))
+    parts.append("Cardmarket" if profile.source == SOURCE_CARDMARKET else "CardTrader")
     return " · ".join(parts)

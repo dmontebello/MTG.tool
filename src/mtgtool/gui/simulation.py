@@ -21,10 +21,12 @@ class Simulation(DeckPage):
 
     def __init__(self, window: MainWindow) -> None:
         super().__init__(window, "Simulazione")
-        self.games = spin(0, 0, 0)
-        self.seed = spin(0, 2147483647, 0)
-        self.run_button = button("Avvia", self.start)
-        self.cancel_button = button("Annulla", self.cancel)
+        self.games = spin(0, 0, 0, "Quante partite simulare.")
+        self.seed = spin(
+            0, 2147483647, 0, "Seed: lo stesso numero dà gli stessi risultati a ogni simulazione."
+        )
+        self.run_button = button("Avvia", self.start, "Avvia la simulazione.")
+        self.cancel_button = button("Annulla", self.cancel, "Interrompe la simulazione in corso.")
         self.box.addLayout(
             row(
                 QLabel("Partite"),

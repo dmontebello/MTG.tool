@@ -77,6 +77,15 @@ def apply_changes(profile: PurchaseProfile, **changes: object) -> PurchaseProfil
     return changed
 
 
+def build_profile(base: PurchaseProfile, **fields: object) -> PurchaseProfile:
+    """``base`` with typed fields (not CSV text), validated like ``apply_changes``."""
+    changed = dataclasses.replace(base, **fields)  # type: ignore[arg-type]
+    problems = validate_profile(changed)
+    if problems:
+        raise ServiceError("\n".join(problems))
+    return changed
+
+
 def save_profile(session: Session, profile: PurchaseProfile, *, create: bool) -> ProfileSummary:
     """Store a profile in ``settings.toml`` and (re)compute its prices."""
     settings = user_settings(session.cfg)

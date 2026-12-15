@@ -81,6 +81,7 @@ Tutti i comandi accettano `--json` per output macchina e `--db PATH`.
 | `mtgtool classify [--card NAME]` | ricalcola ruoli/feature/meccaniche; con `--card` stampa il dettaglio |
 | `mtgtool card NAME` | scheda carta: ruoli, intensità, meccaniche, prezzo, EDHREC per i commander dei miei mazzi |
 | `mtgtool deck import NAME FILE\|- [--note TEXT] [--allow-invalid]` | crea mazzo da file o stdin |
+| `mtgtool prices profile list\|show\|set\|use\|create\|delete [NOME] [--source cardtrader\|cardmarket ...]` | profili d'acquisto (doc 12 §1); `--source` sceglie da dove viene il prezzo |
 | `mtgtool deck list` | mazzi con ultima versione, power, prezzo |
 | `mtgtool deck show NAME [--version N]` | lista carte raggruppata per ruolo |
 | `mtgtool deck stats NAME [--version N] [--no-sim]` | report completo (§7) |

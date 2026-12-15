@@ -128,7 +128,7 @@ Dove sono finite le vecchie schede:
 
 **StatusPanel.** Per la versione aperta: power grande con il motivo di eventuali minimi/tetti, i 4
 pilastri con barra, "Obiettivi" (un semaforo per traguardo: blu dentro la fascia, arancio fuori, grigio non calcolabile; link "modifica", §5.15), prezzo totale con il profilo
-d'acquisto e il link "cambia" (apre Impostazioni › Profili), curva di mana. `show_delta(delta)` scrive
+d'acquisto (con la fonte: «… · CardTrader» o «… · Cardmarket») e il link "cambia" (apre Impostazioni › Profili), curva di mana. `show_delta(delta)` scrive
 accanto a ogni numero la differenza (blu se migliora, arancio se peggiora, grigio se uguale); senza
 delta non c'è nessun numero accanto. Lo usano le modifiche in sospeso (Mazzo) e le scelte
 (Suggerimenti).
@@ -240,7 +240,7 @@ economiche (condizione, lingua, paese, CT Zero, prezzo).
 ### 5.12 Impostazioni
 Schede: **Dati** (ultimo sync per sorgente, "Aggiorna tutto", dimensione dati, cancella cache, backup/
 ripristino DB); **CardTrader** (token: inserisci/verifica con `GET /info`/rimuovi — salvato nel keyring);
-**Profili d'acquisto** (CRUD dei profili di doc 12 con tutti i campi); **Simulazione** (partite default,
+**Profili d'acquisto** (CRUD dei profili di doc 12 a scelte chiuse: fonte del prezzo, lingue e paesi a spunte con nomi italiani, condizione a menu, foil e «Prezzo da usare» a pulsanti radio; il solo testo libero è il nome; `gui/choices.py`); **Simulazione** (partite default,
 batch live, seed); **Aspetto** (tema); **Avanzate** (apri cartella dati, log, `config.override.toml`).
 
 ### 5.13 Primo avvio (wizard)

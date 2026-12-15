@@ -116,6 +116,7 @@ auto_check_days = 7
 
 [[defaults.purchase_profile]]
 name = "Gioco"
+source = "cardtrader"       # "cardtrader" | "cardmarket"
 languages = ["it", "en"]     # codici CardTrader; vuoto = qualsiasi lingua
 min_condition = "Slightly Played"
 foil = "exclude"             # "exclude" | "allow" | "only"

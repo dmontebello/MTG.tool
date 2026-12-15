@@ -89,6 +89,8 @@ class Library:
     max_changes: int  # default limit of cards changed by a search for suggestions
     tree: list[DeckNode]  # every deck, archived ones included
     has_token: bool  # a CardTrader token is saved (credential store or environment)
+    set_types: tuple[str, ...]  # Scryfall set types in the database (profile form choices)
+    countries: tuple[str, ...]  # seller countries found in the CardTrader listings
 
 
 def library(session: Session, progress: ProgressFn, cancel: CancelToken) -> Library:
@@ -121,7 +123,20 @@ def library(session: Session, progress: ProgressFn, cancel: CancelToken) -> Libr
         session.cfg.opt.max_changes_default,
         library_tree(session),
         has_token(),
+        *profile_choices(session),
     )
+
+
+def profile_choices(session: Session) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """(set types, seller countries) present in the database: the choices of the profile form."""
+    set_types = session.conn.execute(
+        "SELECT DISTINCT set_type FROM printing WHERE set_type IS NOT NULL ORDER BY set_type"
+    ).fetchall()
+    countries = session.conn.execute(
+        "SELECT DISTINCT seller_country FROM ct_listing WHERE seller_country IS NOT NULL "
+        "ORDER BY seller_country"
+    ).fetchall()
+    return tuple(r[0] for r in set_types), tuple(r[0] for r in countries)
 
 
 def has_token() -> bool:
