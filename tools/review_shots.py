@@ -84,6 +84,45 @@ def main(out: Path) -> None:
         app.processEvents()
         window.grab().save(str(out / f"{name}.png"))
 
+    if "--goals" in sys.argv:  # S04: the goals of the deck, the dialog and the traffic lights
+        from mtgtool.gui.goals_dialog import GoalsDialog
+        from mtgtool.metrics.goals import Goal
+        from mtgtool.services import goals
+
+        conn = open_db(Path(data) / "mtgtool.sqlite")
+        goals.set_goals(
+            Session(cfg, conn),
+            "liesa",
+            ["drain", "control"],
+            [
+                Goal("drain_per_turn", 4, 9),
+                Goal("removal_count", 10, 16),
+                Goal("commander_by_t4", 0.6, None),
+                Goal("lands", 34, 37),
+            ],
+        )
+        conn.close()
+        window.reload("liesa")
+        wait(lambda: not window.jobs.active and window.status.goals_rows.count() == 4)
+        window.set_area(0)
+        shot("goals-status")
+        window.edit_goals()
+        wait(lambda: isinstance(window.dialog, GoalsDialog))
+        dialog = window.dialog
+        assert isinstance(dialog, GoalsDialog)
+        dialog.tags["ramp"].setChecked(True)  # the tag proposes its goals as rows
+        app.processEvents()
+        dialog.grab().save(str(out / "goals-dialog.png"))
+        dialog.reject()
+        window.set_area(2)
+        wait(lambda: not window.jobs.active)
+        area = window.suggestions
+        area.budget.setValue(150)
+        area.start()  # "Rispetta gli obiettivi del mazzo" is on: the deck has goals
+        wait(lambda: area.table.rowCount() > 0 and not window.jobs.active)
+        shot("goals-suggestions")
+        window.close()
+        return
     if "--library" in sys.argv:
         from PySide6.QtCore import QPoint
         from PySide6.QtGui import QPainter

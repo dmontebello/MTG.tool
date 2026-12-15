@@ -128,6 +128,7 @@ class GoalsDialog(QDialog):
         self.tags: dict[str, QPushButton] = {}
         for i, style in enumerate(view.styles):
             tag = QPushButton(style.label)
+            tag.setObjectName("tag")
             tag.setCheckable(True)
             tag.setChecked(style.key in view.saved.playstyles)
             tag.toggled.connect(lambda on, key=style.key: self.toggled(key, on))
