@@ -1,0 +1,14 @@
+# prima dell'aggiornamento 
+> where mtgtool 
+C:\Users\montebello\AppData\Local\Programs\MTGtool\mtgtool.exe
+> mtgtool --version 
+mtgtool 0.2.1
+> mtgtool deck list 
+                      decks                       
+┌───────────┬─────────┬───────┬───────┬──────────┐
+│ name      │ version │ cards │ power │    price │
+├───────────┼─────────┼───────┼───────┼──────────┤
+│ GAIN&PAIN │      v2 │   100 │   7.7 │  35.96 € │
+│ LIESA-MIO │      v1 │   100 │   7.0 │ 291.14 € │
+│ liesa     │      v2 │   100 │   7.0 │ 690.13 € │
+└───────────┴─────────┴───────┴───────┴──────────┘
