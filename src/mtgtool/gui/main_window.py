@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 from mtgtool.gui.analysis_area import AnalysisArea
 from mtgtool.gui.deck_area import DeckArea
 from mtgtool.gui.dialogs import DeleteDeckDialog, FirstRun, ImportDialog, Settings
+from mtgtool.gui.goals_dialog import GoalsDialog
 from mtgtool.gui.help import GuideDialog, about_text
 from mtgtool.gui.labels import it_error
 from mtgtool.gui.library_tree import LibraryTree
@@ -37,7 +38,8 @@ from mtgtool.gui.theme import apply_theme, area_style
 from mtgtool.gui.topbar import TopBar
 from mtgtool.gui.widgets import button
 from mtgtool.gui.workers import Jobs
-from mtgtool.services import decklist, decks, desktop, live, stats, sync
+from mtgtool.metrics.goals import Goal
+from mtgtool.services import decklist, decks, desktop, goals, live, stats, sync
 from mtgtool.services.session import Session
 
 
@@ -92,6 +94,7 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(self.areas)
         self.status = StatusPanel()
         self.status.profile_requested.connect(lambda: self.settings(2))
+        self.status.goals_requested.connect(lambda: self.edit_goals())
         body.addWidget(self.status)
         self.report: stats.DeckReport | None = None
         self.deck_area = DeckArea(self)
@@ -200,6 +203,7 @@ class MainWindow(QMainWindow):
             "deck-report",
             "deck-marginal",
             "suggestion-pick",
+            "goals",
         ):
             self.jobs.cancel(key)
         self.report = None
@@ -207,8 +211,11 @@ class MainWindow(QMainWindow):
         self.status.setVisible(item and self.areas.currentIndex() != 1)
         self.sidebar.setVisible(self.areas.currentIndex() == 0 or not item)
         self.status.clear()
+        self.status.show_goals([])
+        self.suggestions.set_goals(goals.DeckGoals())
         if item:
             self.load_report()
+            self.load_goals()
             self.load_area()
 
     def current_area(self) -> Any:
@@ -225,6 +232,57 @@ class MainWindow(QMainWindow):
             "Analisi del mazzo",
             lambda s, p, c: live.view_report(s, name, version),
             self.report_ready,
+        )
+
+    def load_goals(self) -> None:
+        """The deck's goals with their traffic lights (from the stored stats of the version)."""
+        name, version = self.name, self.version
+
+        def read(
+            s: Session, p: object, c: object
+        ) -> tuple[goals.DeckGoals, list[goals.GoalStatus]]:
+            return goals.get(s, name), goals.evaluate(s, name, version)
+
+        self.jobs.start(
+            "goals",
+            "Obiettivi del mazzo",
+            read,
+            lambda result: self.goals_ready(name, version, *result),
+        )
+
+    def goals_ready(
+        self, name: str, version: int, saved: goals.DeckGoals, statuses: list[goals.GoalStatus]
+    ) -> None:
+        if (name, version) != (self.name, self.version):
+            return
+        self.status.show_goals(statuses)
+        self.suggestions.set_goals(saved)
+
+    def edit_goals(self, name: str | None = None) -> None:
+        """Open the goals dialog of a deck (the open one by default)."""
+        name = name or self.name
+        if not name:
+            return
+        version = self.version if name == self.name else None
+        self.jobs.start(
+            "goals-view",
+            "Obiettivi del mazzo",
+            lambda s, p, c: goals.view(s, name, version),
+            lambda view: self.show_goals_dialog(name, view),
+        )
+
+    def show_goals_dialog(self, name: str, view: goals.GoalsView) -> None:
+        dialog = GoalsDialog(self, name, view)
+        dialog.saved.connect(lambda tags, chosen: self.save_goals(name, tags, chosen))
+        self.show_dialog(dialog)
+
+    def save_goals(self, name: str, tags: list[str], chosen: list[Goal]) -> None:
+        """ "Salva obiettivi": the user's choice is stored for the deck (no version is created)."""
+        self.jobs.start(
+            "goals-save",
+            "Salvataggio obiettivi",
+            lambda s, p, c: goals.set_goals(s, name, tags, chosen),
+            lambda _: self.load_goals() if name == self.name else None,
         )
 
     def report_ready(self, report: stats.DeckReport) -> None:
@@ -309,6 +367,8 @@ class MainWindow(QMainWindow):
             self.restart_from(name, version)
         elif action == "note":
             self.edit_note(name, version)
+        elif action == "goals":
+            self.edit_goals(name)
 
     def run_and_reload(
         self, key: str, title: str, work: Callable[[Session], object], wanted: str = ""

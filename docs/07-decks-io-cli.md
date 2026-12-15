@@ -91,6 +91,7 @@ Tutti i comandi accettano `--json` per output macchina e `--db PATH`.
 | `mtgtool deck archive NAME` / `deck unarchive NAME` | nasconde / rimette in lista un mazzo (versioni conservate) |
 | `mtgtool deck rename OLD NEW` | cambia il nome di un mazzo (versioni, statistiche e suggerimenti lo seguono); errore se `NEW` esiste già o è vuoto |
 | `mtgtool deck note NAME VERSION "testo"` | cambia la nota di una versione salvata (non vuota); le carte non cambiano |
+| `mtgtool deck goals NAME [--set-playstyle Drain,Combo] [--goal metrica:min:max] [--remove-goal metrica]` | mostra o cambia playstyle e traguardi scelti dall'utente (doc 04 §16); le probabilità si scrivono in %, un estremo vuoto è aperto (`price_total::150`); attivare un tag da CLI non aggiunge i suoi traguardi |
 | `mtgtool deck delete NAME [--confirm NAME]` | elimina mazzo e versioni; senza `--confirm` chiede di scrivere il nome |
 | `mtgtool deck marginal NAME [--top 15]` | Δ marginale per carta (doc 04 §13) |
 | `mtgtool deck suggest NAME [--role ROLE] [--max-price EUR]` | carte del pool con v_c più alto non nel mazzo, con Δ stimato |
@@ -98,6 +99,7 @@ Tutti i comandi accettano `--json` per output macchina e `--db PATH`.
 | `mtgtool deck key NAME "Card"` / `lock NAME "Card"` | pezzo chiave / blocca per ottimizzatore |
 | `mtgtool deck export NAME [--version N] [--clip] [--sections]` | testo per Moxfield |
 | `mtgtool optimize NAME --budget EUR [...]` | suggerimenti numerati con Δ (doc 06 §6bis); non modifica il mazzo |
+| `mtgtool optimize NAME --budget EUR --no-goals` | ignora playstyle e traguardi del mazzo (predefinito: li rispetta, se ci sono; doc 06 §8) |
 | `mtgtool optimize list NAME` / `optimize show NAME ID` / `optimize drop NAME ID` | insiemi di suggerimenti salvati |
 | `mtgtool deck edit NAME --suggestions ID --pick 1,4,7 [--add …] [--remove …] --preview` | parte dai suggerimenti scelti (si combinano con `--add/--remove`); salva SOLO con `--save --note TEXT` |
 

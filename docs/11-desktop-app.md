@@ -95,7 +95,7 @@ Finestra principale (`gui/main_window.py`):
   (nome, colori), livello 2 le versioni (vN · gg/mm, nota sotto in grigio con tooltip), la più recente
   in alto; cartella «Archiviati (N)» in fondo, chiusa di default; campo «Cerca mazzo…» (nome e note).
   Un clic su un mazzo apre l'ultima versione, su una versione apre quella (tutte le aree). Tasto destro
-  su un **mazzo**: Apri ultima versione · Rinomina… · Obiettivi del mazzo… (disattivo fino a S04) ·
+  su un **mazzo**: Apri ultima versione · Rinomina… · Obiettivi del mazzo… (apre il dialogo, §5.15) ·
   Copia lista per Moxfield · Archivia / Ripristina dall'archivio · Elimina mazzo… (dialogo con il numero
   di versioni, il nome da scrivere e «Archivia invece»). Su una **versione**: Apri · Confronta con quella
   aperta (Analisi con «Confronta con» impostato) · Riparti da questa (modifiche in sospeso = differenza
@@ -127,7 +127,7 @@ Dove sono finite le vecchie schede:
 | Prezzi | Colonna Prezzo del Mazzo; totale e profilo nello StatusPanel; "Aggiorna dati" in alto |
 
 **StatusPanel.** Per la versione aperta: power grande con il motivo di eventuali minimi/tetti, i 4
-pilastri con barra, "Obiettivi" (segnaposto disattivato fino a S04), prezzo totale con il profilo
+pilastri con barra, "Obiettivi" (un semaforo per traguardo: blu dentro la fascia, arancio fuori, grigio non calcolabile; link "modifica", §5.15), prezzo totale con il profilo
 d'acquisto e il link "cambia" (apre Impostazioni › Profili), curva di mana. `show_delta(delta)` scrive
 accanto a ogni numero la differenza (blu se migliora, arancio se peggiora, grigio se uguale); senza
 delta non c'è nessun numero accanto. Lo usano le modifiche in sospeso (Mazzo) e le scelte
@@ -215,6 +215,17 @@ pre-spuntata, nessun "seleziona tutti", nessun "applica".** Sotto la tabella: "S
 applicassi tutti". Unico pulsante d'azione: "Porta in Modifica" (attivo con ≥ 1 selezionato), che apre
 §5.8 con i suggerimenti scelti nel pannello "Modifiche in sospeso", dove l'utente li rivede, aggiunge
 altro e salva con la nota. Elenco degli insiemi salvati (data, budget) con "Elimina".
+
+### 5.15 Obiettivi del mazzo (S04, doc 04 §16 e doc 06 §8)
+Dialogo da «modifica» nello Stato del mazzo o dal menu del mazzo. «Come deve girare»: i dieci playstyle
+come pulsanti attivabili (nessuno attivo da solo); sotto, «Proposti dal tema EDHREC: … (non attivati:
+decidi tu)». «Traguardi (fascia ideale)»: una riga per metrica con pallino (stato della versione aperta
+rispetto alla fascia scritta), min, max (vuoto = aperto), valore «ora», ✕; «+ Aggiungi traguardo» (riga
+con fascia vuota, che l'utente compila). Attivando un tag compaiono come righe i suoi traguardi di
+partenza: si cambiano o si tolgono prima di «Salva obiettivi». Una fascia senza estremi o con min > max
+non si salva. Gli obiettivi sono del mazzo (tabella `deck_goal`), non della versione: salvarli non crea
+versioni. In Suggerimenti, «Rispetta gli obiettivi del mazzo» è attiva (e si può togliere) solo se il
+mazzo ha obiettivi.
 
 ### 5.10 Prezzi
 Profilo attivo (menu a tendina) e pulsante "Gestisci profili" (§5.12). Totale, quota stimata

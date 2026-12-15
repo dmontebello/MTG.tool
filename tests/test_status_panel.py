@@ -36,7 +36,7 @@ def test_panel_shows_numbers_and_deltas_only_when_given(qtbot: QtBot, liesa: Ses
     assert panel.power_label.text() == f"{report.payload['power']:.1f}".replace(".", ",")
     assert panel.power_delta.text() == ""  # no delta: no number next to the value
     assert all("span" not in label.text() for label in panel.values.values())
-    assert not panel.goals.isEnabled()  # the goals dialog arrives with S04
+    assert panel.goals.isEnabled() and not panel.goals_edit.isVisible()  # no goals yet: "imposta"
     panel.show_delta(PanelDelta(power=0.4, pillars={"Win": -1.0}, price_cents=-120))
     assert "+0,4" in panel.power_delta.text()
     assert "−1,0" in panel.values["Win"].text() and "span" not in panel.values["Consistency"].text()

@@ -39,7 +39,7 @@ from mtgtool.gui.status_panel import PILLARS, PanelDelta, make_label, panel_delt
 from mtgtool.gui.theme import delta_text, tones
 from mtgtool.gui.widgets import eur, euro
 from mtgtool.optimize.suggestions import Suggestion
-from mtgtool.services import compute, decks, optimize
+from mtgtool.services import compute, decks, goals, optimize
 from mtgtool.services.progress import CancelToken, ProgressFn
 from mtgtool.services.session import Session
 
@@ -267,8 +267,8 @@ class SuggestionsArea(QWidget):
         col.addWidget(make_label("Carte da sostituire (facoltativo)", "muted"))
         col.addWidget(self.replace)
         self.goals = QCheckBox("Rispetta gli obiettivi del mazzo")
-        self.goals.setEnabled(False)  # the deck goals arrive with S04
-        self.goals.setToolTip("Gli obiettivi del mazzo arrivano con un prossimo aggiornamento.")
+        self.goals_key: tuple[object, ...] | None = None
+        self.set_goals(goals.DeckGoals())
         self.theme = QCheckBox("Mantieni il tema")
         self.theme.setChecked(True)
         self.breaks = QCheckBox("Consenti di rompere combo")
@@ -387,6 +387,22 @@ class SuggestionsArea(QWidget):
             )
         self.show_delta()
 
+    def set_goals(self, saved: goals.DeckGoals) -> None:
+        """ "Rispetta gli obiettivi del mazzo": on by default only if the deck has goals; once the
+        user changes it, it stays as they left it until the deck's goals change (docs/06 §8.4)."""
+        self.goals.setEnabled(not saved.empty)
+        self.goals.setToolTip(
+            ""
+            if not saved.empty
+            else "Il mazzo non ha obiettivi: impostali da «Obiettivi» nello Stato del mazzo."
+        )
+        key = (saved.playstyles, saved.goals)
+        if key != self.goals_key:
+            self.goals_key = key
+            self.goals.setChecked(not saved.empty)
+        elif saved.empty:
+            self.goals.setChecked(False)
+
     def refilter(self) -> None:
         self.table.show_kind(self.kind.currentData())
 
@@ -409,6 +425,7 @@ class SuggestionsArea(QWidget):
             "allow_break_combo": self.breaks.isChecked(),
             "budget_mode": self.mode(),
             "replace": tuple(n.strip() for n in self.replace.text().split(";") if n.strip()),
+            "respect_goals": self.goals.isEnabled() and self.goals.isChecked(),
         }
         self.limit = self.changes.value() or self.main_window.require_library().max_changes
         self.start_button.setEnabled(False)

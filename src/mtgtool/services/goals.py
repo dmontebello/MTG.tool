@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from mtgtool.config import resolve_path
+from mtgtool.config import Config, resolve_path
 from mtgtool.decks.pipeline import ensure_stats, load_saved
 from mtgtool.metrics.goals import (
     REGISTRY,
@@ -115,6 +115,34 @@ def set_goals(session: Session, name: str, tags: Sequence[str], goals: Sequence[
     return DeckGoals(unique_tags, checked)
 
 
+def _status(cfg: Config, goal: Goal, values: dict[str, float | None], commander: str) -> GoalStatus:
+    r: GoalResult = evaluate_goal(goal, values, cfg)
+    metric = REGISTRY[goal.metric]
+    return GoalStatus(
+        goal.metric,
+        metric.label.replace("{commander}", commander.split(",")[0]),
+        metric.unit,
+        r.value,
+        goal.lo,
+        goal.hi,
+        r.score,
+        r.state if r.value is not None else UNKNOWN,
+    )
+
+
+def _values_of(
+    session: Session, name: str, version: int | None
+) -> tuple[dict[str, float | None], str]:
+    """The metric values of a version (stored stats, simulation only if saved) and its commander."""
+    deck = load_deck(session, name, version)
+    payload = load_saved(session.conn, deck.deck["deck_id"], deck.version, simulated=True)
+    if payload is None:
+        payload = ensure_stats(session.conn, session.cfg, deck.deck, deck.version, simulated=False)
+    values = values_from_payload(payload, deck.entries, session.cfg)
+    commander = next((e.card.name for e in deck.entries if e.board == "commander"), "Comandante")
+    return values, commander
+
+
 def evaluate(session: Session, name: str, version: int | None = None) -> list[GoalStatus]:
     """The deck's goals against a version, in the order the user keeps them.
 
@@ -122,29 +150,46 @@ def evaluate(session: Session, name: str, version: int | None = None) -> list[Go
     when there is none (the simulation is never started from here).
     """
     saved = get(session, name)
-    deck = load_deck(session, name, version)
-    payload = load_saved(session.conn, deck.deck["deck_id"], deck.version, simulated=True)
-    if payload is None:
-        payload = ensure_stats(session.conn, session.cfg, deck.deck, deck.version, simulated=False)
-    values = values_from_payload(payload, deck.entries, session.cfg)
-    commander = next((e.card.name for e in deck.entries if e.board == "commander"), "Comandante")
-    result: list[GoalStatus] = []
-    for goal in saved.goals:
-        r: GoalResult = evaluate_goal(goal, values, session.cfg)
-        metric = REGISTRY[goal.metric]
-        result.append(
-            GoalStatus(
-                goal.metric,
-                metric.label.replace("{commander}", commander.split(",")[0]),
-                metric.unit,
-                r.value,
-                goal.lo,
-                goal.hi,
-                r.score,
-                r.state if r.value is not None else UNKNOWN,
-            )
-        )
-    return result
+    values, commander = _values_of(session, name, version)
+    return [_status(session.cfg, g, values, commander) for g in saved.goals]
+
+
+@dataclass(frozen=True, slots=True)
+class StyleInfo:
+    key: str
+    label: str
+    default_goals: tuple[Goal, ...]  # proposed when the user switches the tag on
+
+
+@dataclass(frozen=True, slots=True)
+class GoalsView:
+    """What the goals dialog shows: the saved choices, the tags, and the numbers of a version."""
+
+    commander: str
+    saved: DeckGoals
+    styles: tuple[StyleInfo, ...]
+    proposed: tuple[str, ...]  # tags that fit the EDHREC theme: shown, never switched on
+    values: dict[str, float | None]
+    cfg: Config
+
+    def status(self, goal: Goal) -> GoalStatus:
+        """``goal`` (also one not saved yet) against the numbers of the version."""
+        return _status(self.cfg, goal, self.values, self.commander)
+
+
+def view(session: Session, name: str, version: int | None = None) -> GoalsView:
+    values, commander = _values_of(session, name, version)
+    styles = tuple(
+        StyleInfo(k, s.label, s.default_goals) for k, s in playstyles(session).styles.items()
+    )
+    return GoalsView(
+        commander,
+        get(session, name),
+        styles,
+        tuple(proposed_playstyles(session, name)),
+        values,
+        session.cfg,
+    )
 
 
 def proposed_playstyles(session: Session, name: str) -> list[str]:
