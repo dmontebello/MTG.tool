@@ -2,6 +2,9 @@
 
 > Codice già provato dall'architetto su `main` (commit `ec03790`, tag `v0.3.0`): ruff, mypy e pytest
 > puliti (193 test, Linux, `QT_QPA_PLATFORM=offscreen`). Esegui alla lettera (AGENTS.md regola 10).
+> Rev. 2026-12-15 (segnalazione di Codex in OPEN_QUESTIONS, passo 8): `test_reason_column_keeps_its_room`
+> dipendeva dai font (a 760 px su Windows le colonne fisse occupano 518 px). Ora misura le colonne fisse e
+> dimensiona la tabella di conseguenza; il codice di `src/` non cambia. Vedi «Ripresa dopo il passo 9».
 
 Branch: `fix-polish-0.3` (da `main` aggiornato). PR: "T08: rifiniture dopo la 0.3.0".
 
@@ -300,13 +303,21 @@ def test_cli_prints_classification_start_and_end_only(monkeypatch: pytest.Monkey
 
 
 def test_reason_column_keeps_its_room(qtbot: QtBot) -> None:
+    """The width is measured on the fixed columns, so the test holds with any font."""
     table = SuggestionTable()
     qtbot.addWidget(table)
-    table.resize(760, 400)
     table.show()
     long = "Una carta dal nome davvero molto lungo, più lungo della colonna"
     table.fill([suggestion(1, "swap", (long, 1), (long, 1))])
+    header = table.horizontalHeader()
+    others = sum(
+        header.sectionSize(c) for c in range(table.columnCount()) if c not in (3, 4, REASON_COLUMN)
+    )
+    frame = table.width() - table.viewport().width()
+    table.resize(frame + others + REASON_MIN_WIDTH + 200, 400)  # names would want 2 × 130
+    qtbot.wait(50)
     assert table.columnWidth(REASON_COLUMN) >= REASON_MIN_WIDTH
+    assert table.columnWidth(3) <= 100 and table.columnWidth(4) <= 100
     assert table.horizontalScrollBar().maximum() == 0
 
 
@@ -329,6 +340,15 @@ def test_cancel_button_only_while_something_runs(qtbot: QtBot) -> None:
 ```
    Le terre base non contano nel massimo dei cambi: la riga dei conteggi dice quante ne escono.
 ```
+
+## Ripresa dopo il passo 9 (rev. 2026-12-15)
+Solo se i passi 0–9 sono già committati con il test della versione precedente:
+1. In `tests/test_polish.py` sostituisci l'intera funzione `test_reason_column_keeps_its_room` con quella
+   del passo 8 qui sopra (il resto del file non cambia).
+2. In `docs/OPEN_QUESTIONS.md`, nella voce «(T08, passo 8, `test_reason_column_keeps_its_room`)»: `- [ ]` →
+   `- [x]` e in fondo alla voce aggiungi: « Risolto dall'architetto (rev. 2026-12-15 del task): il test misura
+   le colonne fisse; `src/` invariato.»
+3. Esegui la Verifica, poi commit `T08: test della colonna Perché indipendente dai font` e prosegui dal passo 10.
 
 ## Passo 10 — Screenshot
 Con `tools/review_shots.py` (come in S04/S05) salva in `.github/review/t08/` almeno l'area

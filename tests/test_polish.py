@@ -89,13 +89,21 @@ def test_cli_prints_classification_start_and_end_only(monkeypatch: pytest.Monkey
 
 
 def test_reason_column_keeps_its_room(qtbot: QtBot) -> None:
+    """The width is measured on the fixed columns, so the test holds with any font."""
     table = SuggestionTable()
     qtbot.addWidget(table)
-    table.resize(760, 400)
     table.show()
     long = "Una carta dal nome davvero molto lungo, più lungo della colonna"
     table.fill([suggestion(1, "swap", (long, 1), (long, 1))])
+    header = table.horizontalHeader()
+    others = sum(
+        header.sectionSize(c) for c in range(table.columnCount()) if c not in (3, 4, REASON_COLUMN)
+    )
+    frame = table.width() - table.viewport().width()
+    table.resize(frame + others + REASON_MIN_WIDTH + 200, 400)  # names would want 2 × 130
+    qtbot.wait(50)
     assert table.columnWidth(REASON_COLUMN) >= REASON_MIN_WIDTH
+    assert table.columnWidth(3) <= 100 and table.columnWidth(4) <= 100
     assert table.horizontalScrollBar().maximum() == 0
 
 
