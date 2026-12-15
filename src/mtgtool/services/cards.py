@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 from dataclasses import dataclass
+from time import perf_counter
 
 from mtgtool.classify.pipeline import (
     classification_is_stale,
@@ -80,12 +81,18 @@ def refresh_classification(
     """
     if not classification_is_stale(session.conn, session.cfg):
         return False
-    progress("classify", 0, 0, "Regole cambiate: aggiorno la classificazione delle carte…")
+    total = session.conn.execute("SELECT COUNT(*) FROM card").fetchone()[0]
+    progress("classify", 0, total, "Regole cambiate: aggiorno la classificazione delle carte…")
+    started = perf_counter()
 
     def checkpoint(done: int) -> None:
         if cancel:
             cancel.check()
-        progress("classify", done, 0, "Classificazione carte")
+        progress("classify", done, total, "Classificazione carte")
 
-    classify_all(session.conn, session.cfg, checkpoint)
+    count = classify_all(session.conn, session.cfg, checkpoint)
+    seconds = perf_counter() - started
+    progress(
+        "classify", total, total, f"Classificazione completata: {count} carte in {seconds:.0f} s"
+    )
     return True

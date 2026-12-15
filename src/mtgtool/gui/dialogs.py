@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (
 )
 
 from mtgtool.gui.labels import it_error
-from mtgtool.gui.widgets import button, spin
+from mtgtool.gui.widgets import button, local_time, spin
 from mtgtool.services import decks, desktop, prices, settings, sync
 
 if TYPE_CHECKING:
@@ -220,7 +220,7 @@ class Settings(QDialog):
         data.addRow("Cartella", QLabel(str(lib.directory)))
         data.addRow("Dimensione", QLabel(f"{lib.size / 1024**2:,.1f} MiB"))
         for source, date in lib.sync:
-            data.addRow(source, QLabel(date))
+            data.addRow(source, QLabel(local_time(date)))
         if not lib.sync:
             data.addRow("Ultimo sync", QLabel("Nessuna data registrata"))
         data.addRow(button("Aggiorna tutto", lambda: window.sync_data(sync.SyncRequest(all=True))))

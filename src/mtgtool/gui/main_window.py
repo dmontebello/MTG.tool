@@ -36,7 +36,7 @@ from mtgtool.gui.status_panel import StatusPanel
 from mtgtool.gui.suggestions_area import SuggestionsArea
 from mtgtool.gui.theme import apply_theme, area_style
 from mtgtool.gui.topbar import TopBar
-from mtgtool.gui.widgets import button
+from mtgtool.gui.widgets import button, last_sync
 from mtgtool.gui.workers import Jobs
 from mtgtool.metrics.goals import Goal
 from mtgtool.services import decklist, decks, desktop, goals, live, stats, sync
@@ -109,6 +109,8 @@ class MainWindow(QMainWindow):
         self.progress = QProgressBar()
         self.progress.setFixedWidth(130)
         self.cancel_button = button("Annulla", self.jobs.cancel)
+        self.cancel_button.setToolTip("Interrompe l'operazione in corso")
+        self.cancel_button.hide()  # only while an operation runs, next to its progress bar
         bar = self.statusBar()
         bar.addWidget(self.message, 1)
         for w in (self.progress, self.cancel_button, self.profile_label):
@@ -518,12 +520,14 @@ class MainWindow(QMainWindow):
         self.progress.show()
         self.progress.setRange(0, total)
         self.progress.setValue(done)
+        self.cancel_button.show()
         self.cancel_button.setEnabled(True)
 
     def idle(self) -> None:
         self.progress.hide()
         self.cancel_button.setEnabled(False)
-        last = self.library and max((d for _, d in self.library.sync), default="")
+        self.cancel_button.hide()
+        last = self.library and last_sync(d for _, d in self.library.sync)
         self.message.setText(f"Ultimo sync · {last}" if last else "Pronto")
         if self.closing:
             self.close()

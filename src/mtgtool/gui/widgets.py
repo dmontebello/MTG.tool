@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Sequence
+from datetime import datetime
 from typing import Any
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, QPersistentModelIndex, QPoint, Qt
@@ -49,6 +50,26 @@ def euro(cents: int) -> str:
 def eur(cents: int | None) -> str:
     """Like :func:`euro`, with "—" for a missing price."""
     return "—" if cents is None else euro(cents)
+
+
+def local_time(iso: str) -> str:
+    """An ISO timestamp (UTC in the database) as local "13/12/2026 23:41"; other text unchanged."""
+    try:
+        moment = datetime.fromisoformat(iso)
+    except ValueError:
+        return iso
+    return moment.astimezone().strftime("%d/%m/%Y %H:%M")
+
+
+def last_sync(dates: Iterable[str]) -> str:
+    """The latest of the sync dates as :func:`local_time`, "" if none is a date."""
+    moments = []
+    for iso in dates:
+        try:
+            moments.append(datetime.fromisoformat(iso))
+        except ValueError:
+            continue
+    return local_time(max(moments).isoformat()) if moments else ""
 
 
 class Rows(QAbstractTableModel):
