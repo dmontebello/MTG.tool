@@ -56,7 +56,9 @@ ottimizzare mazzi Magic: The Gathering formato Commander.
   task (anche in `docs/OPEN_QUESTIONS.md`).
 - **Non mergiare mai la PR, non creare tag, non cancellare branch remoti.** La PR la rivede l'architetto; merge,
   tag e pulizia li fa Davide.
-- Se il task precedente non è ancora mergiato in `main`: fermati e chiedi, non impilare branch.
+- Se il task precedente non è ancora mergiato in `main`: fermati e chiedi, senza aprire PR né branch.
+- Lavora sempre nella cartella del repo (`C:\GIT\MTG.tool\MTG.tool`), **niente `git worktree`**: i file
+  dell'architetto non committati sono lì.
 - Mai committare `data/`, `.venv/`, file `*.sqlite`, segreti (`secrets.env`, token).
 
 ## Mappa dei documenti
