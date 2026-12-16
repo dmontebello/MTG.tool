@@ -3,6 +3,12 @@
 Le versioni più recenti sono in alto. Per aggiornare installa il nuovo MSI sopra il vecchio:
 i tuoi mazzi e i dati restano.
 
+## 0.5.1 — 16/12/2026
+
+- Impostazioni: la riga «Immagini: N file, X MB» si aggiorna ogni volta che apri la finestra.
+- Dopo «Svuota immagini…» non resta più la scritta «Pulizia immagini» in basso.
+- Nuova voce **Aiuto › Novità**: l'elenco delle novità di ogni versione.
+
 ## 0.5.0 — 16/12/2026
 
 - **Immagini delle carte nei tooltip**: passando sul nome di una carta vedi la sua immagine.

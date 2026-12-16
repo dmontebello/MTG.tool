@@ -1,0 +1,2 @@
+> Test-Path "$env:LOCALAPPDATA\Programs\MTGtool\_internal\CHANGELOG.md"
+True
