@@ -1,36 +1,92 @@
-"""Italian names of the card roles (docs/03 §2) and of the validation messages for the interface."""
+"""Names of the card roles (docs/03 §2), card tooltips and Italian validation messages for the
+interface.
+
+The roles keep the English names players use on EDHREC and Scryfall (Draw, Ramp, Removal…); the
+tooltip gives the Italian meaning (T10).
+"""
 
 import re
+from html import escape
+
+from mtgtool.domain.models import Card
 
 ROLE_LABELS = {
-    "LAND": "Terra",
-    "RAMP_ROCK": "Rocce di mana",
-    "RAMP_DORK": "Creature di mana",
-    "RAMP_LAND": "Ramp di terre",
-    "RAMP_RITUAL": "Rituali",
-    "FAST_MANA": "Mana veloce",
-    "COST_REDUCER": "Riduzioni di costo",
-    "DRAW": "Pescate",
+    "LAND": "Land",
+    "RAMP_ROCK": "Mana rock",
+    "RAMP_DORK": "Mana dork",
+    "RAMP_LAND": "Land ramp",
+    "RAMP_RITUAL": "Ritual",
+    "FAST_MANA": "Fast mana",
+    "COST_REDUCER": "Cost reducer",
+    "DRAW": "Draw",
     "TUTOR": "Tutor",
-    "REMOVAL": "Rimozioni",
-    "BOARD_WIPE": "Spazzatutto",
-    "COUNTER": "Contromagie",
-    "PROTECTION": "Protezione",
-    "RECURSION": "Ricorsione",
-    "GRAVEYARD_HATE": "Odio per il cimitero",
-    "LIFEGAIN": "Guadagno di vita",
+    "REMOVAL": "Removal",
+    "BOARD_WIPE": "Board wipe",
+    "COUNTER": "Counterspell",
+    "PROTECTION": "Protection",
+    "RECURSION": "Recursion",
+    "GRAVEYARD_HATE": "Graveyard hate",
+    "LIFEGAIN": "Lifegain",
     "DRAIN": "Drain",
-    "SAC_OUTLET": "Sacrificio",
-    "TOKEN_MAKER": "Pedine",
-    "FINISHER": "Finalizzatori",
+    "SAC_OUTLET": "Sac outlet",
+    "TOKEN_MAKER": "Tokens",
+    "FINISHER": "Finisher",
     "STAX": "Stax",
-    "MASS_LAND_DENIAL": "Distruzione di terre",
-    "EXTRA_TURN": "Turni extra",
+    "MASS_LAND_DENIAL": "Land destruction",
+    "EXTRA_TURN": "Extra turn",
 }
+
+# What each role means, in Italian: the tooltip of the role names
+ROLE_MEANINGS = {
+    "LAND": "terra",
+    "RAMP_ROCK": "artefatto che produce mana",
+    "RAMP_DORK": "creatura che produce mana",
+    "RAMP_LAND": "cerca o mette in gioco terre in più",
+    "RAMP_RITUAL": "mana in più per un turno solo",
+    "FAST_MANA": "mana in più a costo 0-1",
+    "COST_REDUCER": "riduce il costo delle altre magie",
+    "DRAW": "pesca carte",
+    "TUTOR": "cerca una carta nel grimorio",
+    "REMOVAL": "rimuove un permanente avversario",
+    "BOARD_WIPE": "spazza via molti permanenti",
+    "COUNTER": "contromagia",
+    "PROTECTION": "protegge le tue carte",
+    "RECURSION": "riprende carte dal cimitero",
+    "GRAVEYARD_HATE": "colpisce i cimiteri",
+    "LIFEGAIN": "guadagno di punti vita",
+    "DRAIN": "fa perdere vita agli avversari",
+    "SAC_OUTLET": "sacrifica permanenti a piacere",
+    "TOKEN_MAKER": "crea pedine",
+    "FINISHER": "chiude la partita",
+    "STAX": "rallenta gli avversari",
+    "MASS_LAND_DENIAL": "distrugge molte terre",
+    "EXTRA_TURN": "turni aggiuntivi",
+}
+_BY_LABEL = {label: role for role, label in ROLE_LABELS.items()}
 
 
 def role_label(role: str) -> str:
     return ROLE_LABELS.get(role, role)
+
+
+def roles_tip(text: str) -> str:
+    """Tooltip of a " · "-joined list of role names: each name with its Italian meaning."""
+    lines = []
+    for label in (x for x in text.split(" · ") if x):
+        meaning = ROLE_MEANINGS.get(_BY_LABEL.get(label, ""), "")
+        lines.append(f"{label}: {meaning}" if meaning else label)
+    return "\n".join(lines)
+
+
+def card_tip(card: Card) -> str:
+    """Tooltip of a card name: name and cost, type, English Oracle text (rich text, so it wraps)."""
+    head = f"<b>{escape(card.name)}</b>"
+    if card.mana_cost:
+        head += f" {escape(card.mana_cost)}"
+    parts = [head, f"<i>{escape(card.type_line)}</i>"]
+    if card.oracle_text:
+        parts.append(escape(card.oracle_text).replace("\n", "<br>"))
+    return "<qt>" + "<br>".join(parts) + "</qt>"
 
 
 # The CLI keeps the English messages of ``io_text.validate_deck``, ``deck_size_error`` and the

@@ -28,6 +28,24 @@ CONDITION_ABBR = {
 LANGUAGES = (
     "en", "fr", "de", "it", "jp", "kr", "pt", "ru", "es", "zh-CN", "zh-TW", "nl", "cz", "hu", "pl",
 )  # fmt: skip
+# CardTrader language code -> Italian name (profile form, summaries), in the order of the form
+LANGUAGE_NAMES = {
+    "en": "Inglese",
+    "it": "Italiano",
+    "fr": "Francese",
+    "de": "Tedesco",
+    "es": "Spagnolo",
+    "pt": "Portoghese",
+    "jp": "Giapponese",
+    "kr": "Coreano",
+    "ru": "Russo",
+    "zh-CN": "Cinese semplificato",
+    "zh-TW": "Cinese tradizionale",
+    "nl": "Olandese",
+    "cz": "Ceco",
+    "hu": "Ungherese",
+    "pl": "Polacco",
+}
 FOIL_MODES = ("exclude", "allow", "only")
 STRATEGIES = ("min", "avg_cheapest")
 FALLBACKS = ("cardmarket", "none")
@@ -165,10 +183,12 @@ def label(profile: PurchaseProfile) -> str:
 
 
 def describe(profile: PurchaseProfile) -> str:
-    """Short text for reports: ``it, en · ≥ SP · no foil`` (docs/12 §5)."""
+    """Short text for reports: ``Italiano, Inglese · ≥ SP · no foil · CardTrader`` (docs/12 §5)."""
     foil = {"exclude": "no foil", "only": "solo foil", "allow": "foil ok"}[profile.foil]
     parts = [
-        ", ".join(profile.languages) if profile.languages else "qualsiasi lingua",
+        ", ".join(LANGUAGE_NAMES.get(c, c) for c in profile.languages)
+        if profile.languages
+        else "qualsiasi lingua",
         f"≥ {CONDITION_ABBR.get(profile.min_condition, profile.min_condition)}",
         foil,
     ]

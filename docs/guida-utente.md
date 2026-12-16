@@ -136,7 +136,10 @@ dalle carte e non dal caso.
    senza gruppi: scegli in alto a destra, la scelta viene ricordata). Clic sul nome di un gruppo per
    aprirlo o chiuderlo; clic su un'intestazione per ordinare dentro ogni gruppo. Sopra la lista c'è il campo **+ Aggiungi carta** (solo carte legali
    nei colori del comandante, con prezzo e statistiche EDHREC; *Idee da EDHREC* propone le carte
-   più usate che non hai).
+   più usate che non hai). Passa il mouse sul nome di una carta per leggerne costo, tipo e testo
+   (in inglese, come su Scryfall); sui ruoli per il loro significato. I ruoli hanno i nomi inglesi
+   usati da EDHREC e Scryfall: *Draw* = pesca carte, *Removal* = rimozione, *Board wipe* = spazza il
+   campo, *Ramp*, *Tutor*, *Finisher*…
 2. Togli una carta con il **−** a fine riga, aggiungine una dal campo di ricerca: compaiono in
    **Modifiche in sospeso**, in basso, e puoi annullarle una per una (**×**) o tutte (*Annulla tutto*).
 3. Nel pannello **Stato del mazzo** vedi subito cosa cambia (power, pilastri, prezzo). *Simula
@@ -205,7 +208,9 @@ Vuoi che il mazzo costi meno, o vuoi spendere un budget nel modo migliore?
    un'entrata singola). Ognuno mostra il motivo, la differenza di prezzo e l'effetto sul mazzo
    **se lo applichi da solo**.
 4. **Nessun suggerimento è selezionato.** Spunta tu quelli che ti convincono: sotto vedi spesa e
-   delta della tua selezione.
+   delta della tua selezione. La casella nell'intestazione della prima colonna li spunta tutti (o li
+   toglie tutti) con un clic, se preferisci partire da lì. Passa il mouse su una carta di *Esce* o
+   *Entra* per leggerne costo, tipo e testo.
 5. **Porta nel mazzo →**: i suggerimenti scelti arrivano in *Modifiche in sospeso* dell'area Mazzo.
    Lì puoi aggiungere altro, togliere qualcosa e salvare la versione con la tua nota.
 

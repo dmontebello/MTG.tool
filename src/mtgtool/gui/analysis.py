@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 from mtgtool.gui.charts import Chart
+from mtgtool.gui.labels import role_label
 from mtgtool.gui.widgets import Page, Table, eur, row
 from mtgtool.services import card_detail, live, stats
 
@@ -28,6 +29,11 @@ def source(info: Any) -> str:
     return {"cardtrader": f"CT ({info.n_listings})", "cardmarket": "CM~", "basic": "Base"}.get(
         info.source, "—"
     )
+
+
+def roles_row(row: Any) -> tuple[str, object, object]:
+    """A row of the "Ruoli" tab: the role by its name, not its code."""
+    return (role_label(str(row[0])), row[1], row[2])
 
 
 def open_detail(window: MainWindow, name: str) -> None:
@@ -75,7 +81,7 @@ def show_detail(window: MainWindow, detail: card_detail.Detail) -> None:
     tabs = QTabWidget()
     right.addWidget(tabs)
     for label, headers, rows in (
-        ("Ruoli", ("Ruolo", "Intensità", "Sorgente"), sheet.roles),
+        ("Ruoli", ("Ruolo", "Intensità", "Sorgente"), [roles_row(r) for r in sheet.roles]),
         ("Meccaniche", ("Meccanica", "Direzione", "Peso"), sheet.mechanics),
         ("Combo", ("Pezzi",), [(c,) for c in detail.combos]),
         (

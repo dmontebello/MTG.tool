@@ -216,7 +216,7 @@ def test_grouped_list_sorts_inside_groups_and_remembers_choices(
     # grouping by role is remembered in settings.toml
     deck.group.setCurrentIndex(deck.group.findData("role"))
     qtbot.waitUntil(lambda: not window.jobs.active, timeout=20000)
-    assert any(g.label == "Terra" for g in model.groups)
+    assert any(g.label == "Land" for g in model.groups)
     assert settings.user_settings(cfg).ui.group_by == "role"
     # "−" on a card puts it in the pending changes
     deck.group.setCurrentIndex(deck.group.findData("none"))

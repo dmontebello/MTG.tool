@@ -6,24 +6,7 @@ One source for the labels and the tooltips of the profile form: the internal cod
 
 from __future__ import annotations
 
-# CardTrader language code -> Italian name, in the order of the form
-LANGUAGE_NAMES: dict[str, str] = {
-    "en": "Inglese",
-    "it": "Italiano",
-    "fr": "Francese",
-    "de": "Tedesco",
-    "es": "Spagnolo",
-    "pt": "Portoghese",
-    "jp": "Giapponese",
-    "kr": "Coreano",
-    "ru": "Russo",
-    "zh-CN": "Cinese semplificato",
-    "zh-TW": "Cinese tradizionale",
-    "nl": "Olandese",
-    "cz": "Ceco",
-    "hu": "Ungherese",
-    "pl": "Polacco",
-}
+from mtgtool.prices.profile import LANGUAGE_NAMES as LANGUAGE_NAMES  # one table, also for summaries
 
 # CardTrader condition -> label, best first
 CONDITION_LABELS: dict[str, str] = {

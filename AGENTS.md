@@ -28,8 +28,9 @@ ottimizzare mazzi Magic: The Gathering formato Commander.
    comando esplicito dell'utente su modifiche che ha scelto lui, carta per carta (import della sua lista,
    modifica manuale, ripristino di una versione). Ottimizzatore, `deck suggest`, suggerimenti EDHREC e
    ogni funzione futura producono **suggerimenti con la loro valutazione**, mai modifiche applicate.
-   Vietati: "applica tutto", "accetta proposta", selezioni pre-spuntate, "seleziona tutti", salvataggi
-   automatici.
+   Vietati: "applica tutto", "accetta proposta", selezioni pre-spuntate e salvataggi automatici.
+   Ammessa (2026-12-15): la casella «seleziona / deseleziona tutto» nell'intestazione di un elenco di
+   suggerimenti, mai spuntata all'apertura, che agisce solo quando l'utente la clicca.
 10. **Task in `docs/tasks/`** (dal 2026-12-14): quando il prompt indica un file `docs/tasks/Txx-*.md`,
     eseguilo **alla lettera** secondo `docs/tasks/README.md`. Non progettare, non estendere, non
     rifattorizzare: se un passo non torna, fermati e scrivilo in `OPEN_QUESTIONS.md`.

@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QRadioButton,
     QScrollArea,
+    QSizePolicy,
     QTabWidget,
     QVBoxLayout,
     QWidget,
@@ -213,7 +214,10 @@ def radio(text: str, tip: str, on: bool = False) -> QRadioButton:
 
 
 def column(*widgets: QWidget) -> QWidget:
+    """Widgets one under the other; the column never grows taller than its content (T10: no
+    empty band under the lists of the profile form when the dialog is tall)."""
     holder = QWidget()
+    holder.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
     lay = QVBoxLayout(holder)
     lay.setContentsMargins(0, 0, 0, 0)
     for w in widgets:
@@ -247,7 +251,10 @@ class ProfileForm(QWidget):
         scroll.setMinimumHeight(380)
         outer.addWidget(scroll)
         inner = QWidget()
-        form = QFormLayout(inner)
+        stack = QVBoxLayout(inner)
+        form = QFormLayout()
+        stack.addLayout(form)
+        stack.addStretch(1)  # a tall dialog leaves the free room under the form, not between rows
         scroll.setWidget(inner)
 
         def field(label: str, widget: QWidget, tip: str) -> None:
