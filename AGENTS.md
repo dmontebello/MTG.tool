@@ -9,7 +9,8 @@ ottimizzare mazzi Magic: The Gathering formato Commander.
    modulo su cui lavori. Non inventare formule, costanti o nomi: sono tutti nei documenti.
    Se qualcosa manca o è ambiguo, NON improvvisare: aggiungi una voce in `docs/OPEN_QUESTIONS.md`
    e implementa il comportamento più semplice indicato come "default" nel documento.
-2. **Lavora nell'ordine** di `docs/09-roadmap.md` (fasi A→E, H, U, F, P, O, G2, S, …). Un commit per task, una PR per fase (vedi "Workflow git").
+2. **Lavora nell'ordine** di `docs/CODA.md`: prendi solo il task che il prompt di Davide indica (o, se il prompt
+   dice «il prossimo», il primo con stato `pronto`). Un branch, un commit per passo e una PR per task (vedi "Workflow git").
 3. **Tutte le costanti numeriche** vanno in `config/default.toml`, mai hardcoded nel codice.
    I nomi delle chiavi sono quelli indicati nei documenti (sezioni "Config").
 4. **Nessuna AI/LLM a runtime.** Tutto il calcolo è deterministico. La rete serve solo al sync
@@ -38,22 +39,24 @@ ottimizzare mazzi Magic: The Gathering formato Commander.
     rifattorizzare: se un passo non torna, fermati e scrivilo in `OPEN_QUESTIONS.md`.
     Dal 2026-12-16 i task danno la **specifica** (file, firme, comportamento, test richiesti), di
     norma non il codice: scrivi tu il codice minimo che la rispetta, con i test elencati. I task
-    `Sxx-*.md` seguono anche `docs/tasks/S00-README.md`. Le issue GitHub sono la coda del lavoro:
-    se il task cita un'issue, la PR contiene `Closes #N`.
+    `Sxx-*.md` seguono anche `docs/tasks/S00-README.md`. La coda del lavoro è `docs/CODA.md`
+    (non le issue GitHub): non modificarla, la aggiorna l'architetto.
 
-## Workflow git (obbligatorio)
+## Workflow git (obbligatorio, dal 2026-12-16)
 
-- `main` è l'unico branch stabile: contiene sempre tutto il lavoro già approvato.
-- **Un branch per fase** della roadmap, creato SEMPRE dall'ultimo `main`:
-  `git switch main && git pull --ff-only && git switch -c phase-<lettera>-<nome>` (es. `phase-c-edhrec-power`).
-  Hotfix fuori fase: `fix-<nome>`, sempre da `main`.
-- **Vietato** creare un branch a partire da un altro branch di lavoro (niente catene di PR).
-- Dentro il branch: un commit per task, messaggio `<Task>: <descrizione>` (es. `C3: internal and EDHREC synergy`).
-- A fine fase: `git push -u origin <branch>` e **una sola PR** verso `main`, titolo `Fase <X>: <nome>`,
-  descrizione con l'elenco dei task e l'output delle verifiche richieste.
-- La fase successiva parte solo dopo il merge della PR (merge commit), poi:
-  `git switch main && git pull --ff-only && git branch -d <branch> && git push origin --delete <branch>`.
-- Se l'utente chiede di partire prima del merge: chiedere conferma, mai impilare branch di propria iniziativa.
+- `main` è l'unico branch stabile. **Un branch per task**, sempre dall'ultimo `main`:
+  `git switch main; git pull --ff-only; git switch -c <branch indicato nel task>`.
+  Se il task non lo indica: `task-<id>-<nome-breve>` (es. `task-t13-verifica-x64`). Mai un branch da un altro branch.
+- **Passo 0 di ogni task:** committa i file non committati che il task elenca (task, `docs/CODA.md`, regole) e fai
+  `git rm` dei file di task già mergiati se il task lo chiede. Messaggio: `<ID>: task e documenti dell'architetto`.
+- Commit: `<ID>: <descrizione>` (es. `R06: versione 0.5.1`). `git add` dei soli file toccati dal task, mai `git add -A`
+  se in cartella ci sono file estranei.
+- Fine task: `git push -u origin <branch>` e **una PR verso `main`** con: titolo indicato nel task (default
+  `<ID>: <titolo del task>`), elenco dei commit, output completo della sezione «Verifica», scelte non coperte dal
+  task (anche in `docs/OPEN_QUESTIONS.md`).
+- **Non mergiare mai la PR, non creare tag, non cancellare branch remoti.** La PR la rivede l'architetto; merge,
+  tag e pulizia li fa Davide.
+- Se il task precedente non è ancora mergiato in `main`: fermati e chiedi, non impilare branch.
 - Mai committare `data/`, `.venv/`, file `*.sqlite`, segreti (`secrets.env`, token).
 
 ## Mappa dei documenti
@@ -73,4 +76,6 @@ ottimizzare mazzi Magic: The Gathering formato Commander.
 | `docs/10-install.md` | SUPERATO — storico dell'installazione WSL2 |
 | `docs/11-desktop-app.md` | App desktop: architettura services/CLI/GUI, schermate PySide6, percorsi Windows, solver HiGHS, MSI |
 | `docs/12-purchase-preferences.md` | Profili d'acquisto e prezzi CardTrader per profilo |
+| `docs/CODA.md` | Coda dei task (stato, agente, file di specifica) |
+| `docs/tasks/` | Specifiche dei task aperti (`README.md`: regole per Codex; `S00-README.md`: regole per Sonnet) |
 | `docs/OPEN_QUESTIONS.md` | Dubbi aperti da verificare |

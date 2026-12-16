@@ -19,15 +19,13 @@ Davide: italiano, risposte dirette e analitiche, comandi pronti all'uso (PowerSh
 ## Coda del lavoro (dal 2026-12-16)
 - Ruoli confermati da Davide: architetto = prompt e review delle PR; **Codex** = task minori e semplici
   (`Txx`); **Sonnet** = task un po' più complessi (`Sxx`).
-- Feature e fix non lavorati subito vanno nelle **issue GitHub** del repo (etichette `codex`, `sonnet`,
-  `decisione`, `release`, più `bug`/`enhancement`). `docs/BACKLOG.md` resta come storico, non si aggiorna più.
-- Quando un task chiude un'issue, il titolo o la descrizione della PR contiene `Closes #N`.
-- L'architetto non raggiunge GitHub: prepara i comandi `gh issue create` e Davide li lancia.
-- Le issue sono la coda (titolo, etichetta, due righe). La **specifica** di un task che parte è un file
-  MD in `docs/tasks/` (`Txx-*.md` o `Sxx-*.md`), scritto dall'architetto, non committato da lui; l'issue
-  rimanda al file. Il Passo 0 del task lo committa.
-- **Dopo il merge** i file dei task chiusi si eliminano: il Passo 0 del task successivo fa `git rm` dei
-  file di task già mergiati (restano nella storia git). Non si eliminano `README.md` e `S00-README.md`.
+- **Coda = `docs/CODA.md`** (deciso da Davide il 2026-12-16 al posto delle issue GitHub, che l'architetto non
+  raggiunge). Una riga per voce: ID, agente (`codex`/`sonnet`/`davide`), stato (`pronto`, `in corso`, `PR #N`,
+  `bloccato: <motivo>`), file di specifica. La aggiorna solo l'architetto; i file restano non committati e li
+  committa il Passo 0 del task successivo.
+- Specifica di un task = file MD in `docs/tasks/` (`Txx`, `Sxx`, `Rxx` per le release). Dopo il merge il Passo 0
+  del task successivo fa `git rm` dei task chiusi. `docs/BACKLOG.md` è solo storico.
+- Regole per gli agenti (branch, commit, PR, mai mergiare): `AGENTS.md` «Workflow git» e `docs/tasks/README.md`.
 
 ## Accesso al repo
 - Repo locale su Windows ARM64: `C:\GIT\MTG.tool\MTG.tool` (cartella annidata). GitHub
@@ -78,6 +76,7 @@ git branch -d <branch>; git push origin --delete <branch>
   casella pre-spuntata). Tag `v0.3.0` creato da Davide dopo il merge. x64 da GitHub Actions mai collaudato.
 - 0.4.0: T08–T10, S06–S08, prove in `packaging/evidence/0.4.0/`.
 - 0.5.0: S09, prove in `packaging/evidence/0.5.0/`.
+- 0.5.1: T11, T12 (R06, prove in `packaging/evidence/0.5.1/`).
 - UI: 3 aree (Mazzo, Analisi, Suggerimenti) + pannello "Stato del mazzo"; tavole in
   `docs/ui-tavole/` (copia dell'artifact https://claude.ai/artifact/QpAZhetaM8MAi8aQCUZhSS).
 
