@@ -30,7 +30,7 @@ from mtgtool.gui.deck_area import DeckArea
 from mtgtool.gui.dialogs import DeleteDeckDialog, FirstRun, ImportDialog, Settings
 from mtgtool.gui.edhrec_page import ThemesDialog
 from mtgtool.gui.goals_dialog import GoalsDialog
-from mtgtool.gui.help import GuideDialog, about_text
+from mtgtool.gui.help import ChangelogDialog, GuideDialog, about_text
 from mtgtool.gui.image_fetch import ImageFetcher
 from mtgtool.gui.labels import it_error
 from mtgtool.gui.library_tree import LibraryTree
@@ -72,6 +72,7 @@ class MainWindow(QMainWindow):
             lambda: self.sync_data(sync.SyncRequest(all=True)),
             self.settings,
             self.show_guide,
+            self.show_changelog,
             self.show_about,
         )
         self.topbar.area_selected.connect(self.set_area)
@@ -168,6 +169,9 @@ class MainWindow(QMainWindow):
 
     def show_guide(self) -> None:
         self.show_dialog(GuideDialog(self))
+
+    def show_changelog(self) -> None:
+        self.show_dialog(ChangelogDialog(self))
 
     def show_about(self) -> None:
         QMessageBox.about(self, "MTGtool", about_text())

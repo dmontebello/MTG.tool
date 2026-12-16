@@ -90,7 +90,7 @@ budget, Prezzi) sono sostituite da **tre aree di lavoro** scelte da una barra in
 Finestra principale (`gui/main_window.py`):
 - **Barra in alto** (56 px, `gui/topbar.py`): nome app; pulsanti-area *Mazzo*, *Analisi*,
   *Suggerimenti* (uno attivo); a destra *Importa da Moxfield*, *Aggiorna dati*, *Impostazioni*,
-  *? Aiuto*.
+  *? Aiuto* (Guida utente, Novità, Informazioni).
 - **Sinistra** (S03, `gui/library_tree.py` `LibraryTree`): libreria **ad albero** — livello 1 i mazzi
   (nome, colori), livello 2 le versioni (vN · gg/mm, nota sotto in grigio con tooltip), la più recente
   in alto; cartella «Archiviati (N)» in fondo, chiusa di default; campo «Cerca mazzo…» (nome e note).

@@ -36,6 +36,10 @@ ottimizzare mazzi Magic: The Gathering formato Commander.
 10. **Task in `docs/tasks/`** (dal 2026-12-14): quando il prompt indica un file `docs/tasks/Txx-*.md`,
     eseguilo **alla lettera** secondo `docs/tasks/README.md`. Non progettare, non estendere, non
     rifattorizzare: se un passo non torna, fermati e scrivilo in `OPEN_QUESTIONS.md`.
+    Dal 2026-12-16 i task danno la **specifica** (file, firme, comportamento, test richiesti), di
+    norma non il codice: scrivi tu il codice minimo che la rispetta, con i test elencati. I task
+    `Sxx-*.md` seguono anche `docs/tasks/S00-README.md`. Le issue GitHub sono la coda del lavoro:
+    se il task cita un'issue, la PR contiene `Closes #N`.
 
 ## Workflow git (obbligatorio)
 

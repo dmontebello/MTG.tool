@@ -23,6 +23,7 @@ class TopBar(QFrame):
         update_data: Callable[[], object],
         settings: Callable[[], object],
         guide: Callable[[], object],
+        news: Callable[[], object],
         about: Callable[[], object],
     ) -> None:
         super().__init__()
@@ -66,9 +67,10 @@ class TopBar(QFrame):
                 box.addWidget(self.action(text, handler, tip))
         self.help_button = QPushButton("? Aiuto")  # the only Aiuto: the F1 shortcut is the window's
         self.help_button.setObjectName("bar")
-        self.help_button.setToolTip("Guida utente e informazioni su MTGtool.")
+        self.help_button.setToolTip("Guida utente, novità e informazioni su MTGtool.")
         self.help_menu = QMenu(self.help_button)
         self.help_menu.addAction("Guida utente (F1)").triggered.connect(lambda: guide())
+        self.help_menu.addAction("Novità").triggered.connect(lambda: news())
         self.help_menu.addAction("Informazioni su MTGtool").triggered.connect(lambda: about())
         self.help_button.setMenu(self.help_menu)
         box.addWidget(self.help_button)

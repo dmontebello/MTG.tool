@@ -4,7 +4,7 @@
 
 - Installazione: scarica l'MSI dalla pagina Releases del repository e aprilo (non servono diritti
   di amministratore).
-- Guida: [docs/guida-utente.md](docs/guida-utente.md), disponibile anche nell'app (menu Aiuto → F1).
+- Guida: [docs/guida-utente.md](docs/guida-utente.md), disponibile anche nell'app (menu Aiuto → F1). Le novità di ogni versione: menu Aiuto → Novità (file [CHANGELOG.md](CHANGELOG.md)).
 
 Tool locale per costruire, analizzare e ottimizzare mazzi Magic: The Gathering Commander.
 
