@@ -358,13 +358,18 @@ def comparison_payload(
 
 # ------------------------------------------------------------------------ theme
 def theme(
-    session: Session, name: str, version: int | None, *, set_: str | None, clear: bool
+    session: Session,
+    name: str,
+    version: int | None,
+    *,
+    set_: Sequence[str] = (),
+    clear: bool = False,
 ) -> tuple[DeckVersion, ThemeResult]:
-    """The deck theme; with ``set_``/``clear`` the forced theme is changed first."""
+    """The deck theme; with ``set_``/``clear`` the chosen themes are replaced first (S07)."""
     current = load_deck(session, name, version)
     deck = current.deck
-    if set_ is not None or clear:
-        repo_decks.set_theme_override(session.conn, deck["deck_id"], None if clear else set_)
+    if set_ or clear:
+        repo_decks.set_chosen_themes(session.conn, deck["deck_id"], () if clear else set_)
         deck = require_deck(session, name)
         current = DeckVersion(deck, current.loaded, current.entries)
     return current, theme_for_deck(session.conn, session.cfg, deck, current.entries)

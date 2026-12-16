@@ -148,3 +148,26 @@ def it_error(msg: str) -> str:
                 result += f" — forse intendevi: {hint.group(1)}"
             return f"[ignorato] {result}" if ignored else result
     return msg
+
+
+# EDHREC sections (``edhrec_card.list_tag``) in Italian; an unknown tag is shown as it is.
+SECTION_LABELS = {
+    "topcards": "Più giocate",
+    "highsynergycards": "Alta sinergia",
+    "newcards": "Nuove",
+    "highliftcards": "Lift alto",
+    "creatures": "Creature",
+    "instants": "Istantanei",
+    "sorceries": "Stregonerie",
+    "utilityartifacts": "Artefatti",
+    "manaartifacts": "Artefatti di mana",
+    "enchantments": "Incantesimi",
+    "planeswalkers": "Planeswalker",
+    "utilitylands": "Terre utili",
+    "lands": "Terre",
+    "battles": "Battaglie",
+}
+
+
+def section_label(tag: str) -> str:
+    return SECTION_LABELS.get(tag, tag)

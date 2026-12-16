@@ -11,9 +11,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
 
 from mtgtool.config import Config, resolve_path
+from mtgtool.decks.analysis import theme_for_deck
 from mtgtool.decks.pipeline import ensure_stats, load_saved
 from mtgtool.metrics.goals import (
     REGISTRY,
@@ -195,9 +195,9 @@ def view(session: Session, name: str, version: int | None = None) -> GoalsView:
 def proposed_playstyles(session: Session, name: str) -> list[str]:
     """Tags that fit the deck's EDHREC themes. They are only SHOWN: the user activates them."""
     deck = load_deck(session, name)
-    payload = ensure_stats(session.conn, session.cfg, deck.deck, deck.version, simulated=False)
-    theme: dict[str, Any] = dict(payload.get("theme") or {})  # type: ignore[call-overload]
-    names = [t for t in [theme.get("primary"), *theme.get("secondary", [])] if t]
+    # computed now, not read from the stored stats: the themes the user chose (S07) count
+    theme = theme_for_deck(session.conn, session.cfg, deck.deck, deck.entries)
+    names = [t for t in [theme.primary, *theme.secondary] if t]
     table = playstyles(session).theme_map
     proposed: dict[str, None] = {}
     for theme_name in names:

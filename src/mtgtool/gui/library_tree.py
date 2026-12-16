@@ -42,6 +42,7 @@ MENU_TIPS = {
     "open": "Apre il mazzo (o la versione) nell'area Mazzo.",
     "rename": "Cambia il nome del mazzo.",
     "goals": "Sceglie gli obiettivi di questo mazzo.",
+    "themes": "Sceglie i temi del mazzo, tra quelli di EDHREC per il comandante.",
     "copy": "Copia la lista negli appunti, nel formato di Moxfield.",
     "unarchive": "Rimette il mazzo nella lista principale.",
     "archive": "Toglie il mazzo dalla lista senza eliminarlo: lo ritrovi in Archiviati.",
@@ -328,6 +329,7 @@ class LibraryTree(QWidget):
         self.add(menu, "open", "Apri ultima versione", name, latest)
         self.add(menu, "rename", "Rinomina…", name, latest)
         self.add(menu, "goals", "Obiettivi del mazzo…", name, latest)
+        self.add(menu, "themes", "Temi del mazzo…", name, latest)
         self.add(menu, "copy", "Copia lista per Moxfield", name, latest)
         if archived:
             self.add(menu, "unarchive", "Ripristina dall'archivio", name, latest)

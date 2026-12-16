@@ -278,6 +278,8 @@ def build_pool(
     locked = {c.oracle_id for c in base_cards if c.locked}
     allowed = set(identity)
     primary_profile = profiles.get(theme.primary or "", {})
+    chosen = theme.source == "chosen"  # several themes: on theme for at least one of them
+    other_profiles = [profiles.get(t) for t in theme.secondary] if chosen else []
     candidates: list[Candidate] = []
     for e in entries:
         card = e.card
@@ -306,6 +308,8 @@ def build_pool(
             primary_profile,
             theme.mechanic,
             cfg.theme.on_theme_min_inclusion,
+            other_profiles,
+            theme.mechanics if chosen else (),
         )
         value = card_value(
             e,

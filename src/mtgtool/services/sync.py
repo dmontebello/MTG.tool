@@ -19,7 +19,7 @@ from mtgtool.services.settings import read_secret, user_settings
 from mtgtool.sync.cardmarket import sync_cardmarket
 from mtgtool.sync.cardtrader import TOKEN_NAME as CARDTRADER_TOKEN
 from mtgtool.sync.cardtrader import sync_cardtrader
-from mtgtool.sync.edhrec import sync_edhrec
+from mtgtool.sync.edhrec import sync_edhrec, sync_themes
 from mtgtool.sync.http import HttpClient, HttpError
 from mtgtool.sync.prices import compute_all_profiles, refresh_scryfall_quotes
 from mtgtool.sync.scryfall import load_game_changers, sync_cards
@@ -34,6 +34,7 @@ class SyncRequest:
     cards: bool = False
     tags: bool = False
     edhrec: str | None = None
+    edhrec_themes: tuple[str, ...] = ()  # with ``edhrec``: download only these theme pages
     combos: bool = False
     combos_deck: str | None = None
     prices: bool = False
@@ -166,6 +167,10 @@ def run_sync(
             rows["classified"] = classify_all(conn, cfg,checkpoint if cancel else None)
         for slug in _edhrec_slugs(conn, request.edhrec, all_decks=request.all):
             check()
+            if request.edhrec_themes:  # only the chosen theme pages (S07)
+                written = sync_themes(conn, http, cfg, slug, request.edhrec_themes, say)
+                rows[f"edhrec:{slug}"] = f"{len(request.edhrec_themes)} themes ({written} rows)"
+                continue
             es = sync_edhrec(conn, http, cfg, slug, say)
             rows[f"edhrec:{slug}"] = (
                 f"{es.cards} cards, {len(es.themes)} themes ({es.theme_cards} rows), "

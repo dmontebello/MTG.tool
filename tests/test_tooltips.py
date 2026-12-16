@@ -21,6 +21,7 @@ from pytestqt.qtbot import QtBot
 from tests.test_gui import desktop_deck, open_window  # noqa: F401  (desktop_deck: fixture)
 
 from mtgtool.gui.dialogs import DeleteDeckDialog, FirstRun, ImportDialog, Settings
+from mtgtool.gui.edhrec_page import ThemesDialog
 from mtgtool.gui.goals_dialog import GoalsDialog
 
 KINDS = (
@@ -98,6 +99,19 @@ def test_every_visible_command_has_a_tooltip(qtbot: QtBot) -> None:
     qtbot.waitUntil(lambda: isinstance(window.dialog, GoalsDialog), timeout=20000)
     assert isinstance(window.dialog, GoalsDialog)
     found += missing(window.dialog, "Obiettivi")
+    window.dialog.reject()
+
+    window.set_area(1)
+    page = window.analysis.edhrec
+    window.analysis.open(page)
+    qtbot.waitUntil(lambda: page.view is not None and not window.jobs.active, timeout=20000)
+    found += missing(window, "Analisi/EDHREC")
+    window.analysis.back()
+
+    window.edit_themes()
+    qtbot.waitUntil(lambda: isinstance(window.dialog, ThemesDialog), timeout=20000)
+    assert isinstance(window.dialog, ThemesDialog)
+    found += missing(window.dialog, "Temi del mazzo")
     window.dialog.reject()
 
     delete = DeleteDeckDialog(window, "liesa", 2)

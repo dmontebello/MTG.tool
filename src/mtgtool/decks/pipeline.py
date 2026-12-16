@@ -187,7 +187,7 @@ def to_stats(report: FullReport, entries: Sequence[DeckEntry]) -> Stats:
         drivers=report.drivers,
         bracket=report.bracket,
         bracket_spellbook=None,  # Spellbook returns a tag (E/C/O/P/S/R), see OPEN_QUESTIONS
-        theme=asdict(report.theme),
+        theme={k: v for k, v in asdict(report.theme).items() if k != "mechanics"},  # stored payload
         price_total_cents=base.price_total_cents,
         price_missing=base.price_missing,
         salt_total=sum(salts) if salts else None,

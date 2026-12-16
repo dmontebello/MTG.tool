@@ -122,6 +122,7 @@ Dove sono finite le vecchie schede:
 | Drain | Analisi › riquadro "Drain" (Dettagli = §5.5) |
 | Combo | Analisi › riquadro "Combo" (Dettagli = §5.6; "Prova nel mazzo" aggiunge la carta alle modifiche in sospeso) |
 | Versioni | Analisi › riquadro "Storia delle versioni" (Dettagli = §5.7) |
+| EDHREC | Analisi › riquadro "EDHREC" (Dettagli = §5.16) |
 | Modifica | Mazzo (§5.8) |
 | Suggerimenti budget | Suggerimenti (§5.9) |
 | Prezzi | Colonna Prezzo del Mazzo; totale e profilo nello StatusPanel; "Aggiorna dati" in alto |
@@ -227,6 +228,30 @@ partenza: si cambiano o si tolgono prima di «Salva obiettivi». Una fascia senz
 non si salva. Gli obiettivi sono del mazzo (tabella `deck_goal`), non della versione: salvarli non crea
 versioni. In Suggerimenti, «Rispetta gli obiettivi del mazzo» è attiva (e si può togliere) solo se il
 mazzo ha obiettivi.
+
+### 5.16 EDHREC e temi del mazzo (S07)
+**Pagina «EDHREC»** (Analisi › riquadro «EDHREC» › Apri/Dettagli). Le carte che EDHREC elenca per il
+comandante del mazzo, una riga per carta (la sezione dove ha l'inclusione più alta), solo nei colori
+del comandante e legali in Commander. Colonne (ordinabili): Carta (suggerimento con il testo), Sezione
+(«Più giocate», «Alta sinergia», «Nuove», «Lift alto», «Creature», …), Inclusione %, Sinergia (±%),
+Mazzi («1.234 / 5.678»), Prezzo (profilo attivo), Ruoli (i due più forti), Nel mazzo (✓); ordine
+iniziale: inclusione decrescente. Filtri: «Solo quelle che non ho» (spento all'apertura), menu
+«Sezione», ricerca per nome. «Aggiungi al mazzo» (attivo con una sola riga di una carta non nel mazzo)
+mette **una** carta tra le modifiche in sospeso dell'area Mazzo e vi porta; non salva nulla, non c'è
+selezione multipla né «aggiungi tutte» (regola 9). Doppio clic: dettaglio carta. Senza dati EDHREC:
+«Nessun dato EDHREC per questo comandante» e «Scarica dati EDHREC». Il riquadro nella griglia mostra
+«Le 5 più giocate che non hai». «Idee da EDHREC» (area Mazzo) non cambia.
+
+**Dialogo «Temi del mazzo»** (chip «Tema: …» nell'area Mazzo, o tasto destro sul mazzo › «Temi del
+mazzo…»). Elenco spuntabile di tutti i temi EDHREC del comandante (nome, mazzi, «da scaricare» se le
+carte non sono state scaricate), dal più giocato, con ricerca. All'apertura sono spuntati solo i temi
+già scelti dall'utente (con tema automatico, nessuno: regola 9). Sotto: «Automatico: …» (ciò che
+troverebbe il tool) e «Scelti: principale X, poi Y, Z». «Rendi principale» porta il tema selezionato
+in prima posizione. «Salva temi» salva i temi nell'ordine scelto (tabella `deck_theme`, nessuna
+versione); se alcuni sono «da scaricare» chiede «Scaricare ora le carte di N temi da EDHREC?» (Sì =
+aggiornamento dati dei soli temi scelti, No = salva comunque). «Torna all'automatico» toglie la scelta.
+Con temi scelti il chip dice «Tema: Lifegain · Stax (scelti)». Gli obiettivi (§5.15) propongono i tag
+dei temi scelti.
 
 ### 5.10 Prezzi
 Profilo attivo (menu a tendina) e pulsante "Gestisci profili" (§5.12). Totale, quota stimata

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True, slots=True)
@@ -13,6 +13,7 @@ class EdhrecCommander:
     potential_decks: int
     tag_counts: dict[str, int]  # theme display name -> number of decks
     fetched_at: str
+    tag_slugs: dict[str, str] = field(default_factory=dict)  # theme display name -> URL slug
 
 
 def get_commander(conn: sqlite3.Connection, slug: str | None) -> EdhrecCommander | None:
@@ -23,12 +24,27 @@ def get_commander(conn: sqlite3.Connection, slug: str | None) -> EdhrecCommander
     ).fetchone()
     if row is None:
         return None
+    raw = json.loads(row["tag_counts"])
+    # new format {theme: {"count": n, "slug": s}} (S07); the old one is {theme: n}
+    counts = {k: int(v["count"] if isinstance(v, dict) else v) for k, v in raw.items()}
+    slugs = {k: str(v["slug"]) for k, v in raw.items() if isinstance(v, dict) and v.get("slug")}
     return EdhrecCommander(
         slug=row["commander_slug"],
         potential_decks=row["potential_decks"] or 0,
-        tag_counts={k: int(v) for k, v in json.loads(row["tag_counts"]).items()},
+        tag_counts=counts,
         fetched_at=row["fetched_at"],
+        tag_slugs=slugs,
     )
+
+
+def downloaded_themes(conn: sqlite3.Connection, slug: str | None) -> set[str]:
+    """The themes of the commander whose cards are in ``edhrec_theme_card``."""
+    if not slug:
+        return set()
+    rows = conn.execute(
+        "SELECT DISTINCT theme FROM edhrec_theme_card WHERE commander_slug = ?", (slug,)
+    )
+    return {r[0] for r in rows}
 
 
 def theme_profiles(

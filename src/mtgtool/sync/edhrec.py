@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -170,6 +170,57 @@ def sync_edhrec(
     return summary
 
 
+def sync_themes(
+    conn: sqlite3.Connection,
+    http: HttpClient,
+    cfg: Config,
+    slug: str,
+    themes: Sequence[str],
+    progress: Progress | None = None,
+) -> int:
+    """Download only the "commander + theme" pages of ``themes`` and replace only their rows.
+
+    The commander must have been synced already (its ``tag_counts`` give the theme slugs).
+    Returns the number of ``edhrec_theme_card`` rows written.
+    """
+    say = progress or (lambda _msg: None)
+    row = conn.execute(
+        "SELECT tag_counts FROM edhrec_commander WHERE commander_slug = ?", (slug,)
+    ).fetchone()
+    if row is None:
+        raise ValueError(f"EDHREC data of {slug!r} not downloaded yet")
+    raw = json.loads(row["tag_counts"])
+    ttl = cfg.sync.ttl_hours["edhrec"]
+    index = _name_index(conn)
+    written = 0
+    for theme in dict.fromkeys(themes):
+        entry = raw.get(theme)
+        if entry is None:
+            raise ValueError(f"{theme!r} is not a theme of {slug!r}")
+        theme_slug = entry["slug"] if isinstance(entry, dict) else _slugify_theme(theme)
+        page = http.get_json(commander_url(slug, theme_slug), ttl_h=ttl)
+        say(f"edhrec {slug}: theme {theme}")
+        best: dict[str, tuple[float, float]] = {}
+        for cv in parse_cardviews(page):
+            oid = resolve_name(index, cv.name)
+            if oid is not None:
+                prev = best.get(oid)
+                if prev is None or cv.inclusion > prev[0]:
+                    best[oid] = (cv.inclusion, cv.synergy)
+        with conn:
+            conn.execute(
+                "DELETE FROM edhrec_theme_card WHERE commander_slug = ? AND theme = ?",
+                (slug, theme),
+            )
+            conn.executemany(
+                "INSERT INTO edhrec_theme_card(commander_slug, theme, oracle_id, inclusion, "
+                "synergy) VALUES (?, ?, ?, ?, ?)",
+                [(slug, theme, oid, inc, syn) for oid, (inc, syn) in best.items()],
+            )
+        written += len(best)
+    return written
+
+
 def _store(
     conn: sqlite3.Connection,
     cfg: Config,
@@ -232,6 +283,7 @@ def _store(
     if commander_oid and card_info.get("salt") is not None:
         salt_updates.append((float(card_info["salt"]), commander_oid))
 
+    tag_counts = {t.value: {"count": t.count, "slug": t.slug} for t in tags}
     with conn:
         conn.execute("DELETE FROM edhrec_theme_card WHERE commander_slug = ?", (slug,))
         conn.execute("DELETE FROM edhrec_card WHERE commander_slug = ?", (slug,))
@@ -241,7 +293,7 @@ def _store(
             "SET commander_oracle_id=excluded.commander_oracle_id, "
             "potential_decks=excluded.potential_decks, tag_counts=excluded.tag_counts, "
             "fetched_at=excluded.fetched_at",
-            (slug, commander_oid, potential, json.dumps({t.value: t.count for t in tags}), now),
+            (slug, commander_oid, potential, json.dumps(tag_counts), now),
         )
         conn.executemany(
             "INSERT OR REPLACE INTO edhrec_card(commander_slug, oracle_id, list_tag, num_decks, "

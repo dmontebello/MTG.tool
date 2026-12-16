@@ -293,4 +293,16 @@ Input: mazzo (oracle_id del main), `commander_slug`.
    (mappa tema EDHREC → meccanica in config `[theme.to_mechanic]`, es.
    `"Lifegain" = "LIFEGAIN"`, `"Lifedrain" = "LIFELOSS_OPP"`, `"Aristocrats" = "CREATURE_DIES"`,
    `"Tokens" = "TOKENS"`, `"+1/+1 Counters" = "COUNTERS_P1"`, `"Reanimator" = "GRAVEYARD_FILL"`).
-   L'utente può forzare il tema con `mtgtool deck theme <deck> --set "<tema>"`.
+   L'utente può scegliere i temi con `mtgtool deck theme <deck> --set "<tema>"` (vedi §7.7).
+
+7. **Temi scelti dall'utente** (S07). Tabella `deck_theme` (doc 02): uno o più temi in ordine, il
+   primo è il principale. Senza righe tutto resta come sopra (tema automatico). Con righe
+   `compute_theme(..., chosen=(A, B, …))` dà `source = "chosen"`, `primary = A`,
+   `secondary = (B, …)` nell'ordine scelto (non più `S* ≥ 0.6 × S(primary)`); i punteggi `S`/`S*`
+   si calcolano come prima. Una carta è «sul tema» se lo è per **almeno uno** dei temi scelti
+   (profilo `edhrec_theme_card` con inclusion ≥ `theme.on_theme_min_inclusion`, oppure meccanica
+   di `[theme.to_mechanic]`); `ThemeResult.mechanic` è quella del tema principale, `mechanics`
+   quelle di tutti i temi scelti. Un tema scelto non è escluso dal filtro `min_decks` /
+   `max_themes`. I temi oltre i primi `edhrec.max_themes` non hanno righe in `edhrec_theme_card`
+   («da scaricare»): si scaricano a richiesta (`sync --edhrec SLUG --theme NOME`, dialogo «Temi del
+   mazzo»). I temi di un mazzo li sceglie solo l'utente: nessuna funzione li imposta da sola.

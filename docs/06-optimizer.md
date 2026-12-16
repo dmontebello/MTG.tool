@@ -48,7 +48,7 @@ Calcolato UNA volta sul contesto di V0 (non cambia durante CP-SAT):
 ```
 role_part(c)  = Σ_r ⟨opt.role_weight[r]⟩ × int(c,r) × castability_V0(c)^0.5
 edh_part(c)   = ⟨opt.w_incl=2.0⟩ × inclusion(c) + ⟨opt.w_syn=3.0⟩ × max(0, edh_syn(c))
-theme_part(c) = ⟨opt.w_theme=2.0⟩ × [is_on_theme(c)]
+theme_part(c) = ⟨opt.w_theme=2.0⟩ × [is_on_theme(c)]   (con temi scelti, doc 03 §7.7: sul tema per almeno uno di essi)
 syn_part(c)   = ⟨opt.w_internal=1.5⟩ × syn_card_V0(c)        # sinergia interna rispetto a V0
 gc_part(c)    = ⟨opt.w_gc=0.5⟩ × [is_game_changer(c)]
 v_c = role_part + edh_part + theme_part + syn_part + gc_part
