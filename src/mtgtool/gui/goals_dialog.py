@@ -131,6 +131,7 @@ class GoalsDialog(QDialog):
             tag.setObjectName("tag")
             tag.setCheckable(True)
             tag.setChecked(style.key in view.saved.playstyles)
+            tag.setToolTip(f"Attiva o disattiva lo stile «{style.label}» per questo mazzo.")
             tag.toggled.connect(lambda on, key=style.key: self.toggled(key, on))
             self.tags[style.key] = tag
             grid.addWidget(tag, i // TAG_COLUMNS, i % TAG_COLUMNS)
@@ -155,6 +156,7 @@ class GoalsDialog(QDialog):
         box.addLayout(self.table)
         self.add_button = QPushButton("+ Aggiungi traguardo")
         self.add_button.setObjectName("link")
+        self.add_button.setToolTip("Aggiunge un traguardo (una metrica con la sua fascia ideale).")
         self.add_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.add_button.clicked.connect(self.add_menu)
         box.addWidget(self.add_button, 0, Qt.AlignmentFlag.AlignLeft)
@@ -169,8 +171,14 @@ class GoalsDialog(QDialog):
         box.addWidget(self.error)
         line = QHBoxLayout()
         line.addStretch(1)
-        self.cancel_button = button("Annulla", self.reject)
-        self.save_button = button("Salva obiettivi", self.save)
+        self.cancel_button = button(
+            "Annulla", self.reject, "Chiude la finestra senza salvare gli obiettivi."
+        )
+        self.save_button = button(
+            "Salva obiettivi",
+            self.save,
+            "Memorizza gli obiettivi di questo mazzo (non crea versioni).",
+        )
         self.save_button.setObjectName("primary")
         line.addWidget(self.cancel_button)
         line.addWidget(self.save_button)

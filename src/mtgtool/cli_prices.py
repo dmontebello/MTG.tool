@@ -39,6 +39,9 @@ Strategy = Annotated[str | None, typer.Option("--price-strategy", help="min | av
 AvgN = Annotated[int | None, typer.Option("--avg-n", help="Listings averaged by avg_cheapest.")]
 MinQty = Annotated[int | None, typer.Option("--min-quantity", help="Minimum listing quantity.")]
 Fallback = Annotated[str | None, typer.Option("--fallback", help="cardmarket | none.")]
+Source = Annotated[
+    str | None, typer.Option("--source", help="cardtrader | cardmarket: where prices come from.")
+]
 
 
 def _changes(
@@ -55,8 +58,10 @@ def _changes(
     avg_n: int | None,
     min_quantity: int | None,
     fallback: str | None,
+    source: str | None,
 ) -> dict[str, object]:
     return {
+        "source": source,
         "languages": languages,
         "min_condition": min_condition,
         "foil": foil,
@@ -131,6 +136,7 @@ def set_cmd(
     avg_n: AvgN = None,
     min_quantity: MinQty = None,
     fallback: Fallback = None,
+    source: Source = None,
     db: DbOption = None,
 ) -> None:
     """Change fields of a profile and recompute its prices (offline)."""
@@ -140,7 +146,7 @@ def set_cmd(
         **_changes(
             languages, min_condition, foil, allow_signed, allow_altered, allow_graded,
             cardtrader_zero_only, seller_countries, exclude_set_types, price_strategy, avg_n,
-            min_quantity, fallback,
+            min_quantity, fallback, source,
         ),
     )  # fmt: skip
     _report(profile, prices_service.save_profile(session, profile, create=False))
@@ -166,6 +172,7 @@ def create_cmd(
     avg_n: AvgN = None,
     min_quantity: MinQty = None,
     fallback: Fallback = None,
+    source: Source = None,
     db: DbOption = None,
 ) -> None:
     """Create a profile (copy of another one, with the given changes) and price it."""
@@ -176,7 +183,7 @@ def create_cmd(
         **_changes(
             languages, min_condition, foil, allow_signed, allow_altered, allow_graded,
             cardtrader_zero_only, seller_countries, exclude_set_types, price_strategy, avg_n,
-            min_quantity, fallback,
+            min_quantity, fallback, source,
         ),
     )  # fmt: skip
     _report(profile, prices_service.save_profile(session, profile, create=True))

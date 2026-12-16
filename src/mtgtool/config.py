@@ -398,6 +398,7 @@ class PurchaseProfile:
     """What the user is willing to buy (docs/12 §1)."""
 
     name: str
+    source: str  # "cardtrader" | "cardmarket": where the price comes from (S06)
     languages: tuple[str, ...]
     min_condition: str
     foil: str

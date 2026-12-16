@@ -41,8 +41,10 @@ WIDE = 1100  # below this width the boxes go two per row instead of three
 HISTORY_METRICS = ("Consistency", "Power", "Prezzo", "Efficiency", "Interaction", "Win")
 
 
-def link(text: str, action: Callable[[], object]) -> QPushButton:
+def link(text: str, action: Callable[[], object], tip: str = "") -> QPushButton:
     b = QPushButton(text)
+    if tip:
+        b.setToolTip(tip)
     b.setObjectName("link")
     b.setCursor(Qt.CursorShape.PointingHandCursor)
     b.clicked.connect(lambda: action())
@@ -92,7 +94,7 @@ class Tile(QFrame):
         head.addWidget(name)
         head.addStretch(1)
         if details is not None:
-            head.addWidget(link("Dettagli", details))
+            head.addWidget(link("Dettagli", details, "Apre la pagina completa di questo riquadro."))
         box.addLayout(head)
         self.body = QVBoxLayout()
         self.body.setSpacing(8)
@@ -139,6 +141,7 @@ class AnalysisArea(QWidget):
         head.addWidget(self.title)
         head.addWidget(make_label("Confronta con", "muted"))
         self.compare = QComboBox()
+        self.compare.setToolTip("Confronta con: mostra le differenze rispetto a un'altra versione.")
         self.compare.activated.connect(self.compare_changed)
         head.addWidget(self.compare)
         head.addStretch(1)
@@ -223,6 +226,7 @@ class AnalysisArea(QWidget):
         run = QHBoxLayout()
         self.run_button = QPushButton()
         self.run_button.setObjectName("primary")
+        self.run_button.setToolTip("Simula partite di prova con il mazzo e mostra le statistiche.")
         self.run_button.clicked.connect(self.run_simulation)
         run.addWidget(self.run_button)
         self.run_note = make_label("", "muted")
@@ -251,7 +255,13 @@ class AnalysisArea(QWidget):
         self.combo_tile.body.addWidget(self.combo_numbers)
         self.combo_list = rich()
         self.combo_tile.body.addWidget(self.combo_list)
-        self.combo_tile.body.addWidget(link("Vedi tutte", lambda: self.open(self.combos)))
+        self.combo_tile.body.addWidget(
+            link(
+                "Vedi tutte",
+                lambda: self.open(self.combos),
+                "Apre l'elenco di tutte le combo del mazzo.",
+            )
+        )
 
         self.history_tile = Tile("Storia delle versioni", lambda: self.open(self.versions))
         self.history_chart = Chart("")
@@ -260,6 +270,7 @@ class AnalysisArea(QWidget):
         shown = QHBoxLayout()
         shown.addWidget(make_label("Mostra", "muted"))
         self.metric_box = QComboBox()
+        self.metric_box.setToolTip("Quale misura mostrare nel grafico della storia delle versioni.")
         self.metric_box.addItems(HISTORY_METRICS)
         self.metric_box.currentIndexChanged.connect(self.draw_history)
         shown.addWidget(self.metric_box)

@@ -83,7 +83,7 @@ class MainWindow(QMainWindow):
         self.library_tree.opened.connect(self.selected)
         self.library_tree.chosen.connect(self.library_action)
         left.addWidget(self.library_tree)
-        left.addWidget(button("Nuovo", self.new_deck))
+        left.addWidget(button("Nuovo", self.new_deck, "Crea un nuovo mazzo Commander."))
         body.addWidget(self.sidebar)
         self.stack = QStackedWidget()
         body.addWidget(self.stack, 1)

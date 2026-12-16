@@ -13,6 +13,7 @@ active_purchase_profile = "Gioco"
 
 [[purchase_profile]]
 name = "Gioco"
+source = "cardtrader"             # "cardtrader" | "cardmarket": da dove viene il prezzo (S06)
 languages = ["it", "en"]          # codici CardTrader (§2). Vuoto = qualsiasi lingua
 min_condition = "Slightly Played" # condizione minima accettata (§2, ordine)
 foil = "exclude"                  # "exclude" | "allow" | "only"
@@ -29,7 +30,20 @@ fallback = "cardmarket"           # "cardmarket" | "none": se nessuna inserzione
 ```
 
 Il profilo predefinito creato al primo avvio è esattamente quello sopra (nome "Gioco").
-La GUI (doc 11 §5.8) li modifica; la CLI con `mtgtool prices profile list|show|set|use|create|delete`.
+La GUI (doc 11 §5.12) li modifica; la CLI con `mtgtool prices profile list|show|set|use|create|delete`
+(`--source cardtrader|cardmarket`). Un `settings.toml` scritto prima di S06 non ha `source`: si legge come
+`"cardtrader"`, senza migrazione manuale.
+
+**Fonte del prezzo (`source`).** `cardtrader`: come descritto in §4 (filtri, strategia, `fallback`).
+`cardmarket`: il prezzo è quello Cardmarket (stima di §4, stampe ammesse dal profilo, stesso
+`exclude_set_types`) e le inserzioni CardTrader non si guardano; `fallback` non ha effetto. Le terre base
+restano `basic`. Cambiare fonte ricalcola i prezzi del profilo offline, come ogni modifica del profilo.
+
+**Modulo della GUI (S06).** Nessun campo di testo libero tranne il nome: lingue, paesi e tipi di set sono
+elenchi a spunte (nomi italiani in `gui/choices.py`; l'elenco dei paesi è l'unione dei paesi delle
+inserzioni e dei 27 dell'UE, quello dei tipi di set è quello dei `set_type` del database), la condizione è
+un menu, foil e fonte sono pulsanti radio, «Strategia» è «Prezzo da usare» (il più basso / media delle N
+offerte più economiche), «Fallback» è «Se CardTrader non ha offerte valide, usa il prezzo Cardmarket».
 
 ## 2. Valori ammessi (dalla documentazione API CardTrader, verificati 2026-12-12)
 
@@ -99,6 +113,7 @@ Strategia di chiamata (rispettare 10 richieste/s sull'endpoint marketplace):
 
 Per ogni `oracle_id` di interesse:
 ```
+(con source = 'cardmarket' si salta direttamente al prezzo Cardmarket, senza guardare le inserzioni)
 valid = inserzioni ct_listing della carta che rispettano TUTTI i filtri del profilo:
         language ∈ languages (se non vuoto); rank(condition) ≤ rank(min_condition);
         foil: exclude → foil=0, only → foil=1, allow → qualsiasi;
@@ -110,7 +125,7 @@ if valid non vuoto:
     price = valid[0].price            se price_strategy = "min"
           = media intera dei primi min(avg_n, len(valid)) prezzi   se "avg_cheapest"
     source = 'cardtrader'
-elif fallback = 'cardmarket' and esiste un prezzo Cardmarket (doc 01 §6) per una stampa ammessa:
+elif source = 'cardmarket' or fallback = 'cardmarket' and esiste un prezzo Cardmarket (doc 01 §6) per una stampa ammessa:
     price = minimo tra le stampe ammesse del campo config `prices.cardmarket_field`; source='cardmarket'
 elif terra base: price = prices.basic_land_cents; source='basic'
 else: price = NULL; source='none'

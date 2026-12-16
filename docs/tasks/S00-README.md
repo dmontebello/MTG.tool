@@ -10,6 +10,8 @@ Regole comuni:
   una funzione in `services/` con il suo test, non query SQL nella GUI.
 - Riusa i widget esistenti (`Table` con l'ordinamento di T07, `Chart`, `workers`) prima di crearne.
 - Testi dell'interfaccia in italiano, frasi brevi, niente sigle non spiegate (tooltip se serve).
+- Ogni comando nuovo ha il suo tooltip (`toolTip()` non vuoto: una frase, cosa fa o cosa significa);
+  `tests/test_tooltips.py` lo verifica per le finestre esistenti: aggiungi la finestra nuova al test.
 - Un branch e una PR per task, nell'ordine S01 → S02 → S03 → S04. Ogni PR: screenshot offscreen di
   ogni area toccata (come `.github/review/phase-u/`), `uv run pytest`, `mypy src`, `ruff` puliti.
 - Se una scelta non è coperta né dal task né dalla tavola: scegli la più semplice, scrivila in

@@ -21,8 +21,10 @@ from PySide6.QtWidgets import (
 from mtgtool.gui.theme import heading as style_heading
 
 
-def button(text: str, action: Callable[[], Any]) -> QPushButton:
+def button(text: str, action: Callable[[], Any], tip: str = "") -> QPushButton:
     b = QPushButton(text)
+    if tip:
+        b.setToolTip(tip)
     b.clicked.connect(lambda: action())
     return b
 
@@ -34,8 +36,10 @@ def row(*widgets: QWidget) -> QHBoxLayout:
     return layout
 
 
-def spin(lo: int, hi: int, value: int) -> QSpinBox:
+def spin(lo: int, hi: int, value: int, tip: str = "") -> QSpinBox:
     s = QSpinBox()
+    if tip:
+        s.setToolTip(tip)
     s.setRange(lo, hi)
     s.setValue(value)
     return s

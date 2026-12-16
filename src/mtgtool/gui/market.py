@@ -24,7 +24,13 @@ class Combos(DeckPage):
         self.near = Table("Pezzo mancante", "Prezzo", "Fonte", "Popolarità", "Pezzi della combo")
         self.near.setColumnWidth(0, 225)
         self.box.addWidget(self.near)
-        self.box.addWidget(button("Prova nel mazzo", self.edit))
+        self.box.addWidget(
+            button(
+                "Prova nel mazzo",
+                self.edit,
+                "Apre il mazzo con questa carta tra le modifiche in sospeso.",
+            )
+        )
 
     def load(self, name: str, version: int) -> None:
         self.main_window.jobs.start(

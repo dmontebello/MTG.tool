@@ -38,6 +38,20 @@ def short_date(created_at: str) -> str:
     return f"{created_at[8:10]}/{created_at[5:7]}"
 
 
+MENU_TIPS = {
+    "open": "Apre il mazzo (o la versione) nell'area Mazzo.",
+    "rename": "Cambia il nome del mazzo.",
+    "goals": "Sceglie gli obiettivi di questo mazzo.",
+    "copy": "Copia la lista negli appunti, nel formato di Moxfield.",
+    "unarchive": "Rimette il mazzo nella lista principale.",
+    "archive": "Toglie il mazzo dalla lista senza eliminarlo: lo ritrovi in Archiviati.",
+    "delete": "Elimina definitivamente il mazzo (chiede conferma).",
+    "compare": "Confronta questa versione con quella aperta, nell'area Analisi.",
+    "restart": "Apre l'area Mazzo con le modifiche che portano a questa versione.",
+    "note": "Cambia la nota di questa versione.",
+}
+
+
 class VersionDelegate(QStyledItemDelegate):
     """A version: "v3 · 14/12" and, below it in grey, its note (cut, the tooltip has it all)."""
 
@@ -96,6 +110,7 @@ class LibraryTree(QWidget):
         self.search = QLineEdit()
         self.search.setPlaceholderText("Cerca mazzo…")
         self.search.setClearButtonEnabled(True)
+        self.search.setToolTip("Cerca un mazzo per nome o per nota di una sua versione.")
         self.search.textChanged.connect(self.filter)
         box.addWidget(self.search)
         self.model_ = QStandardItemModel(self)
@@ -299,6 +314,8 @@ class LibraryTree(QWidget):
         self, menu: QMenu, action: str, text: str, name: str, version: int, on: bool = True
     ) -> None:
         entry = menu.addAction(text)
+        entry.setToolTip(MENU_TIPS.get(action, text))
+        menu.setToolTipsVisible(True)
         entry.setEnabled(on)
         entry.triggered.connect(lambda checked=False: self.chosen.emit(action, name, version))
 

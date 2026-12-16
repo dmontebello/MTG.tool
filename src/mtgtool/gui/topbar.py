@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QButtonGroup, QFrame, QHBoxLayout, QLabel, QMenu, 
 from mtgtool.gui.theme import tones
 
 AREAS = ("Mazzo", "Analisi", "Suggerimenti")
+UPDATE_TIP = "Scarica carte, prezzi e combo aggiornati."
 HEIGHT = 56
 
 
@@ -49,18 +50,23 @@ class TopBar(QFrame):
             box.addWidget(b)
         self.areas[0].setChecked(True)
         box.addStretch(1)
-        self.update_button = self.action("Aggiorna dati", update_data)
-        for text, handler in (
-            ("Importa da Moxfield", import_deck),
-            ("Aggiorna dati", None),
-            ("Impostazioni", settings),
+        self.update_button = self.action("Aggiorna dati", update_data, UPDATE_TIP)
+        for text, handler, tip in (
+            (
+                "Importa da Moxfield",
+                import_deck,
+                "Importa un mazzo incollando l'export di Moxfield.",
+            ),
+            ("Aggiorna dati", None, ""),
+            ("Impostazioni", settings, "Apre le impostazioni: dati, CardTrader, profili, aspetto."),
         ):
             if handler is None:
                 box.addWidget(self.update_button)
             else:
-                box.addWidget(self.action(text, handler))
+                box.addWidget(self.action(text, handler, tip))
         self.help_button = QPushButton("? Aiuto")  # the only Aiuto: the F1 shortcut is the window's
         self.help_button.setObjectName("bar")
+        self.help_button.setToolTip("Guida utente e informazioni su MTGtool.")
         self.help_menu = QMenu(self.help_button)
         self.help_menu.addAction("Guida utente (F1)").triggered.connect(lambda: guide())
         self.help_menu.addAction("Informazioni su MTGtool").triggered.connect(lambda: about())
@@ -69,8 +75,10 @@ class TopBar(QFrame):
         self.restyle()
 
     @staticmethod
-    def action(text: str, handler: Callable[[], object]) -> QPushButton:
+    def action(text: str, handler: Callable[[], object], tip: str = "") -> QPushButton:
         b = QPushButton(text)
+        if tip:
+            b.setToolTip(tip)
         b.setObjectName("bar")
         b.clicked.connect(lambda: handler())
         return b
@@ -87,4 +95,8 @@ class TopBar(QFrame):
     def set_stale(self, stale: bool) -> None:
         """Mark "Aggiorna dati" when the data are older than the check interval."""
         self.update_button.setText("Aggiorna dati ●" if stale else "Aggiorna dati")
-        self.update_button.setToolTip("I dati non sono aggiornati da un po'." if stale else "")
+        self.update_button.setToolTip(
+            "I dati non sono aggiornati da un po': scarica carte, prezzi e combo."
+            if stale
+            else UPDATE_TIP
+        )

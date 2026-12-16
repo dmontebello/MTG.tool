@@ -35,6 +35,8 @@ def load_settings(cfg: Config, path: Path | None = None) -> UserSettings:
         except tomllib.TOMLDecodeError as exc:
             raise ConfigError(f"invalid TOML in {file}: {exc}") from exc
         base = _deep_merge(base, user)
+        for entry in base.get("purchase_profile", ()):  # a file written before S06 has no source
+            entry.setdefault("source", "cardtrader")
     settings: UserSettings = _build(UserSettings, base, "settings")
     if settings.active_purchase_profile not in {p.name for p in settings.purchase_profile}:
         raise ConfigError(

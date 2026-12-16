@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from dataclasses import fields
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -8,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 from PySide6.QtCore import Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
+    QButtonGroup,
     QCheckBox,
     QComboBox,
     QDialog,
@@ -16,9 +16,12 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QListWidget,
+    QListWidgetItem,
     QMessageBox,
     QPlainTextEdit,
-    QSpinBox,
+    QRadioButton,
+    QScrollArea,
     QTabWidget,
     QVBoxLayout,
     QWidget,
@@ -26,6 +29,7 @@ from PySide6.QtWidgets import (
     QWizardPage,
 )
 
+from mtgtool.gui import choices
 from mtgtool.gui.labels import it_error
 from mtgtool.gui.widgets import button, local_time, spin
 from mtgtool.services import decks, desktop, prices, settings, sync
@@ -34,8 +38,9 @@ if TYPE_CHECKING:
     from mtgtool.gui.main_window import MainWindow
 
 
-def combo(options: list[str], selected: str) -> QComboBox:
+def combo(options: list[str], selected: str, tip: str = "") -> QComboBox:
     box = QComboBox()
+    box.setToolTip(tip)
     box.addItems(options)
     box.setCurrentText(selected)
     return box
@@ -49,8 +54,11 @@ class ImportForm(QWidget):
         super().__init__()
         self.main_window = window
         self.name = QLineEdit()
+        self.name.setToolTip("Il nome con cui il mazzo compare nella libreria.")
         self.note = QLineEdit()
+        self.note.setToolTip("Una nota che descrive questa versione del mazzo.")
         self.text = QPlainTextEdit()
+        self.text.setToolTip("La lista del mazzo, nel formato di esportazione di Moxfield.")
         self.text.setPlaceholderText(
             "Incolla qui l'export di Moxfield.\n"
             "Se il comandante non è indicato, sceglilo nel campo Comandante."
@@ -61,13 +69,18 @@ class ImportForm(QWidget):
         layout.addRow("Lista Moxfield", self.text)
         self.commander = QComboBox()
         self.commander.addItem(FROM_LIST)
+        self.commander.setToolTip(
+            "Comandante: scegli quale carta è il comandante se la lista non lo dice."
+        )
         layout.addRow("Comandante", self.commander)
         self.candidates_timer = QTimer(self)
         self.candidates_timer.setSingleShot(True)
         self.candidates_timer.setInterval(600)
         self.candidates_timer.timeout.connect(self.refresh_candidates)
         self.text.textChanged.connect(self.candidates_timer.start)
-        layout.addRow(button("Carica file…", self.file))
+        layout.addRow(
+            button("Carica file…", self.file, "Legge la lista del mazzo da un file di testo.")
+        )
         self.error = QLabel()
         self.error.setWordWrap(True)
         layout.addRow(self.error)
@@ -148,53 +161,256 @@ class ImportDialog(QDialog):
         box = QVBoxLayout(self)
         self.form = ImportForm(window)
         box.addWidget(self.form)
-        box.addWidget(button("Importa", lambda: self.form.submit(self.accept)))
-        box.addWidget(button("Annulla operazione", lambda: window.jobs.cancel("import")))
+        box.addWidget(
+            button(
+                "Importa",
+                lambda: self.form.submit(self.accept),
+                "Importa il mazzo come prima versione nella libreria.",
+            )
+        )
+        self.cancel_button = button(
+            "Annulla operazione",
+            lambda: window.jobs.cancel("import"),
+            "Interrompe l'importazione in corso.",
+        )
+        self.cancel_button.hide()  # only while an operation runs
+        window.jobs.status.connect(lambda *_: self.cancel_button.show())
+        window.jobs.idle.connect(self.cancel_button.hide)
+        box.addWidget(self.cancel_button)
+
+
+def checklist(
+    items: list[tuple[str, str]], checked: set[str], tip: str, height: int = 110
+) -> QListWidget:
+    """A list of boxes: ``items`` are (code, label); the code is kept in the item."""
+    box = QListWidget()
+    box.setToolTip(tip)
+    box.setFixedHeight(height)
+    for code, text in items:
+        item = QListWidgetItem(text)
+        item.setData(Qt.ItemDataRole.UserRole, code)
+        item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+        item.setCheckState(Qt.CheckState.Checked if code in checked else Qt.CheckState.Unchecked)
+        item.setToolTip(tip)
+        box.addItem(item)
+    return box
+
+
+def checked_codes(box: QListWidget) -> set[str]:
+    codes = set()
+    for i in range(box.count()):
+        item = box.item(i)
+        if item.checkState() == Qt.CheckState.Checked:
+            codes.add(item.data(Qt.ItemDataRole.UserRole))
+    return codes
+
+
+def radio(text: str, tip: str, on: bool = False) -> QRadioButton:
+    r = QRadioButton(text)
+    r.setToolTip(tip)
+    r.setChecked(on)
+    return r
+
+
+def column(*widgets: QWidget) -> QWidget:
+    holder = QWidget()
+    lay = QVBoxLayout(holder)
+    lay.setContentsMargins(0, 0, 0, 0)
+    for w in widgets:
+        lay.addWidget(w)
+    return holder
+
+
+def hint(text: str) -> QLabel:
+    label = QLabel(text)
+    label.setObjectName("muted")
+    label.setWordWrap(True)
+    label.setToolTip(text)
+    return label
 
 
 class ProfileForm(QWidget):
-    labels = (
-        "Nome",
-        "Lingue",
-        "Condizione minima",
-        "Foil",
-        "Firmate",
-        "Alterate",
-        "Gradate",
-        "Solo CT Zero",
-        "Paesi venditori",
-        "Set esclusi",
-        "Strategia",
-        "Numero prezzi",
-        "Quantità minima",
-        "Fallback",
-    )
+    """The purchase profile as closed choices (S06): the only free text is the name."""
 
-    def __init__(self, profile: prices.PurchaseProfile) -> None:
+    def __init__(
+        self,
+        profile: prices.PurchaseProfile,
+        set_types: tuple[str, ...] = (),
+        countries: tuple[str, ...] = (),
+    ) -> None:
         super().__init__()
-        self.form = QFormLayout(self)
-        self.inputs: dict[str, QCheckBox | QLineEdit | QSpinBox] = {}
-        for label, field in zip(self.labels, fields(profile), strict=True):
-            value = getattr(profile, field.name)
-            widget: QCheckBox | QLineEdit | QSpinBox
-            if isinstance(value, bool):
-                widget = QCheckBox()
-                widget.setChecked(value)
-            elif isinstance(value, int):
-                widget = spin(1, 999, value)
-            else:
-                widget = QLineEdit(", ".join(value) if isinstance(value, tuple) else value)
-            self.inputs[field.name] = widget
-            self.form.addRow(label, widget)
+        self.base = profile
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setMinimumHeight(380)
+        outer.addWidget(scroll)
+        inner = QWidget()
+        form = QFormLayout(inner)
+        scroll.setWidget(inner)
+
+        def field(label: str, widget: QWidget, tip: str) -> None:
+            caption = QLabel(label)
+            caption.setToolTip(tip)
+            if not widget.toolTip():
+                widget.setToolTip(tip)
+            form.addRow(caption, widget)
+
+        self.name = QLineEdit(profile.name)
+        field("Nome del profilo", self.name, choices.TIPS["name"])
+
+        self.source_buttons = {
+            code: radio(text, choices.TIPS[f"source_{code}"], code == profile.source)
+            for code, text in choices.SOURCE_LABELS.items()
+        }
+        self.source_group = QButtonGroup(self)
+        for r in self.source_buttons.values():
+            self.source_group.addButton(r)
+            r.toggled.connect(self.source_changed)
+        field("Fonte del prezzo", column(*self.source_buttons.values()), choices.TIPS["source"])
+
+        self.languages = checklist(
+            [(c, n) for c, n in choices.LANGUAGE_NAMES.items()],
+            set(profile.languages),
+            choices.TIPS["languages"],
+        )
+        field(
+            "Lingue",
+            column(self.languages, hint("Nessuna spuntata = qualsiasi lingua")),
+            choices.TIPS["languages"],
+        )
+
+        self.condition = QComboBox()
+        for code, text in choices.CONDITION_LABELS.items():
+            self.condition.addItem(text, code)
+        self.condition.setCurrentIndex(max(0, self.condition.findData(profile.min_condition)))
+        field("Condizione minima accettata", self.condition, choices.TIPS["min_condition"])
+
+        self.foil_buttons = {
+            code: radio(text, choices.TIPS[f"foil_{code}"], code == profile.foil)
+            for code, text in choices.FOIL_LABELS.items()
+        }
+        self.foil_group = QButtonGroup(self)
+        for r in self.foil_buttons.values():
+            self.foil_group.addButton(r)
+        field("Foil", column(*self.foil_buttons.values()), choices.TIPS["foil"])
+
+        self.allow_signed = QCheckBox("Accetta carte firmate")
+        self.allow_altered = QCheckBox("Accetta carte alterate")
+        self.allow_graded = QCheckBox("Accetta carte gradate")
+        self.zero_only = QCheckBox("Solo venditori CardTrader Zero")
+        for box, value, tip in (
+            (self.allow_signed, profile.allow_signed, "allow_signed"),
+            (self.allow_altered, profile.allow_altered, "allow_altered"),
+            (self.allow_graded, profile.allow_graded, "allow_graded"),
+            (self.zero_only, profile.cardtrader_zero_only, "cardtrader_zero_only"),
+        ):
+            box.setChecked(value)
+            box.setToolTip(choices.TIPS[tip])
+            form.addRow(box)
+
+        codes = choices.country_codes(countries + profile.seller_countries)
+        self.countries = checklist(
+            [(c, choices.country_label(c)) for c in codes],
+            set(profile.seller_countries),
+            choices.TIPS["seller_countries"],
+        )
+        self.country_search = QLineEdit()
+        self.country_search.setPlaceholderText("Cerca un paese…")
+        self.country_search.setToolTip(choices.TIPS["country_search"])
+        self.country_search.textChanged.connect(self.filter_countries)
+        field(
+            "Paesi dei venditori",
+            column(self.country_search, self.countries, hint("Nessuno spuntato = qualsiasi paese")),
+            choices.TIPS["seller_countries"],
+        )
+
+        types = choices.set_type_codes(set_types, profile.exclude_set_types)
+        self.set_types = checklist(
+            [(t, choices.set_type_label(t)) for t in types],
+            set(profile.exclude_set_types),
+            choices.TIPS["exclude_set_types"],
+            height=130,
+        )
+        field("Escludi questi tipi di set", self.set_types, choices.TIPS["exclude_set_types"])
+
+        self.strategy_min = radio(
+            choices.STRATEGY_MIN, choices.TIPS["strategy_min"], profile.price_strategy == "min"
+        )
+        self.strategy_avg = radio(
+            choices.STRATEGY_AVG,
+            choices.TIPS["strategy_avg"],
+            profile.price_strategy == "avg_cheapest",
+        )
+        self.strategy_group = QButtonGroup(self)
+        for r in (self.strategy_min, self.strategy_avg):
+            self.strategy_group.addButton(r)
+        self.avg_n = spin(1, 999, profile.avg_n)
+        self.avg_n.setToolTip(choices.TIPS["avg_n"])
+        self.strategy_avg.toggled.connect(self.avg_n.setEnabled)
+        self.avg_n.setEnabled(self.strategy_avg.isChecked())
+        average = QWidget()
+        line = QHBoxLayout(average)
+        line.setContentsMargins(0, 0, 0, 0)
+        line.addWidget(self.strategy_avg)
+        line.addWidget(self.avg_n)
+        tail = QLabel(choices.STRATEGY_AVG_TAIL)
+        tail.setToolTip(choices.TIPS["strategy_avg"])
+        line.addWidget(tail)
+        line.addStretch(1)
+        field(
+            "Prezzo da usare",
+            column(self.strategy_min, average),
+            choices.TIPS["strategy"],
+        )
+
+        self.min_quantity = spin(1, 999, profile.min_quantity)
+        field(
+            "Copie minime disponibili nell'offerta", self.min_quantity, choices.TIPS["min_quantity"]
+        )
+        self.fallback = QCheckBox("Se CardTrader non ha offerte valide, usa il prezzo Cardmarket")
+        self.fallback.setChecked(profile.fallback == "cardmarket")
+        self.fallback.setToolTip(choices.TIPS["fallback"])
+        form.addRow(self.fallback)
+        self.source_changed()
+
+    def source(self) -> str:
+        return next(c for c, r in self.source_buttons.items() if r.isChecked())
+
+    def source_changed(self) -> None:
+        """The fallback is about CardTrader listings: it makes no sense with Cardmarket prices."""
+        self.fallback.setEnabled(self.source() == "cardtrader")
+
+    def filter_countries(self, text: str) -> None:
+        wanted = text.strip().casefold()
+        for i in range(self.countries.count()):
+            item = self.countries.item(i)
+            item.setHidden(bool(wanted) and wanted not in item.text().casefold())
 
     def values(self) -> dict[str, Any]:
+        """The fields of the profile, typed (for :func:`prices.build_profile`)."""
+        base = self.base
         return {
-            k: w.isChecked()
-            if isinstance(w, QCheckBox)
-            else w.text()
-            if isinstance(w, QLineEdit)
-            else w.value()
-            for k, w in self.inputs.items()
+            "name": self.name.text().strip(),
+            "source": self.source(),
+            "languages": choices.keep_order(base.languages, checked_codes(self.languages)),
+            "min_condition": self.condition.currentData(),
+            "foil": next(c for c, r in self.foil_buttons.items() if r.isChecked()),
+            "allow_signed": self.allow_signed.isChecked(),
+            "allow_altered": self.allow_altered.isChecked(),
+            "allow_graded": self.allow_graded.isChecked(),
+            "cardtrader_zero_only": self.zero_only.isChecked(),
+            "seller_countries": choices.keep_order(
+                base.seller_countries, checked_codes(self.countries)
+            ),
+            "exclude_set_types": choices.keep_order(
+                base.exclude_set_types, checked_codes(self.set_types)
+            ),
+            "price_strategy": "avg_cheapest" if self.strategy_avg.isChecked() else "min",
+            "avg_n": self.avg_n.value(),
+            "min_quantity": self.min_quantity.value(),
+            "fallback": "cardmarket" if self.fallback.isChecked() else "none",
         }
 
 
@@ -230,21 +446,45 @@ class Settings(QDialog):
             data.addRow(source, QLabel(local_time(date)))
         if not lib.sync:
             data.addRow("Ultimo sync", QLabel("Nessuna data registrata"))
-        data.addRow(button("Aggiorna tutto", lambda: window.sync_data(sync.SyncRequest(all=True))))
-        data.addRow(button("Cancella cache…", self.clear))
         data.addRow(
-            button("Backup…", lambda: self.copy(False)),
-            button("Ripristino…", lambda: self.copy(True)),
+            button(
+                "Aggiorna tutto",
+                lambda: window.sync_data(sync.SyncRequest(all=True)),
+                "Scarica di nuovo carte, tag, combo e prezzi.",
+            )
+        )
+        data.addRow(
+            button("Cancella cache…", self.clear, "Cancella i download in cache (si riscaricano).")
+        )
+        data.addRow(
+            button("Backup…", lambda: self.copy(False), "Salva una copia del database in un file."),
+            button(
+                "Ripristino…",
+                lambda: self.copy(True),
+                "Sostituisce il database attivo con un backup.",
+            ),
         )
         ct = tab("CardTrader")
         self.token = QLineEdit()
         self.token.setEchoMode(QLineEdit.EchoMode.Password)
+        self.token.setToolTip("Il token CardTrader: non viene mai mostrato dopo il salvataggio.")
         self.has_token = lib.has_token
         self.token_state = QLabel(token_state(self.has_token))
         self.token_state.setWordWrap(True)
         ct.addRow("Stato", self.token_state)
         ct.addRow("Token", self.token)
-        ct.addRow(button("Verifica", self.verify), button("Salva token", self.save_token))
+        ct.addRow(
+            button(
+                "Verifica",
+                self.verify,
+                "Controlla che il token scritto sia accettato da CardTrader.",
+            ),
+            button(
+                "Salva token",
+                self.save_token,
+                "Salva token: memorizza il token nel Gestore credenziali di Windows, cifrato.",
+            ),
+        )
         ct.addRow(
             button(
                 "Rimuovi token",
@@ -254,28 +494,59 @@ class Settings(QDialog):
                     lambda s, p, c: settings.forget_secret(settings.DEFAULT_TOKEN_NAME),
                     lambda _: self.token_saved(False),
                 ),
+                "Cancella il token salvato dal Gestore credenziali di Windows.",
             )
         )
         profiles = tab("Profili d’acquisto")
         self.profiles = {p.name: p for p in current.purchase_profile}
-        self.selector = combo(list(self.profiles), current.active_purchase_profile)
+        self.selector = combo(
+            list(self.profiles), current.active_purchase_profile, choices.TIPS["profiles"]
+        )
         profiles.addRow(self.selector)
-        self.profile = ProfileForm(self.profiles[self.selector.currentText()])
+        self.profile = self.make_form(self.profiles[self.selector.currentText()])
         profiles.addRow(self.profile)
         self.selector.currentTextChanged.connect(self.change_profile)
         profiles.addRow(
-            button("Salva profilo", self.save_profile),
-            button("Elimina profilo", self.delete_profile),
+            button(
+                "Salva profilo",
+                self.save_profile,
+                "Salva il profilo e ricalcola i prezzi senza rete (un nome nuovo ne crea uno).",
+            ),
+            button(
+                "Elimina profilo",
+                self.delete_profile,
+                "Elimina il profilo scelto (non l'ultimo, non quello attivo).",
+            ),
         )
         sim = tab("Simulazione")
-        self.games = spin(lib.gui.min_games, lib.gui.max_games, current.sim.n_games_default)
-        self.batch = spin(1, lib.gui.max_games, current.sim.live_batch)
-        self.seed = spin(0, 2147483647, current.sim.seed)
+        self.games = spin(
+            lib.gui.min_games,
+            lib.gui.max_games,
+            current.sim.n_games_default,
+            "Quante partite simula il pulsante dell'Analisi.",
+        )
+        self.batch = spin(
+            1,
+            lib.gui.max_games,
+            current.sim.live_batch,
+            "Ogni quante partite si aggiornano i grafici durante la simulazione.",
+        )
+        self.seed = spin(
+            0,
+            2147483647,
+            current.sim.seed,
+            "Lo stesso seed dà gli stessi risultati a ogni simulazione.",
+        )
         for label, w in (("Partite", self.games), ("Batch live", self.batch), ("Seed", self.seed)):
             sim.addRow(label, w)
         appearance = tab("Aspetto")
-        self.theme = combo(["system", "light", "dark"], current.ui.theme)
+        self.theme = combo(
+            ["system", "light", "dark"],
+            current.ui.theme,
+            "Tema dei colori: come il sistema, chiaro o scuro.",
+        )
         self.images = QCheckBox("Scarica immagini su richiesta")
+        self.images.setToolTip("Scarica l'immagine di una carta quando la apri (serve la rete).")
         self.images.setChecked(current.images.enabled)
         appearance.addRow("Tema", self.theme)
         appearance.addRow(self.images)
@@ -290,8 +561,7 @@ class Settings(QDialog):
         ):
             advanced.addRow(
                 button(
-                    title,
-                    partial(open_path, path),
+                    title, partial(open_path, path), f"Apre la cartella «{title}» in Esplora file."
                 )
             )
         advanced.addRow(
@@ -303,16 +573,29 @@ class Settings(QDialog):
                     lambda s, p, c: desktop.override_path(),
                     open_path,
                 ),
+                "Apre il file con i valori numerici personalizzati.",
             )
         )
-        layout.addWidget(button("Salva impostazioni", self.save))
+        layout.addWidget(
+            button(
+                "Salva impostazioni",
+                self.save,
+                "Salva le impostazioni di tema, immagini e simulazione.",
+            )
+        )
         self.feedback = QLabel()
         layout.addWidget(self.feedback)
-        layout.addWidget(button("Annulla operazione", window.jobs.cancel))
+        self.cancel_button = button(
+            "Annulla operazione", window.jobs.cancel, "Interrompe l'operazione in corso."
+        )
+        self.cancel_button.hide()  # only while an operation runs, like the one of the status bar
+        layout.addWidget(self.cancel_button)
         window.jobs.status.connect(self.show_progress)
+        window.jobs.idle.connect(self.cancel_button.hide)
 
     def show_progress(self, msg: str, done: int, total: int) -> None:
         self.feedback.setText(msg)
+        self.cancel_button.show()
 
     def verify(self) -> None:
         value = self.token.text()
@@ -349,9 +632,13 @@ class Settings(QDialog):
         self.has_token = present
         self.token_state.setText(token_state(present))
 
+    def make_form(self, profile: prices.PurchaseProfile) -> ProfileForm:
+        lib = self.main_window.require_library()
+        return ProfileForm(profile, lib.set_types, lib.countries)
+
     def change_profile(self, name: str) -> None:
         old = self.profile
-        self.profile = ProfileForm(self.profiles[name])
+        self.profile = self.make_form(self.profiles[name])
         parent = old.parentWidget()
         assert parent is not None
         layout = parent.layout()
@@ -366,7 +653,7 @@ class Settings(QDialog):
             "profiles",
             "Calcolo prezzi profilo",
             lambda s, p, c: prices.save_profile(
-                s, prices.apply_changes(base, **values), create=values["name"] != base.name
+                s, prices.build_profile(base, **values), create=values["name"] != base.name
             ),
             self.saved,
         )
@@ -451,25 +738,46 @@ class FirstRun(QWizard):
             button(
                 "Scarica e classifica",
                 lambda: window.sync_data(sync.SyncRequest(cards=True, tags=True, combos=True)),
+                "Scarica le carte e le combo e le classifica: serve la rete.",
             )
         )
         self.progress = QLabel()
         data.addWidget(self.progress)
         window.jobs.status.connect(self.show_progress)
-        data.addWidget(button("Annulla download", lambda: window.jobs.cancel("sync")))
+        data.addWidget(
+            button(
+                "Annulla download",
+                lambda: window.jobs.cancel("sync"),
+                "Interrompe il download in corso.",
+            )
+        )
         self.token = QLineEdit()
         self.token.setEchoMode(QLineEdit.EchoMode.Password)
         self.token.setPlaceholderText("Lascia vuoto per saltare")
+        self.token.setToolTip(
+            "Il token CardTrader (facoltativo): serve per i prezzi delle offerte reali."
+        )
         page("Token CardTrader facoltativo").addWidget(self.token)
         settings_ = window.require_library().settings
         self.base = next(
             p for p in settings_.purchase_profile if p.name == settings_.active_purchase_profile
         )
-        self.profile = ProfileForm(self.base)
+        lib = window.require_library()
+        self.profile = ProfileForm(self.base, lib.set_types, lib.countries)
         page("Profilo d’acquisto").addWidget(self.profile)
         self.form = ImportForm(window)
         page("Importa il primo mazzo o termina per saltare").addWidget(self.form)
         self.committing = False
+        for which, text, tip in (
+            (QWizard.WizardButton.BackButton, "Indietro", "Torna alla pagina precedente."),
+            (QWizard.WizardButton.NextButton, "Avanti", "Va alla pagina successiva."),
+            (QWizard.WizardButton.FinishButton, "Fine", "Salva le scelte e chiude il primo avvio."),
+            (QWizard.WizardButton.CancelButton, "Annulla", "Chiude il primo avvio senza salvare."),
+        ):
+            self.setButtonText(which, text)
+            wizard_button = self.button(which)
+            if wizard_button is not None:
+                wizard_button.setToolTip(tip)
 
     def show_progress(self, msg: str, done: int, total: int) -> None:
         self.progress.setText(msg)
@@ -480,7 +788,7 @@ class FirstRun(QWizard):
         token, values = self.token.text().strip(), self.profile.values()
 
         def setup(s: Any, p: Any, c: Any) -> None:
-            profile = prices.apply_changes(self.base, **values)
+            profile = prices.build_profile(self.base, **values)
             if profile != self.base:
                 prices.save_profile(s, profile, create=profile.name != self.base.name)
                 prices.use_profile(s, profile.name)
@@ -533,13 +841,20 @@ class DeleteDeckDialog(QDialog):
         box.addWidget(hint)
         box.addWidget(QLabel("Per confermare scrivi il nome del mazzo"))
         self.edit = QLineEdit()
+        self.edit.setToolTip("Scrivi il nome esatto del mazzo per poterlo eliminare.")
         self.edit.textChanged.connect(self.check)
         box.addWidget(self.edit)
         line = QHBoxLayout()
         line.addStretch(1)
-        self.archive_button = button("Archivia invece", self.archive)
-        self.cancel_button = button("Annulla", self.reject)
-        self.delete_button = button("Elimina", self.delete)
+        self.archive_button = button(
+            "Archivia invece", self.archive, "Toglie il mazzo dalla lista senza eliminarlo."
+        )
+        self.cancel_button = button("Annulla", self.reject, "Chiude la finestra senza fare nulla.")
+        self.delete_button = button(
+            "Elimina",
+            self.delete,
+            "Elimina definitivamente il mazzo (attivo solo col nome esatto).",
+        )
         self.delete_button.setStyleSheet(
             "QPushButton { background: #C8642E; color: #FFF7F0; font-weight: 600; }"
             "QPushButton:disabled { background: #5a4a42; color: #b9aaa2; }"
