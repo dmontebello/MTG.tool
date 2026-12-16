@@ -190,6 +190,12 @@ def thousands(n: int) -> str:
     return f"{n:,}".replace(",", ".")
 
 
+def megabytes(size: int) -> str:
+    """Format a byte count in MB with Italian separators."""
+    number = f"{size / 1024**2:,.1f}".translate(str.maketrans(",.", ".,"))
+    return f"{number} MB"
+
+
 _ROLE_CODES = re.compile(
     r"(?<![\w])("
     + "|".join(sorted((r.lower() for r in ROLE_LABELS), key=len, reverse=True))
