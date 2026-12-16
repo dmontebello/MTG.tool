@@ -1,0 +1,425 @@
+== MTGtool 0.5.0 (arm64)
+== uv sync
+powershell :    Building mtgtool @ file:///C:/GIT/MTG.tool/MTG.tool
+In C:\Users\montebello\AppData\Local\Temp\claude\s\393040699741\scratchpad\build05.ps1:6 car:1
++ powershell -NoProfile -File packaging\build.ps1 -Arch arm64 *> packag ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (   Building mtg...G.tool/MTG.tool:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+      Built mtgtool @ file:///C:/GIT/MTG.tool/MTG.tool
+Prepared 1 package in 1.06s
+Uninstalled 1 package in 2ms
+Installed 1 package in 6ms
+ - mtgtool==0.4.0 (from file:///C:/GIT/MTG.tool/MTG.tool)
+ + mtgtool==0.5.0 (from file:///C:/GIT/MTG.tool/MTG.tool)
+== PyInstaller
+397 INFO: PyInstaller: 6.22.3, contrib hooks: 2026.11
+398 INFO: Python: 3.12.10
+433 INFO: Platform: Windows-11-10.0.26200-SP0
+433 INFO: Python environment: C:\GIT\MTG.tool\MTG.tool\.venv-build
+440 INFO: Module search paths (PYTHONPATH):
+['C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Scripts\\pyinstaller.exe',
+ 'C:\\Users\\montebello\\AppData\\Local\\Programs\\Python\\Python312-arm64\\python312.zip',
+ 'C:\\Users\\montebello\\AppData\\Local\\Programs\\Python\\Python312-arm64\\DLLs',
+ 'C:\\Users\\montebello\\AppData\\Local\\Programs\\Python\\Python312-arm64\\Lib',
+ 'C:\\Users\\montebello\\AppData\\Local\\Programs\\Python\\Python312-arm64',
+ 'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build',
+ 'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages',
+ 'C:\\GIT\\MTG.tool\\MTG.tool\\src',
+ 'C:\\GIT\\MTG.tool\\MTG.tool\\src']
+1152 INFO: Appending 'datas' from .spec
+1153 INFO: checking Analysis
+1175 INFO: Building because excludes changed
+1175 INFO: Looking for Python shared library...
+1175 INFO: Using Python shared library: C:\Users\montebello\AppData\Local\Programs\Python\Python312-arm64\python312.dll
+1175 INFO: Running Analysis Analysis-00.toc
+1176 INFO: Target bytecode optimization level: 0
+1176 INFO: Initializing module dependency graph...
+1177 INFO: Initializing module graph hook caches...
+1204 INFO: Analyzing modules for base_library.zip ...
+2571 INFO: Processing standard module hook 'hook-heapq.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+2965 INFO: Processing standard module hook 'hook-encodings.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+3526 INFO: Processing standard module hook 'hook-math.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+4995 INFO: Processing standard module hook 'hook-pickle.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+6873 INFO: Caching module dependency graph...
+6921 INFO: Analyzing C:\GIT\MTG.tool\MTG.tool\src\mtgtool\__main__.py
+6957 INFO: Processing standard module hook 'hook-multiprocessing.util.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+7126 INFO: Processing standard module hook 'hook-xml.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+7374 INFO: Processing standard module hook 'hook-_ctypes.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+7481 INFO: Processing pre-safe-import-module hook 'hook-typing_extensions.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+7485 INFO: SetuptoolsInfo: initializing cached setuptools info...
+9352 INFO: Processing standard module hook 'hook-difflib.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+9520 INFO: Processing standard module hook 'hook-platform.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+9652 INFO: Processing standard module hook 'hook-rich.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+10575 INFO: Processing standard module hook 'hook-pygments.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+13533 INFO: Processing standard module hook 'hook-sysconfig.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+13690 INFO: Processing standard module hook 'hook-webbrowser.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+13871 INFO: Processing standard module hook 'hook-pydantic.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+15226 INFO: Processing standard module hook 'hook-zoneinfo.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+16228 INFO: Processing standard module hook 'hook-sqlite3.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+16797 INFO: Processing standard module hook 'hook-keyring.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+17714 INFO: Processing pre-safe-import-module hook 'hook-jaraco.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+17718 INFO: Setuptools: 'jaraco' appears to be a partial setuptools-vendored copy - extending search paths to 
+['C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\jaraco', 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\setuptools\\_vendor\\jaraco']!
+17719 INFO: Processing pre-safe-import-module hook 'hook-jaraco.context.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+17915 INFO: Processing pre-safe-import-module hook 'hook-backports.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+17917 INFO: Setuptools: 'backports' appears to be a full setuptools-vendored copy - creating alias to 
+'setuptools._vendor.backports'!
+17923 INFO: Processing standard module hook 'hook-setuptools.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+17935 INFO: Processing pre-safe-import-module hook 'hook-distutils.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+17959 INFO: Processing pre-safe-import-module hook 'hook-jaraco.functools.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+17970 INFO: Processing pre-safe-import-module hook 'hook-more_itertools.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+18157 INFO: Processing standard module hook 'hook-_osx_support.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+18181 INFO: Processing pre-safe-import-module hook 'hook-packaging.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+18506 INFO: Processing pre-safe-import-module hook 'hook-jaraco.text.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+18536 INFO: Setuptools: 'jaraco.text' appears to be a setuptools-vendored copy - creating alias to 
+'setuptools._vendor.jaraco.text'!
+18547 INFO: Processing standard module hook 'hook-setuptools._vendor.jaraco.text.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+18550 INFO: Processing pre-safe-import-module hook 'hook-importlib_resources.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+18918 INFO: Processing pre-safe-import-module hook 'hook-tomli.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+18920 INFO: Setuptools: 'tomli' appears to be a setuptools-vendored copy - creating alias to 
+'setuptools._vendor.tomli'!
+19520 INFO: Processing pre-safe-import-module hook 'hook-wheel.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+19535 INFO: Setuptools: 'wheel' appears to be a setuptools-vendored copy - creating alias to 
+'setuptools._vendor.wheel'!
+19714 INFO: Processing pre-safe-import-module hook 'hook-importlib_metadata.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+19715 INFO: Setuptools: 'importlib_metadata' appears to be a setuptools-vendored copy - creating alias to 
+'setuptools._vendor.importlib_metadata'!
+19740 INFO: Processing standard module hook 'hook-setuptools._vendor.importlib_metadata.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+19764 INFO: Processing pre-safe-import-module hook 'hook-zipp.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+19765 INFO: Setuptools: 'zipp' appears to be a setuptools-vendored copy - creating alias to 'setuptools._vendor.zipp'!
+20042 INFO: Processing standard module hook 'hook-numpy.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+22555 INFO: Processing standard module hook 'hook-ijson.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+23605 INFO: Processing standard module hook 'hook-certifi.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+23733 INFO: Processing standard module hook 'hook-anyio.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+25602 INFO: Analyzing hidden import 'keyring.backends.Windows'
+25615 INFO: Processing standard module hook 'hook-win32ctypes.core.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+26422 INFO: Analyzing hidden import 'pyqtgraph'
+26458 INFO: Processing standard module hook 'hook-pyqtgraph.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+1277 WARNING: Failed to collect submodules for 'pyqtgraph.opengl' because importing 'pyqtgraph.opengl' raised: 
+ModuleNotFoundError: No module named 'OpenGL'
+28969 INFO: hook-pyqtgraph: selected 'PySide6' as the only available Qt bindings.
+29062 INFO: Processing standard module hook 'hook-xml.etree.cElementTree.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+29096 INFO: Processing standard module hook 'hook-PySide6.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+29101 INFO: Processing standard module hook 'hook-shiboken6.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+29274 INFO: Processing standard module hook 'hook-PySide6.QtNetwork.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+32655 INFO: Processing standard module hook 'hook-PySide6.QtCore.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+38563 INFO: Processing standard module hook 'hook-PySide6.QtGui.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+68431 INFO: Processing standard module hook 'hook-PySide6.QtWidgets.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+73292 INFO: Processing standard module hook 'hook-PySide6.QtSvg.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+74067 INFO: Processing standard module hook 'hook-PySide6.QtOpenGLWidgets.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+74956 INFO: Processing standard module hook 'hook-PySide6.QtTest.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+76542 INFO: Processing standard module hook 'hook-xml.dom.domreg.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+77705 INFO: Processing module hooks (post-graph stage)...
+78534 WARNING: Hidden import "tzdata" not found!
+78563 INFO: Processing pre-safe-import-module hook 'hook-gi.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+82542 INFO: Processing standard module hook 'hook-PySide6.QtOpenGL.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+89448 INFO: Performing binary vs. data reclassification (253 entries)
+89544 INFO: Looking for ctypes DLLs
+89600 INFO: Analyzing run-time hooks ...
+89610 INFO: Including run-time hook 'pyi_rth_pyqtgraph_multiprocess.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\rthooks'
+89613 INFO: Including run-time hook 'pyi_rth_inspect.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+89615 INFO: Including run-time hook 'pyi_rth_pkgutil.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+89618 INFO: Including run-time hook 'pyi_rth_pyside6.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+89620 INFO: Processing pre-find-module-path hook 'hook-_pyi_rth_utils.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_find_module_path'
+89622 INFO: Processing standard module hook 'hook-_pyi_rth_utils.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+89625 INFO: Including run-time hook 'pyi_rth_setuptools.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+89626 INFO: Including run-time hook 'pyi_rth_multiprocessing.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+89659 INFO: Creating base_library.zip...
+89692 INFO: Looking for dynamic libraries
+91986 INFO: Extra DLL search directories (AddDllDirectory): 
+['C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\shiboken6', 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\numpy.libs', 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\highspy.libs']
+91987 INFO: Extra DLL search directories (PATH): 
+['C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PySide6']
+93821 INFO: Warnings written to C:\GIT\MTG.tool\MTG.tool\build\mtgtool\warn-mtgtool.txt
+94029 INFO: Graph cross-reference written to C:\GIT\MTG.tool\MTG.tool\build\mtgtool\xref-mtgtool.html
+94087 INFO: Module search paths (PYTHONPATH):
+['C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Scripts\\pyinstaller.exe',
+ 'C:\\Users\\montebello\\AppData\\Local\\Programs\\Python\\Python312-arm64\\python312.zip',
+ 'C:\\Users\\montebello\\AppData\\Local\\Programs\\Python\\Python312-arm64\\DLLs',
+ 'C:\\Users\\montebello\\AppData\\Local\\Programs\\Python\\Python312-arm64\\Lib',
+ 'C:\\Users\\montebello\\AppData\\Local\\Programs\\Python\\Python312-arm64',
+ 'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build',
+ 'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages',
+ 'C:\\GIT\\MTG.tool\\MTG.tool\\src',
+ 'C:\\GIT\\MTG.tool\\MTG.tool\\src',
+ 'C:\\GIT\\MTG.tool\\MTG.tool\\src']
+94842 INFO: Appending 'datas' from .spec
+94843 INFO: checking Analysis
+94894 INFO: Building because C:\GIT\MTG.tool\MTG.tool\config\default.toml changed
+94894 INFO: Looking for Python shared library...
+94894 INFO: Using Python shared library: 
+C:\Users\montebello\AppData\Local\Programs\Python\Python312-arm64\python312.dll
+94894 INFO: Running Analysis Analysis-01.toc
+94894 INFO: Target bytecode optimization level: 0
+94894 INFO: Reusing cached module dependency graph...
+94922 INFO: Initializing module graph hook caches...
+94941 INFO: Analyzing C:\GIT\MTG.tool\MTG.tool\src\mtgtool\gui\__main__.py
+94980 INFO: Processing standard module hook 'hook-multiprocessing.util.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+95142 INFO: Processing standard module hook 'hook-xml.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+95221 INFO: Processing standard module hook 'hook-pickle.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+95272 INFO: Processing standard module hook 'hook-heapq.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+95384 INFO: Processing standard module hook 'hook-_ctypes.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+95440 INFO: Processing standard module hook 'hook-PySide6.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+95444 INFO: Processing standard module hook 'hook-shiboken6.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+95674 INFO: Processing standard module hook 'hook-PySide6.QtNetwork.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+96919 INFO: Processing standard module hook 'hook-PySide6.QtCore.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+98006 INFO: Processing standard module hook 'hook-PySide6.QtGui.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+99294 INFO: Processing standard module hook 'hook-PySide6.QtWidgets.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+99798 INFO: Processing standard module hook 'hook-pyqtgraph.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+1126 WARNING: Failed to collect submodules for 'pyqtgraph.opengl' because importing 'pyqtgraph.opengl' raised: 
+ModuleNotFoundError: No module named 'OpenGL'
+101419 INFO: hook-pyqtgraph: selected 'PySide6' as Qt bindings because hook for 'PySide6' has been run before.
+101439 INFO: Processing standard module hook 'hook-numpy.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+101577 INFO: Processing standard module hook 'hook-math.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+101757 INFO: Processing pre-safe-import-module hook 'hook-typing_extensions.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+102766 INFO: Processing standard module hook 'hook-platform.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+102886 INFO: Processing standard module hook 'hook-sysconfig.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+102983 INFO: Processing standard module hook 'hook-webbrowser.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+104044 INFO: Processing standard module hook 'hook-difflib.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+104940 INFO: Processing standard module hook 'hook-xml.etree.cElementTree.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+104953 INFO: Processing standard module hook 'hook-PySide6.QtSvg.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+105204 INFO: Processing standard module hook 'hook-PySide6.QtOpenGLWidgets.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+105468 INFO: Processing standard module hook 'hook-PySide6.QtTest.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+106517 INFO: Processing standard module hook 'hook-xml.dom.domreg.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+107667 INFO: Processing standard module hook 'hook-sqlite3.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+108546 INFO: Processing standard module hook 'hook-ijson.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+109459 INFO: Processing standard module hook 'hook-certifi.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+109554 INFO: Processing standard module hook 'hook-anyio.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+110719 INFO: Processing standard module hook 'hook-pygments.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+112754 INFO: Processing standard module hook 'hook-rich.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+114367 INFO: Processing standard module hook 'hook-keyring.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+115185 INFO: Processing pre-safe-import-module hook 'hook-jaraco.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+115186 INFO: Setuptools: 'jaraco' appears to be a partial setuptools-vendored copy - extending search paths to 
+['C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\jaraco', 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\setuptools\\_vendor\\jaraco']!
+115186 INFO: Processing pre-safe-import-module hook 'hook-jaraco.context.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+115196 INFO: Processing pre-safe-import-module hook 'hook-backports.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+115197 INFO: Setuptools: 'backports' appears to be a full setuptools-vendored copy - creating alias to 
+'setuptools._vendor.backports'!
+115202 INFO: Processing standard module hook 'hook-setuptools.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+115212 INFO: Processing pre-safe-import-module hook 'hook-distutils.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+115239 INFO: Processing pre-safe-import-module hook 'hook-jaraco.functools.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+115254 INFO: Processing pre-safe-import-module hook 'hook-more_itertools.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+115403 INFO: Processing standard module hook 'hook-_osx_support.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+115421 INFO: Processing pre-safe-import-module hook 'hook-packaging.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+115710 INFO: Processing pre-safe-import-module hook 'hook-jaraco.text.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+115712 INFO: Setuptools: 'jaraco.text' appears to be a setuptools-vendored copy - creating alias to 
+'setuptools._vendor.jaraco.text'!
+115722 INFO: Processing standard module hook 'hook-setuptools._vendor.jaraco.text.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+115723 INFO: Processing pre-safe-import-module hook 'hook-importlib_resources.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+116138 INFO: Processing pre-safe-import-module hook 'hook-tomli.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+116139 INFO: Setuptools: 'tomli' appears to be a setuptools-vendored copy - creating alias to 
+'setuptools._vendor.tomli'!
+116736 INFO: Processing pre-safe-import-module hook 'hook-wheel.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+116736 INFO: Setuptools: 'wheel' appears to be a setuptools-vendored copy - creating alias to 
+'setuptools._vendor.wheel'!
+116869 INFO: Processing pre-safe-import-module hook 'hook-importlib_metadata.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+116869 INFO: Setuptools: 'importlib_metadata' appears to be a setuptools-vendored copy - creating alias to 
+'setuptools._vendor.importlib_metadata'!
+116893 INFO: Processing standard module hook 'hook-setuptools._vendor.importlib_metadata.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+116913 INFO: Processing pre-safe-import-module hook 'hook-zipp.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+116914 INFO: Setuptools: 'zipp' appears to be a setuptools-vendored copy - creating alias to 'setuptools._vendor.zipp'!
+117560 INFO: Analyzing hidden import 'keyring.backends.Windows'
+117575 INFO: Processing standard module hook 'hook-win32ctypes.core.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+118316 INFO: Processing module hooks (post-graph stage)...
+118909 INFO: Processing standard module hook 'hook-encodings.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+119394 INFO: Processing pre-safe-import-module hook 'hook-gi.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+123244 INFO: Processing standard module hook 'hook-PySide6.QtOpenGL.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+123903 INFO: Performing binary vs. data reclassification (253 entries)
+123938 INFO: Looking for ctypes DLLs
+123984 INFO: Analyzing run-time hooks ...
+123993 INFO: Including run-time hook 'pyi_rth_pyqtgraph_multiprocess.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\rthooks'
+123995 INFO: Including run-time hook 'pyi_rth_inspect.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+123996 INFO: Including run-time hook 'pyi_rth_pkgutil.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+123998 INFO: Including run-time hook 'pyi_rth_pyside6.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+124000 INFO: Processing pre-find-module-path hook 'hook-_pyi_rth_utils.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_find_module_path'
+124001 INFO: Processing standard module hook 'hook-_pyi_rth_utils.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks'
+124003 INFO: Including run-time hook 'pyi_rth_setuptools.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+124005 INFO: Including run-time hook 'pyi_rth_multiprocessing.py' from 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+124089 INFO: Creating base_library.zip...
+124121 INFO: Looking for dynamic libraries
+125931 INFO: Extra DLL search directories (AddDllDirectory): 
+['C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\shiboken6', 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\numpy.libs', 
+'C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\highspy.libs']
+125931 INFO: Extra DLL search directories (PATH): 
+['C:\\GIT\\MTG.tool\\MTG.tool\\.venv-build\\Lib\\site-packages\\PySide6']
+127477 INFO: Warnings written to C:\GIT\MTG.tool\MTG.tool\build\mtgtool\warn-mtgtool.txt
+127630 INFO: Graph cross-reference written to C:\GIT\MTG.tool\MTG.tool\build\mtgtool\xref-mtgtool.html
+127725 INFO: checking PYZ
+127742 INFO: Building because toc changed
+127743 INFO: Building PYZ (ZlibArchive) C:\GIT\MTG.tool\MTG.tool\build\mtgtool\PYZ-00.pyz
+129209 INFO: Building PYZ (ZlibArchive) C:\GIT\MTG.tool\MTG.tool\build\mtgtool\PYZ-00.pyz completed successfully.
+129296 INFO: checking PKG
+129298 INFO: Building because C:\GIT\MTG.tool\MTG.tool\build\mtgtool\PYZ-00.pyz changed
+129298 INFO: Building PKG (CArchive) mtgtool.pkg
+129338 INFO: Building PKG (CArchive) mtgtool.pkg completed successfully.
+129340 INFO: Bootloader 
+C:\GIT\MTG.tool\MTG.tool\.venv-build\Lib\site-packages\PyInstaller\bootloader\Windows-64bit-arm\run.exe
+129340 INFO: checking EXE
+129343 INFO: Building because versrsrc changed
+129343 INFO: Building EXE from EXE-00.toc
+129343 INFO: Copying bootloader EXE to C:\GIT\MTG.tool\MTG.tool\build\mtgtool\mtgtool.exe
+129358 INFO: Copying icon to EXE
+129367 INFO: Copying version information to EXE
+129377 INFO: Copying 0 resources to EXE
+129377 INFO: Embedding manifest in EXE
+129387 INFO: Appending PKG archive to EXE
+129395 INFO: Fixing EXE headers
+129713 INFO: Building EXE from EXE-00.toc completed successfully.
+129725 INFO: checking PYZ
+129772 INFO: Building because toc changed
+129772 INFO: Building PYZ (ZlibArchive) C:\GIT\MTG.tool\MTG.tool\build\mtgtool\PYZ-01.pyz
+131059 INFO: Building PYZ (ZlibArchive) C:\GIT\MTG.tool\MTG.tool\build\mtgtool\PYZ-01.pyz completed successfully.
+131092 INFO: checking PKG
+131131 INFO: Building because C:\GIT\MTG.tool\MTG.tool\build\mtgtool\PYZ-01.pyz changed
+131131 INFO: Building PKG (CArchive) MTGtoolGUI.pkg
+131158 INFO: Building PKG (CArchive) MTGtoolGUI.pkg completed successfully.
+131159 INFO: Bootloader 
+C:\GIT\MTG.tool\MTG.tool\.venv-build\Lib\site-packages\PyInstaller\bootloader\Windows-64bit-arm\runw.exe
+131159 INFO: checking EXE
+131161 INFO: Building because versrsrc changed
+131161 INFO: Building EXE from EXE-01.toc
+131161 INFO: Copying bootloader EXE to C:\GIT\MTG.tool\MTG.tool\build\mtgtool\MTGtoolGUI.exe
+131175 INFO: Copying icon to EXE
+131184 INFO: Copying version information to EXE
+131193 INFO: Copying 0 resources to EXE
+131193 INFO: Embedding manifest in EXE
+131204 INFO: Appending PKG archive to EXE
+131212 INFO: Fixing EXE headers
+131520 INFO: Building EXE from EXE-01.toc completed successfully.
+131529 INFO: checking COLLECT
+131561 INFO: Removing dir C:\GIT\MTG.tool\MTG.tool\dist\MTGtool
+131649 INFO: Building COLLECT COLLECT-00.toc
+133689 INFO: Building COLLECT COLLECT-00.toc completed successfully.
+133698 INFO: Build complete! The results are available in: C:\GIT\MTG.tool\MTG.tool\dist
+== WiX
+== done: dist/MTGtool-0.5.0-arm64.msi
+硥瑩〠愠瑦牥ㄠ〸猠਍

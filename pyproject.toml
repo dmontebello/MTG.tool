@@ -1,6 +1,6 @@
 [project]
 name = "mtgtool"
-version = "0.4.0"
+version = "0.5.0"
 description = "Tool locale per costruire, analizzare e ottimizzare mazzi Magic: The Gathering Commander."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
