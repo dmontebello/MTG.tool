@@ -10,7 +10,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtCore import QPoint, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QInputDialog,
     QLabel,
     QLineEdit,
+    QMenu,
     QPushButton,
     QScrollArea,
     QVBoxLayout,
@@ -240,7 +241,14 @@ class DeckArea(QWidget):
             self.legal.toggled,
         ):
             signal.connect(self.schedule_search)
-        self.results.doubleClicked.connect(lambda _: self.add_selected())
+        self.results.doubleClicked.connect(lambda _: self.open_result())
+        self.results.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.results.customContextMenuRequested.connect(self.results_menu)
+        self.results.selectionModel().currentRowChanged.connect(lambda *_: self.result_selected())
+        self.results.setToolTip(
+            "Doppio clic: scheda della carta. "
+            "Per aggiungerla usa «Aggiungi selezionata» o il tasto destro."
+        )
         self.samples.connect(self.show_sim)
         self.refresh()
 
@@ -603,6 +611,31 @@ class DeckArea(QWidget):
             )
             for h in hits
         )
+
+    def selected_name(self) -> str | None:
+        record = self.results.selected()
+        return str(record[0]) if record else None
+
+    def result_selected(self) -> None:
+        if (name := self.selected_name()) is not None:
+            self.main_window.fetcher.request(name)
+
+    def open_result(self) -> None:
+        if (name := self.selected_name()) is not None:
+            open_detail(self.main_window, name)
+
+    def result_menu(self) -> QMenu:
+        menu = QMenu(self)
+        menu.addAction("Apri scheda carta", self.open_result)
+        menu.addAction("Aggiungi al mazzo", self.add_selected)
+        return menu
+
+    def results_menu(self, pos: QPoint) -> None:
+        index = self.results.indexAt(pos)
+        if not index.isValid():
+            return
+        self.results.selectRow(index.row())
+        self.result_menu().exec(self.results.viewport().mapToGlobal(pos))
 
     def add_selected(self) -> None:
         if record := self.results.selected():
