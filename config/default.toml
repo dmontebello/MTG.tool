@@ -33,6 +33,12 @@ db_batch_size = 2000         # righe per executemany
 "json.commanderspellbook.com" = 2.0
 default = 2.0                # host non elencati
 
+[sync.startup_check]        # docs/11 §5.17: are there new cards or ban changes?
+timeout_s = 5
+search_url = "https://api.scryfall.com/cards/search"
+new_cards_query = "f:commander not:reprint date>={since} date<={today}"
+banned_query = "banned:commander"
+
 [sync.ttl_hours]
 scryfall_bulk = 24
 tags = 168
@@ -113,6 +119,7 @@ enabled = true
 
 [defaults.sync]
 auto_check_days = 7
+check_on_start = true       # two small Scryfall searches at start-up, nothing is downloaded
 
 [[defaults.purchase_profile]]
 name = "Gioco"
