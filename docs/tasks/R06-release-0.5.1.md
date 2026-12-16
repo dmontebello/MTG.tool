@@ -34,7 +34,9 @@ git commit -m "R06: task e documenti dell'architetto"
 
 ## Passo 2 — prova reale (cartella `packaging/evidence/0.5.1/`, README con la tabella come la 0.5.0)
 Non creare, modificare o eliminare mazzi; non salvare versioni, obiettivi, temi o impostazioni (chiudi con «Annulla»
-o con la X). Uniche scritture ammesse: l'immagine scaricata al passo 5 e lo svuotamento al passo 6.
+o con la X). Uniche scritture ammesse: la **riclassificazione automatica** delle carte al primo comando dopo
+l'aggiornamento (comportamento voluto, `fix-reclassify-on-update`: l'impronta include `__version__`; registrane
+numero di carte e durata), l'immagine scaricata al passo 5 e lo svuotamento al passo 6.
 
 | # | Passo | Cosa registrare |
 |---|---|---|
