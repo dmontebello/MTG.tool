@@ -475,8 +475,15 @@ class Settings(QDialog):
         )
         self.check_start.setChecked(current.sync.check_on_start)
         data.addRow(self.check_start)
-        files, size = lib.images
+        files, size = lib.images  # read when the library was loaded: refreshed just below
         self.images_info = QLabel(images_text(files, size))
+        window.jobs.start(
+            "images-size",
+            "Dimensione immagini",
+            lambda s, p, c: images.cache_size(s),
+            lambda size: self.images_info.setText(images_text(*size)),
+            quiet=True,
+        )
         self.clear_images_button = button(
             "Svuota immagini…",
             self.clear_images,
@@ -714,6 +721,7 @@ class Settings(QDialog):
                 "Pulizia immagini",
                 lambda s, p, c: (images.clear_images(s, c), images.cache_size(s))[1],
                 lambda size: self.images_info.setText(images_text(*size)),
+                quiet=True,
             )
 
     def clear(self) -> None:
