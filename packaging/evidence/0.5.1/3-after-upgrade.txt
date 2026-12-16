@@ -1,0 +1,20 @@
+> where mtgtool
+C:\Users\montebello\AppData\Local\Programs\MTGtool\mtgtool.exe
+> mtgtool --version
+mtgtool 0.5.1
+version exit=0
+> mtgtool deck list
+Regole cambiate: aggiorno la classificazione delle carte…
+Classificazione carte
+Classificazione completata: 35073 carte in 23 s
+                     decks
+┌─────────┬─────────┬───────┬───────┬──────────┐
+│ name    │ version │ cards │ power │    price │
+├─────────┼─────────┼───────┼───────┼──────────┤
+│ EMMARA  │      v1 │   100 │   4.2 │ 101.84 € │
+│ GAY&PAY │      v1 │   100 │   7.0 │ 290.98 € │
+└─────────┴─────────┴───────┴───────┴──────────┘
+deck list exit=0
+.jpg in %LOCALAPPDATA%\MTGtool\images:
+21
+done
