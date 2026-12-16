@@ -4,11 +4,15 @@
 Claude (chat claude.ai, collegata al PC di Davide) è **architetto e revisore**: scrive la specifica e i
 task, controlla ogni PR prima del merge, dà a Davide i comandi git e il prompt successivo. Il codice lo
 scrivono gli agenti:
-- **Codex** → task piccoli `docs/tasks/Txx-*.md` "da eseguire alla lettera" (AGENTS.md regola 10).
-  L'architetto li **prova prima** in una copia del repo (scratch) e incolla nel task il codice già
-  verificato (pytest/mypy/ruff puliti).
-- **Sonnet (Claude Code)** → task più grandi `docs/tasks/Sxx-*.md` con specifica e criteri di
+- **Codex** → task minori e semplici `docs/tasks/Txx-*.md` "da eseguire alla lettera" (AGENTS.md regola 10).
+- **Sonnet (Claude Code)** → task un po' più complessi `docs/tasks/Sxx-*.md` con specifica e criteri di
   accettazione; regole comuni in `docs/tasks/S00-README.md`.
+
+**Risparmio token (deciso da Davide, 2026-12-16):** l'architetto NON scrive né prova il codice prima
+del task (fino a T12 lo faceva: superato). Scrive solo la specifica tecnica: file e funzioni da
+toccare, firme, comportamento atteso, casi limite, test richiesti (nome e cosa verificano), criteri di
+accettazione, sezione Verifica. Codice nei task solo se è una riga che non si può descrivere meglio
+(una costante, una stringa esatta dell'interfaccia).
 
 Davide: italiano, risposte dirette e analitiche, comandi pronti all'uso (PowerShell), niente riempitivi.
 
@@ -19,6 +23,11 @@ Davide: italiano, risposte dirette e analitiche, comandi pronti all'uso (PowerSh
   `decisione`, `release`, più `bug`/`enhancement`). `docs/BACKLOG.md` resta come storico, non si aggiorna più.
 - Quando un task chiude un'issue, il titolo o la descrizione della PR contiene `Closes #N`.
 - L'architetto non raggiunge GitHub: prepara i comandi `gh issue create` e Davide li lancia.
+- Le issue sono la coda (titolo, etichetta, due righe). La **specifica** di un task che parte è un file
+  MD in `docs/tasks/` (`Txx-*.md` o `Sxx-*.md`), scritto dall'architetto, non committato da lui; l'issue
+  rimanda al file. Il Passo 0 del task lo committa.
+- **Dopo il merge** i file dei task chiusi si eliminano: il Passo 0 del task successivo fa `git rm` dei
+  file di task già mergiati (restano nella storia git). Non si eliminano `README.md` e `S00-README.md`.
 
 ## Accesso al repo
 - Repo locale su Windows ARM64: `C:\GIT\MTG.tool\MTG.tool` (cartella annidata). GitHub
@@ -37,10 +46,10 @@ Davide: italiano, risposte dirette e analitiche, comandi pronti all'uso (PowerSh
 1. Reflog e refs: quale branch, quali commit, se è già mergiato.
 2. `device_list_dir` sulle cartelle toccate (mtime recenti) → `device_stage_files` dei file cambiati
    (+ test, config, migrazioni SQL, `pyproject.toml`/`uv.lock` se cambiati).
-3. In una copia Linux del repo con venv (uv; `uv sync --all-extras`), copiare i file e lanciare:
-   `ruff check src tests tools`, `PYTHONPATH=src mypy src`,
-   `PYTHONPATH=src QT_QPA_PLATFORM=offscreen pytest -q` (exit 0; su ARM64 1 test OR-Tools è skip).
-   Per i task Codex: confrontare con il codice provato (`diff --strip-trailing-cr`).
+3. Review leggera (risparmio token): leggere il diff contro la specifica (passi, firme, criteri,
+   regola 9, costanti in config, GUI → solo `services/`) e l'output della Verifica incollato nella PR.
+   Rilanciare ruff/mypy/pytest in una copia del repo SOLO se l'output manca, se il diff è sospetto o
+   prima di una release (procedura in "Accesso al repo").
 4. Guardare gli screenshot in `.github/review/<task>/` e le note in `docs/OPEN_QUESTIONS.md`.
 5. Rispondere: esito, problemi (con causa), comandi di merge, prompt successivo.
 
