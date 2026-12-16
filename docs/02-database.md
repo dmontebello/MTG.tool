@@ -204,6 +204,18 @@ CREATE TABLE deck_goal (
   updated_at TEXT NOT NULL
 );  -- migrazione 006
 
+-- ===== Temi scelti dall'utente (S07, doc 03 §7.7): del mazzo, non della versione =====
+CREATE TABLE deck_theme (
+  deck_id  INTEGER NOT NULL REFERENCES deck(deck_id),
+  theme    TEXT NOT NULL,                  -- nome del tema EDHREC (chiave di tag_counts)
+  position INTEGER NOT NULL,               -- 0 = tema principale
+  PRIMARY KEY (deck_id, theme)
+);  -- migrazione 007; nessuna riga = tema automatico
+-- La colonna `deck.theme_override` (migrazione 002, un solo tema forzato) è ritirata: la 007 ne
+-- copia il valore in `deck_theme` (position 0) e poi nessuno la legge o la scrive più.
+-- `edhrec_commander.tag_counts` ora è JSON {tema: {"count": n, "slug": "…"}} (il vecchio {tema: n}
+-- si legge ancora): lo slug serve a scaricare la pagina di un solo tema (`sync --edhrec … --theme`).
+
 -- ===== Utility =====
 CREATE TABLE sync_run (
   run_id INTEGER PRIMARY KEY AUTOINCREMENT,

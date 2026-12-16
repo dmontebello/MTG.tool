@@ -168,6 +168,14 @@ sospeso* le differenze tra la versione aperta e questa: salvi solo tu, con *Salv
 (lo ritrovi con `mtgtool deck unarchive`); *Elimina mazzo…* lo cancella con tutte le versioni e
 chiede di scriverne il nome per conferma. L'eliminazione non si può annullare.
 
+**EDHREC e temi:** in *Analisi* il riquadro *EDHREC* mostra le 5 carte più giocate che non hai; *Apri*
+elenca tutte le carte di EDHREC per il tuo comandante (filtri «Solo quelle che non ho», sezione, nome).
+Seleziona una riga e *Aggiungi al mazzo* la mette tra le modifiche in sospeso (una per volta; non salva
+niente). Il chip «Tema: …» nell'area *Mazzo* (o tasto destro sul mazzo › *Temi del mazzo…*) apre il
+dialogo in cui scegli tu i temi, in ordine (il primo è il principale): *Salva temi*, oppure *Torna
+all'automatico*. Se un tema non è ancora scaricato ti chiede se scaricarlo. Da riga di comando:
+`mtgtool deck theme NOME --set Lifegain --set Stax`, `--clear`, `--list`.
+
 **Obiettivi del mazzo:** nello *Stato del mazzo* (a destra) il link *modifica* sotto «Obiettivi», o il
 tasto destro sul mazzo › *Obiettivi del mazzo…*, apre il dialogo in cui dici al tool che cosa è «meglio»
 per questo mazzo. Scegli tu i **playstyle** (Drain, Aristocratici, Combo, Comandante presto, Lifegain,

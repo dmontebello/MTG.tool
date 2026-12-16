@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 from mtgtool.gui.analysis_area import AnalysisArea
 from mtgtool.gui.deck_area import DeckArea
 from mtgtool.gui.dialogs import DeleteDeckDialog, FirstRun, ImportDialog, Settings
+from mtgtool.gui.edhrec_page import ThemesDialog
 from mtgtool.gui.goals_dialog import GoalsDialog
 from mtgtool.gui.help import GuideDialog, about_text
 from mtgtool.gui.labels import it_error
@@ -39,7 +40,8 @@ from mtgtool.gui.topbar import TopBar
 from mtgtool.gui.widgets import button, last_sync
 from mtgtool.gui.workers import Jobs
 from mtgtool.metrics.goals import Goal
-from mtgtool.services import decklist, decks, desktop, goals, live, stats, sync
+from mtgtool.services import decklist, decks, desktop, edhrec, goals, live, stats, sync
+from mtgtool.services.progress import CancelToken, ProgressFn
 from mtgtool.services.session import Session
 
 
@@ -273,6 +275,49 @@ class MainWindow(QMainWindow):
             lambda view: self.show_goals_dialog(name, view),
         )
 
+    def edit_themes(self, name: str | None = None) -> None:
+        """Open «Temi del mazzo» for a deck (the open one by default)."""
+        name = name or self.name
+        if not name:
+            return
+        version = self.version if name == self.name else None
+        self.jobs.start(
+            "themes-view",
+            "Temi del mazzo",
+            lambda s, p, c: edhrec.themes_view(s, name, version),
+            lambda view: self.show_themes_dialog(name, view),
+        )
+
+    def show_themes_dialog(self, name: str, view: edhrec.ThemesView) -> None:
+        dialog = ThemesDialog(self, name, view.themes, view.automatic)
+        dialog.saved.connect(lambda themes: self.save_themes(name, view, dialog.missing(), themes))
+        dialog.cleared.connect(lambda: self.save_themes(name, view, [], []))
+        self.show_dialog(dialog)
+
+    def save_themes(
+        self, name: str, view: edhrec.ThemesView, missing: list[str], themes: list[str]
+    ) -> None:
+        """Store the chosen themes (no version is created); offer to download the missing ones."""
+        download = False
+        if missing and view.slug:
+            download = (
+                QMessageBox.question(
+                    self,
+                    "Temi del mazzo",
+                    f"Scaricare ora le carte di {len(missing)} temi da EDHREC?",
+                )
+                == QMessageBox.StandardButton.Yes
+            )
+
+        def work(s: Session, p: ProgressFn, c: CancelToken) -> None:
+            edhrec.set_themes(s, name, themes)
+            if download and view.slug:
+                sync.run_sync(
+                    s, sync.SyncRequest(edhrec=view.slug, edhrec_themes=tuple(missing)), p, c
+                )
+
+        self.jobs.start("themes-save", "Salvataggio temi", work, lambda _: self.reload())
+
     def show_goals_dialog(self, name: str, view: goals.GoalsView) -> None:
         dialog = GoalsDialog(self, name, view)
         dialog.saved.connect(lambda tags, chosen: self.save_goals(name, tags, chosen))
@@ -371,6 +416,8 @@ class MainWindow(QMainWindow):
             self.edit_note(name, version)
         elif action == "goals":
             self.edit_goals(name)
+        elif action == "themes":
+            self.edit_themes(name)
 
     def run_and_reload(
         self, key: str, title: str, work: Callable[[Session], object], wanted: str = ""

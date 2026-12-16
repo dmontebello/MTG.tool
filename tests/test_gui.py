@@ -319,7 +319,7 @@ def test_rename_keeps_the_selection_and_archive_folder(qtbot: QtBot, two_version
     assert not tree.tree.isExpanded(folder.index())
     tree.select("liesa-2", 1)
     settled(qtbot, window, "liesa-2", 1)
-    assert [a.text() for a in tree.deck_menu("liesa-2").actions() if a.text()][4] == (
+    assert [a.text() for a in tree.deck_menu("liesa-2").actions() if a.text()][5] == (
         "Ripristina dall'archivio"
     )
     window.apply_note("liesa-2", 1, "nota ritoccata")
@@ -340,6 +340,7 @@ def test_library_menus_and_version_actions(qtbot: QtBot, two_versions: Path, cfg
         "Apri ultima versione",
         "Rinomina…",
         "Obiettivi del mazzo…",
+        "Temi del mazzo…",
         "Copia lista per Moxfield",
         "Archivia",
         "Elimina mazzo…",

@@ -30,6 +30,7 @@ from mtgtool.report_render import arrow as _arrow
 from mtgtool.report_render import render_report, render_sim_deltas
 from mtgtool.services import decks as decks_service
 from mtgtool.services import desktop as desktop_service
+from mtgtool.services import edhrec as edhrec_service
 from mtgtool.services import goals as goals_service
 from mtgtool.services import optimize as optimize_service
 from mtgtool.services import stats as stats_service
@@ -351,20 +352,45 @@ def history_cmd(name: NAME, db: DbOption = None, json_: JsonOption = False) -> N
 @handled
 def theme_cmd(
     name: NAME,
-    set_: Annotated[str | None, typer.Option("--set", help="Force this theme.")] = None,
-    clear: Annotated[bool, typer.Option("--clear", help="Remove the forced theme.")] = False,
+    set_: Annotated[
+        list[str] | None,
+        typer.Option("--set", help="Choose this theme (repeat: the first is the primary)."),
+    ] = None,
+    clear: Annotated[bool, typer.Option("--clear", help="Back to the automatic theme.")] = False,
+    list_: Annotated[
+        bool, typer.Option("--list", help="List the themes of the commander and exit.")
+    ] = False,
     version: VERSION = None,
     db: DbOption = None,
     json_: JsonOption = False,
 ) -> None:
-    """Show (or force) the deck theme: EDHREC profiles, else mechanic fallback."""
+    """Show (or choose) the deck themes: your choice, else EDHREC profiles, else mechanics."""
     session = open_cli_session(db, create=False)
-    deck, result = decks_service.theme(session, name, version, set_=set_, clear=clear)
+    if list_:
+        infos = edhrec_service.commander_themes(session, name)
+        if json_:
+            emit_json([asdict(i) for i in infos])
+            return
+        table = Table(title="themes of the commander")
+        for column in ("theme", "decks", "chosen", "cards"):
+            table.add_column(column)
+        for info in infos:
+            table.add_row(
+                info.name,
+                f"{info.decks:,}",
+                "-" if info.chosen is None else str(info.chosen + 1),
+                "yes" if info.downloaded else "to download (sync --edhrec SLUG --theme NAME)",
+            )
+        out.print(table if infos else "No EDHREC data for this commander (sync --edhrec).")
+        return
+    if set_:
+        edhrec_service.set_themes(session, name, set_)
+    deck, result = decks_service.theme(session, name, version, set_=(), clear=clear)
     if json_:
         emit_json(asdict(result))
         return
-    forced = " (forced)" if result.source == "forced" else ""
-    out.print(f"[bold]{name}[/bold] — source: {result.source}{forced}")
+    chosen = " (your choice)" if result.source == "chosen" else ""
+    out.print(f"[bold]{name}[/bold] — source: {result.source}{chosen}")
     out.print(f"primary: {result.primary or NA}")
     out.print(f"secondary: {', '.join(result.secondary) or '-'}")
     table = Table(title="theme scores")

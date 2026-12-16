@@ -81,6 +81,10 @@ def sync(
         str | None,
         typer.Option("--edhrec", help="EDHREC commander slug (or deck name): commander + themes."),
     ] = None,
+    theme: Annotated[
+        list[str] | None,
+        typer.Option("--theme", help="With --edhrec: download only the pages of these themes."),
+    ] = None,
     combos: Annotated[
         bool, typer.Option("--combos", help="Commander Spellbook bulk dump (810 MB).")
     ] = False,
@@ -101,7 +105,8 @@ def sync(
 ) -> None:
     """Download data (the only command that uses the network) and rebuild derived tables."""
     request = SyncRequest(
-        cards=cards, tags=tags, edhrec=edhrec, combos=combos, combos_deck=combos_deck,
+        cards=cards, tags=tags, edhrec=edhrec, edhrec_themes=tuple(theme or ()),
+        combos=combos, combos_deck=combos_deck,
         prices=prices, all=all_, reparse=reparse,
     )  # fmt: skip
     if request.nothing:  # same exit status and message as the service, before opening the DB

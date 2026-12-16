@@ -21,14 +21,22 @@ def list_decks(conn: sqlite3.Connection, *, include_archived: bool = False) -> l
     return conn.execute(sql).fetchall()
 
 
-def theme_override(conn: sqlite3.Connection, deck_id: int) -> str | None:
-    row = conn.execute("SELECT theme_override FROM deck WHERE deck_id = ?", (deck_id,)).fetchone()
-    return row[0] if row and row[0] else None
+def chosen_themes(conn: sqlite3.Connection, deck_id: int) -> list[str]:
+    """The themes the user chose for the deck, in order (first = primary); [] = automatic."""
+    rows = conn.execute(
+        "SELECT theme FROM deck_theme WHERE deck_id = ? ORDER BY position", (deck_id,)
+    )
+    return [r[0] for r in rows]
 
 
-def set_theme_override(conn: sqlite3.Connection, deck_id: int, theme: str | None) -> None:
+def set_chosen_themes(conn: sqlite3.Connection, deck_id: int, themes: Sequence[str]) -> None:
+    """Replace the chosen themes (``[]`` goes back to automatic)."""
     with conn:
-        conn.execute("UPDATE deck SET theme_override = ? WHERE deck_id = ?", (theme, deck_id))
+        conn.execute("DELETE FROM deck_theme WHERE deck_id = ?", (deck_id,))
+        conn.executemany(
+            "INSERT INTO deck_theme(deck_id, theme, position) VALUES (?, ?, ?)",
+            [(deck_id, t, i) for i, t in enumerate(dict.fromkeys(themes))],
+        )
 
 
 def latest_version(conn: sqlite3.Connection, deck_id: int) -> int | None:

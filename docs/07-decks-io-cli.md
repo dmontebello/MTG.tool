@@ -77,7 +77,7 @@ Tutti i comandi accettano `--json` per output macchina e `--db PATH`.
 
 | comando | effetto |
 |---|---|
-| `mtgtool sync [--all\|--cards\|--tags\|--edhrec SLUG\|--combos\|--prices] [--reparse]` | doc 01 |
+| `mtgtool sync [--all\|--cards\|--tags\|--edhrec SLUG [--theme NOME]...\|--combos\|--prices] [--reparse]` | doc 01; con `--edhrec SLUG --theme A --theme B` scarica solo le pagine di quei temi (il comandante deve essere già scaricato) |
 | `mtgtool classify [--card NAME]` | ricalcola ruoli/feature/meccaniche; con `--card` stampa il dettaglio |
 | `mtgtool card NAME` | scheda carta: ruoli, intensità, meccaniche, prezzo, EDHREC per i commander dei miei mazzi |
 | `mtgtool deck import NAME FILE\|- [--note TEXT] [--allow-invalid]` | crea mazzo da file o stdin |
@@ -96,7 +96,7 @@ Tutti i comandi accettano `--json` per output macchina e `--db PATH`.
 | `mtgtool deck delete NAME [--confirm NAME]` | elimina mazzo e versioni; senza `--confirm` chiede di scrivere il nome |
 | `mtgtool deck marginal NAME [--top 15]` | Δ marginale per carta (doc 04 §13) |
 | `mtgtool deck suggest NAME [--role ROLE] [--max-price EUR]` | carte del pool con v_c più alto non nel mazzo, con Δ stimato |
-| `mtgtool deck theme NAME [--set THEME]` | mostra/forza il tema |
+| `mtgtool deck theme NAME [--set THEME]... [--clear] [--list]` | mostra il tema; `--set` (ripetibile, il primo è il principale) sostituisce la scelta dell'utente, `--clear` torna all'automatico, `--list` elenca tutti i temi del comandante con i mazzi EDHREC e «da scaricare» (doc 03 §7.7) |
 | `mtgtool deck key NAME "Card"` / `lock NAME "Card"` | pezzo chiave / blocca per ottimizzatore |
 | `mtgtool deck export NAME [--version N] [--clip] [--sections]` | testo per Moxfield |
 | `mtgtool optimize NAME --budget EUR [...]` | suggerimenti numerati con Δ (doc 06 §6bis); non modifica il mazzo |

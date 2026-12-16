@@ -82,6 +82,7 @@ class Rows(QAbstractTableModel):
         self.headers = headers
         self.rows: list[Sequence[Any]] = []
         self.original: list[Sequence[Any]] = []
+        self.tips: dict[str, str] = {}  # text of the first column -> its tooltip (card text)
 
     def rowCount(self, parent: QModelIndex | QPersistentModelIndex = QModelIndex()) -> int:  # noqa: B008
         return 0 if parent.isValid() else len(self.rows)
@@ -96,7 +97,10 @@ class Rows(QAbstractTableModel):
     ) -> Any:
         if index.isValid() and role in (Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.ToolTipRole):
             value = self.rows[index.row()][index.column()]
-            return "—" if value is None else str(value)
+            text = "—" if value is None else str(value)
+            if role == Qt.ItemDataRole.ToolTipRole and index.column() == 0 and text in self.tips:
+                return self.tips[text]
+            return text
         return None
 
     def headerData(

@@ -13,7 +13,7 @@ Profile = Mapping[str, tuple[float, float]]  # oracle_id -> (inclusion, synergy)
 
 @dataclass(frozen=True, slots=True)
 class ThemeResult:
-    source: str  # "edhrec" | "mechanics" | "forced" | "none"
+    source: str  # "edhrec" | "mechanics" | "chosen" | "none"
     primary: str | None
     secondary: tuple[str, ...]
     scores: tuple[tuple[str, float], ...]  # S* (popularity-corrected), best first
@@ -21,6 +21,9 @@ class ThemeResult:
     n_on_theme: int
     on_theme: tuple[str, ...]  # oracle_ids on theme
     raw_scores: tuple[tuple[str, float], ...] = ()  # S before the popularity correction
+    mechanics: tuple[
+        str, ...
+    ] = ()  # the mechanics of every chosen theme (the main one if automatic)
 
 
 def profile_weight(inclusion: float, synergy: float) -> float:
@@ -80,16 +83,25 @@ def is_on_theme(
     profile: Profile | None,
     mechanic: str | None,
     min_inclusion: float,
+    others: Sequence[Profile | None] = (),
+    mechanics: Sequence[str] = (),
 ) -> bool:
-    """On theme: in the primary profile with inclusion ≥ min, or uses the theme's mechanic."""
+    """On theme: in the primary profile with inclusion ≥ min, or uses the theme's mechanic.
+
+    With several chosen themes (S07) ``others`` and ``mechanics`` add their profiles and mechanics:
+    a card is on theme if it is for at least one of them.
+    """
     if primary is None or entry.board != "main" or entry.card.is_basic:
         return False
-    if profile is not None:
-        hit = profile.get(entry.card.oracle_id)
+    for each in (profile, *others):
+        hit = each.get(entry.card.oracle_id) if each is not None else None
         if hit is not None and hit[0] >= min_inclusion:
             return True
-    return mechanic is not None and any(
-        (mechanic, d) in entry.mechanics for d in ("produce", "consume")
+    return any(
+        (m, d) in entry.mechanics
+        for m in (mechanic, *mechanics)
+        if m
+        for d in ("produce", "consume")
     )
 
 
@@ -98,7 +110,7 @@ def compute_theme(
     tag_counts: Mapping[str, int] | None,
     profiles: Mapping[str, Profile] | None,
     cfg: Config,
-    forced: str | None = None,
+    chosen: Sequence[str] = (),
 ) -> ThemeResult:
     """Primary/secondary themes and the on-theme card set (docs/03 §7)."""
     main_ids = [e.card.oracle_id for e in entries if e.board == "main"]
@@ -114,20 +126,34 @@ def compute_theme(
     scores = tuple(sorted(ranked.items(), key=lambda kv: (-kv[1], kv[0])))
     raw_scores = tuple(sorted(raw.items(), key=lambda kv: (-ranked[kv[0]], kv[0])))
     primary: str | None = scores[0][0] if scores else None
-    if forced:
-        primary, source = forced, "forced"
+    if chosen:
+        primary, source = chosen[0], "chosen"
     if primary is None:
         return ThemeResult("none", None, (), scores, None, 0, (), raw_scores)
     top = dict(scores).get(primary, 0.0)
-    secondary = tuple(
-        t for t, s in scores if t != primary and top > 0 and s >= cfg.theme.secondary_ratio * top
-    )
+    if chosen:  # the user's order, not the scores
+        secondary = tuple(t for t in dict.fromkeys(chosen) if t != primary)
+    else:
+        secondary = tuple(
+            t
+            for t, s in scores
+            if t != primary and top > 0 and s >= cfg.theme.secondary_ratio * top
+        )
     profile = candidates.get(primary) or (profiles or {}).get(primary)
     mechanic = cfg.theme.to_mechanic.get(primary) or (primary if source == "mechanics" else None)
+    others: list[Profile | None] = []
+    mechanics = [mechanic] if mechanic else []
+    if chosen:  # an on-theme card is on theme for at least one of the chosen themes
+        others = [(profiles or {}).get(t) for t in secondary]
+        mechanics += [m for t in secondary if (m := cfg.theme.to_mechanic.get(t))]
     on = tuple(
         e.card.oracle_id
         for e in entries
-        if is_on_theme(e, primary, profile, mechanic, cfg.theme.on_theme_min_inclusion)
+        if is_on_theme(
+            e, primary, profile, mechanic, cfg.theme.on_theme_min_inclusion, others, mechanics
+        )
     )
     n_on = sum(e.qty for e in entries if e.card.oracle_id in set(on))
-    return ThemeResult(source, primary, secondary, scores, mechanic, n_on, on, raw_scores)
+    return ThemeResult(
+        source, primary, secondary, scores, mechanic, n_on, on, raw_scores, tuple(mechanics)
+    )

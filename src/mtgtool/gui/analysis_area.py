@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import asdict
+from html import escape
 from typing import TYPE_CHECKING, Any
 
 from PySide6.QtCore import Qt
@@ -26,13 +27,14 @@ from PySide6.QtWidgets import (
 
 from mtgtool.gui.analysis import DeckPage, Mana, Overview
 from mtgtool.gui.charts import Chart
+from mtgtool.gui.edhrec_page import EdhrecPage
 from mtgtool.gui.market import Combos
 from mtgtool.gui.simulation import Drain, Simulation
 from mtgtool.gui.status_panel import PILLARS, comma, make_label, span
 from mtgtool.gui.theme import delta_color, delta_text
 from mtgtool.gui.versions import Versions
 from mtgtool.gui.widgets import euro
-from mtgtool.services import history, live, stats
+from mtgtool.services import edhrec, history, live, stats
 
 if TYPE_CHECKING:
     from mtgtool.gui.main_window import MainWindow
@@ -166,7 +168,7 @@ class AnalysisArea(QWidget):
         detail_page = QWidget()
         detail = QVBoxLayout(detail_page)
         top = QHBoxLayout()
-        top.addWidget(link("← Indietro", self.back))
+        top.addWidget(link("← Indietro", self.back, "Torna alla pagina con tutti i riquadri."))
         top.addStretch(1)
         detail.addLayout(top)
         self.details = QStackedWidget()
@@ -178,6 +180,7 @@ class AnalysisArea(QWidget):
         self.drain = Drain(window)
         self.combos = Combos(window)
         self.versions = Versions(window)
+        self.edhrec = EdhrecPage(window)
         self.pages: list[DeckPage] = [
             self.overview,
             self.mana,
@@ -185,9 +188,11 @@ class AnalysisArea(QWidget):
             self.drain,
             self.combos,
             self.versions,
+            self.edhrec,
         ]
         for p in self.pages:
             self.details.addWidget(p)
+        self.edhrec.loaded.connect(self.show_edhrec)
         self.simulation.sample.connect(self.live_sample)
         self.simulation.idle.connect(self.sim_idle)
 
@@ -263,6 +268,17 @@ class AnalysisArea(QWidget):
             )
         )
 
+        self.edhrec_tile = Tile("EDHREC", lambda: self.open(self.edhrec))
+        self.edhrec_text = rich()
+        self.edhrec_tile.body.addWidget(self.edhrec_text)
+        self.edhrec_tile.body.addWidget(
+            link(
+                "Apri",
+                lambda: self.open(self.edhrec),
+                "Apre l'elenco delle carte di EDHREC per il comandante.",
+            )
+        )
+
         self.history_tile = Tile("Storia delle versioni", lambda: self.open(self.versions))
         self.history_chart = Chart("")
         self.history_chart.setFixedHeight(110)
@@ -285,6 +301,7 @@ class AnalysisArea(QWidget):
             self.sim_tile,
             self.drain_tile,
             self.combo_tile,
+            self.edhrec_tile,
             self.history_tile,
         ]
         self.relayout()
@@ -335,6 +352,12 @@ class AnalysisArea(QWidget):
             if shared is not None:
                 self.show_report(shared)
             self.main_window.jobs.start(
+                "edhrec-tile",
+                "EDHREC",
+                lambda s, p, c: edhrec.commander_cards(s, name, version),
+                self.show_edhrec,
+            )
+            self.main_window.jobs.start(
                 "history",
                 "Storia delle versioni",
                 lambda s, p, c: history.revisions(s, name, p, c),
@@ -344,6 +367,17 @@ class AnalysisArea(QWidget):
             page = self.details.currentWidget()
             if isinstance(page, DeckPage):
                 page.load(name, version)
+
+    def show_edhrec(self, view: edhrec.EdhrecView) -> None:
+        """The box: the 5 most played cards the deck does not have."""
+        if not view.has_data:
+            self.edhrec_text.setText("Nessun dato EDHREC per questo comandante.")
+            return
+        top = edhrec.top_missing(view, 5)
+        lines = [f"{escape(r.name)} · {r.inclusion:.0%}" for r in top]
+        self.edhrec_text.setText(
+            "<b>Le 5 più giocate che non hai</b><br>" + ("<br>".join(lines) or "Le hai tutte.")
+        )
 
     def show_report(self, report: stats.DeckReport) -> None:
         if self.key == (report.deck.name, report.deck.version):

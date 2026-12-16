@@ -99,7 +99,13 @@ class DeckArea(QWidget):
         head.addWidget(self.title)
         self.count_chip = make_label("", "chipok")
         self.bracket_chip = make_label("", "chip")
-        self.theme_chip = make_label("", "chip")
+        self.theme_chip = QPushButton()
+        self.theme_chip.setObjectName("chipbtn")
+        self.theme_chip.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.theme_chip.setToolTip(
+            "I temi del mazzo: clicca per sceglierli tu (altrimenti li trova il programma)."
+        )
+        self.theme_chip.clicked.connect(lambda: self.main_window.edit_themes())
         for chip in (self.count_chip, self.bracket_chip, self.theme_chip):
             head.addWidget(chip)
         head.addStretch(1)
@@ -377,7 +383,9 @@ class DeckArea(QWidget):
             theme = payload["theme"]
             self.title.setText(f"{commander or report.deck.name} · v{report.deck.version}")
             self.bracket_chip.setText(f"Bracket {payload['bracket']}")
-            self.theme_chip.setText("Tema: " + " · ".join([theme["primary"], *theme["secondary"]]))
+            names = " · ".join([theme["primary"], *theme["secondary"]])
+            mine = " (scelti)" if theme["source"] == "chosen" else ""
+            self.theme_chip.setText(f"Tema: {names}{mine}")
         elif self.base:
             self.title.setText(f"{self.base[0]} · v{self.base[1]}")
         size = self.main_window.library.deck_size if self.main_window.library else 100

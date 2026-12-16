@@ -124,6 +124,9 @@ def area_style() -> str:
     QPushButton#tag:checked {{ background: {t.accent}; color: {t.accent_text};
         border-color: {t.accent}; font-weight: 600; }}
     QLabel#chip {{ background: {t.border}; border-radius: 10px; padding: 3px 10px; }}
+    QPushButton#chipbtn {{ background: {t.border}; border: 0; border-radius: 10px;
+        padding: 3px 10px; }}
+    QPushButton#chipbtn:hover {{ background: {t.accent}; color: {t.accent_text}; }}
     QLabel#chipok {{ background: {t.border}; color: {t.better}; border-radius: 10px;
         padding: 3px 10px; }}
     QLabel#chipwarn {{ background: {t.border}; color: {t.worse}; border-radius: 10px;
