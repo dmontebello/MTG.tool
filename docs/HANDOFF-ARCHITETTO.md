@@ -57,6 +57,7 @@ git branch -d <branch>; git push origin --delete <branch>
 - Release: `v0.2.1` e **`0.3.0`** (S04 mergiata come PR #31; release 0.3.0 rivista e mergiata il 2026-12-15,
   prove in `packaging/evidence/0.3.0/`: MSI ARM64 sopra la 0.2.1, exit 0, dati utente intatti, nessuna
   casella pre-spuntata). Tag `v0.3.0` creato da Davide dopo il merge. x64 da GitHub Actions mai collaudato.
+- 0.4.0: T08–T10, S06–S08, prove in `packaging/evidence/0.4.0/`.
 - UI: 3 aree (Mazzo, Analisi, Suggerimenti) + pannello "Stato del mazzo"; tavole in
   `docs/ui-tavole/` (copia dell'artifact https://claude.ai/artifact/QpAZhetaM8MAi8aQCUZhSS).
 

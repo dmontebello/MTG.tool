@@ -1,0 +1,13 @@
+# prima dell'aggiornamento 
+> where mtgtool 
+C:\Users\montebello\AppData\Local\Programs\MTGtool\mtgtool.exe
+> mtgtool --version 
+mtgtool 0.3.0
+> mtgtool deck list 
+                     decks                      
+┌─────────┬─────────┬───────┬───────┬──────────┐
+│ name    │ version │ cards │ power │    price │
+├─────────┼─────────┼───────┼───────┼──────────┤
+│ EMMARA  │      v1 │   100 │   4.2 │ 101.84 € │
+│ GAY&PAY │      v1 │   100 │   7.0 │ 290.98 € │
+└─────────┴─────────┴───────┴───────┴──────────┘
