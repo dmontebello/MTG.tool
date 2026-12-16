@@ -325,8 +325,14 @@ class AnalysisArea(QWidget):
         """Replace the grid with the full page of a box."""
         self.details.setCurrentWidget(page)
         self.stack.setCurrentIndex(1)
-        if self.key:
+        if self.key and not (page is self.edhrec and self.edhrec.is_loaded(self.key)):
             page.load(*self.key)
+
+    def refresh_edhrec(self) -> None:
+        """New data were downloaded: read the EDHREC cards again (page and box)."""
+        self.edhrec.loaded_key = None
+        if self.key:
+            self.edhrec.load(*self.key)
 
     def back(self) -> None:
         self.stack.setCurrentIndex(0)
@@ -351,12 +357,7 @@ class AnalysisArea(QWidget):
             shared = self.main_window.report
             if shared is not None:
                 self.show_report(shared)
-            self.main_window.jobs.start(
-                "edhrec-tile",
-                "EDHREC",
-                lambda s, p, c: edhrec.commander_cards(s, name, version),
-                self.show_edhrec,
-            )
+            self.edhrec.load(name, version)  # fills the page, and the box through ``loaded``
             self.main_window.jobs.start(
                 "history",
                 "Storia delle versioni",

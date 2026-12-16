@@ -17,6 +17,8 @@ from PySide6.QtWidgets import (
 )
 
 from mtgtool.gui.charts import Chart
+from mtgtool.gui.labels import BANNED_TIP
+from mtgtool.gui.notice import names
 from mtgtool.gui.theme import delta_color, delta_text, tones
 from mtgtool.gui.widgets import euro
 from mtgtool.services import goals, stats
@@ -116,6 +118,12 @@ class StatusPanel(QFrame):
             column.addLayout(line)
             column.addWidget(bar)
             box.addLayout(column)
+        self.banned = make_label()
+        self.banned.setTextFormat(Qt.TextFormat.RichText)
+        self.banned.setWordWrap(True)
+        self.banned.setToolTip(BANNED_TIP)
+        self.banned.hide()
+        box.addWidget(self.banned)
         box.addWidget(separator())
         goals_head = QHBoxLayout()
         title = QLabel("Obiettivi")
@@ -224,6 +232,12 @@ class StatusPanel(QFrame):
                 limits.append(f"{word} {driver['value']:g}: {driver['label_it']}.")
         self.reason.setText(" ".join(limits))
         self.profile.setText(profile_text(report.profile_label))
+        banned = report.banned
+        self.banned.setVisible(bool(banned))
+        if banned:
+            many = "carte bandite" if len(banned) != 1 else "carta bandita"
+            text = f"⚠ {len(banned)} {many}: {names(banned)}"
+            self.banned.setText(span(text, tones().worse))
         missing = list(payload["price_missing"])
         self.missing.setText(f"{len(missing)} carte senza prezzo" if missing else "")
         hist = report.analysis.report.base.curve.histogram

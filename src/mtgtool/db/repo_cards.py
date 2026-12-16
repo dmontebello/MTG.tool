@@ -33,6 +33,7 @@ def card_from_row(row: sqlite3.Row) -> Card:
         is_basic=bool(row["is_basic"]),
         is_game_changer=bool(row["is_game_changer"]),
         legal_commander=bool(row["legal_commander"]),
+        commander_status=row["commander_status"],
         edhrec_rank=row["edhrec_rank"],
         salt=row["salt"],
     )

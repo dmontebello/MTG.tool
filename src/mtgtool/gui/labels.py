@@ -69,6 +69,10 @@ def role_label(role: str) -> str:
     return ROLE_LABELS.get(role, role)
 
 
+BANNED_LABEL = "Bannata"
+BANNED_TIP = "Bandita in Commander: la versione non si può salvare finché la carta è nel mazzo."
+
+
 def roles_tip(text: str) -> str:
     """Tooltip of a " · "-joined list of role names: each name with its Italian meaning."""
     lines = []
@@ -84,6 +88,8 @@ def card_tip(card: Card) -> str:
     if card.mana_cost:
         head += f" {escape(card.mana_cost)}"
     parts = [head, f"<i>{escape(card.type_line)}</i>"]
+    if card.banned:
+        parts.append("<b>Bandita in Commander</b>")
     if card.oracle_text:
         parts.append(escape(card.oracle_text).replace("\n", "<br>"))
     return "<qt>" + "<br>".join(parts) + "</qt>"
@@ -120,6 +126,7 @@ _ERRORS: tuple[tuple[re.Pattern[str], str], ...] = tuple(
             r"\1: identità di colore \2 fuori da quella del comandante",
         ),
         (r"(.+): not legal in Commander", r"\1: non legale in Commander"),
+        (r"(.+): banned in Commander", r"\1: bandita in Commander"),
         (r"(.+): not in the main deck", r"\1: non è nel mazzo principale"),
         (
             r"(.+): already in the deck \(singleton format\)",
@@ -171,3 +178,21 @@ SECTION_LABELS = {
 
 def section_label(tag: str) -> str:
     return SECTION_LABELS.get(tag, tag)
+
+
+def thousands(n: int) -> str:
+    """``13681`` → ``"13.681"``: the Italian thousands separator."""
+    return f"{n:,}".replace(",", ".")
+
+
+_ROLE_CODES = re.compile(
+    r"(?<![\w])("
+    + "|".join(sorted((r.lower() for r in ROLE_LABELS), key=len, reverse=True))
+    + r")(?![\w])"
+)
+
+
+def reason_text(reason: str) -> str:
+    """A reason of the optimizer with the role codes shown as role names (S08):
+    ``"token_maker: stesso ruolo"`` → ``"Tokens: stesso ruolo"``."""
+    return _ROLE_CODES.sub(lambda m: ROLE_LABELS[m.group(1).upper()], reason)

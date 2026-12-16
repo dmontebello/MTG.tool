@@ -28,7 +28,7 @@ CREATE TABLE card (
   is_land          INTEGER NOT NULL,
   is_basic         INTEGER NOT NULL,
   is_game_changer  INTEGER NOT NULL DEFAULT 0,
-  legal_commander  INTEGER NOT NULL,
+  legal_commander  INTEGER NOT NULL,       -- = (commander_status = 'legal')
   edhrec_rank      INTEGER,
   salt             REAL,
   updated_at       TEXT NOT NULL
@@ -203,6 +203,12 @@ CREATE TABLE deck_goal (
   goals      TEXT NOT NULL DEFAULT '[]',   -- JSON: [{"metric", "min", "max"}]
   updated_at TEXT NOT NULL
 );  -- migrazione 006
+
+-- Migrazione 008 (S08): `ALTER TABLE card ADD COLUMN commander_status TEXT NOT NULL DEFAULT 'legal'`
+-- (valori `legal`, `banned`, `not_legal`; `restricted` di Scryfall vale `not_legal`), poi
+-- `UPDATE card SET commander_status = 'not_legal' WHERE legal_commander = 0`. Le carte già nel database
+-- non risultano «bandite» finché non si aggiornano le carte: il controllo all'avvio lo segnala.
+-- (La colonna è solo nella migrazione, come le altre aggiunte dopo lo schema 1.)
 
 -- ===== Temi scelti dall'utente (S07, doc 03 §7.7): del mazzo, non della versione =====
 CREATE TABLE deck_theme (

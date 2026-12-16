@@ -36,7 +36,7 @@ from PySide6.QtWidgets import (
 )
 
 from mtgtool.domain.models import Card
-from mtgtool.gui.labels import card_tip, it_error
+from mtgtool.gui.labels import card_tip, it_error, reason_text
 from mtgtool.gui.status_panel import PILLARS, PanelDelta, make_label, panel_delta
 from mtgtool.gui.theme import delta_text, tones
 from mtgtool.gui.widgets import eur, euro
@@ -237,7 +237,9 @@ class SuggestionTable(QTableWidget):
             entering.setToolTip(entering.text())
             entering.setData(Qt.ItemDataRole.UserRole, s.in_name)
             entering.setForeground(QColor(t.better))
-            reason = QTableWidgetItem(s.reason + (" (con base)" if s.with_base else ""))
+            reason = QTableWidgetItem(
+                reason_text(s.reason) + (" (con base)" if s.with_base else "")
+            )
             reason.setForeground(QColor(t.muted))
             reason.setToolTip(reason.text())
             best = max(PILLARS, key=lambda p: abs(s.delta_pillars[p]))

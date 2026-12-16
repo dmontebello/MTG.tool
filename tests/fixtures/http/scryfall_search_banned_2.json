@@ -1,0 +1,9 @@
+{
+  "object": "list",
+  "total_cards": 3,
+  "has_more": false,
+  "data": [
+    {"object": "card", "oracle_id": "82004860-e589-4e38-8d61-8c0210e4ea39", "name": "Demonic Tutor"},
+    {"object": "card", "oracle_id": "00000000-0000-4000-8000-000000000001", "name": "Dockside Extortionist"}
+  ]
+}

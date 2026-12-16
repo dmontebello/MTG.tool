@@ -77,7 +77,7 @@ Tutti i comandi accettano `--json` per output macchina e `--db PATH`.
 
 | comando | effetto |
 |---|---|
-| `mtgtool sync [--all\|--cards\|--tags\|--edhrec SLUG [--theme NOME]...\|--combos\|--prices] [--reparse]` | doc 01; con `--edhrec SLUG --theme A --theme B` scarica solo le pagine di quei temi (il comandante deve essere già scaricato) |
+| `mtgtool sync [--all\|--cards\|--tags\|--edhrec SLUG [--theme NOME]...\|--combos\|--prices\|--check] [--reparse]` | doc 01; `--check` (S08) fa le due ricerche del controllo all'avvio e stampa «new cards», «newly banned», «unbanned» (non scarica niente; esce con 1 se non c'è un sync carte o Scryfall non risponde); con `--edhrec SLUG --theme A --theme B` scarica solo le pagine di quei temi (il comandante deve essere già scaricato) |
 | `mtgtool classify [--card NAME]` | ricalcola ruoli/feature/meccaniche; con `--card` stampa il dettaglio |
 | `mtgtool card NAME` | scheda carta: ruoli, intensità, meccaniche, prezzo, EDHREC per i commander dei miei mazzi |
 | `mtgtool deck import NAME FILE\|- [--note TEXT] [--allow-invalid]` | crea mazzo da file o stdin |

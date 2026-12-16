@@ -23,6 +23,7 @@ from tests.test_gui import desktop_deck, open_window  # noqa: F401  (desktop_dec
 from mtgtool.gui.dialogs import DeleteDeckDialog, FirstRun, ImportDialog, Settings
 from mtgtool.gui.edhrec_page import ThemesDialog
 from mtgtool.gui.goals_dialog import GoalsDialog
+from mtgtool.services.updates import UpdateCheck
 
 KINDS = (
     QPushButton,
@@ -113,6 +114,11 @@ def test_every_visible_command_has_a_tooltip(qtbot: QtBot) -> None:
     assert isinstance(window.dialog, ThemesDialog)
     found += missing(window.dialog, "Temi del mazzo")
     window.dialog.reject()
+
+    window.show_news(UpdateCheck(3, ("Mana Crypt",), (), "2026-12-01"))  # the start-up notice bar
+    assert window.notice.isVisible() and window.notice.toolTip()
+    found += missing(window.notice, "Avviso all'avvio")
+    window.close_notice()
 
     delete = DeleteDeckDialog(window, "liesa", 2)
     qtbot.addWidget(delete)

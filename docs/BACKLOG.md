@@ -25,7 +25,7 @@ Ordine proposto. T = Codex (task piccolo, codice provato dall'architetto); S = S
 - Pagina/riquadro «Più giocate con <comandante>»: inclusione %, sinergia, prezzo, «già nel mazzo». I dati ci sono già (`edhrec_card`, sync esistente).
 - Tag: EDHREC elenca **290 theme tag** (edhrec.com/tags/themes, con numero di mazzi). Proposta: i tag EDHREC diventano **temi selezionabili (più d'uno)** che allargano i candidati e il «tema» dell'ottimizzatore; i 10 playstyle di MTG.tool restano quelli con traguardi e metriche (un traguardo serve una formula: non si può fare per 290 tag). EDHREC non ha un'API pubblica documentata: stesso accesso cauto di oggi (cache, rate limit).
 
-## 5. S08 — Dati aggiornati e ban (Sonnet)
+## 5. S08 — Dati aggiornati e ban (Sonnet) — **fatto** (S08, 2026-12-16)
 - All'avvio: chiedere a Scryfall solo la data dei bulk data (una richiesta piccola); se più recente dell'ultimo sync → avviso «Nuove carte / cambi di legalità: aggiorna?». Nessun download senza conferma. Va cambiata la regola 4 di AGENTS.md (oggi rete solo nel sync).
 - Ban: Scryfall dà già `legalities.commander` = legal / not_legal / banned; oggi salviamo solo «legale sì/no». Salvare lo stato e mostrare il tag **Bannata**; un mazzo con carte bannate lo dice nel pannello Stato.
 

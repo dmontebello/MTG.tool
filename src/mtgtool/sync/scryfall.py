@@ -26,7 +26,8 @@ MANA_ORDER = (*COLORS, "C")
 CARD_COLUMNS = (
     "oracle_id", "name", "name_norm", "front_name_norm", "mana_cost", "cmc", "type_line",
     "oracle_text", "colors", "color_identity", "produced_mana", "keywords", "power", "toughness",
-    "layout", "is_land", "is_basic", "is_game_changer", "legal_commander", "edhrec_rank",
+    "layout", "is_land", "is_basic", "is_game_changer", "legal_commander", "commander_status",
+    "edhrec_rank",
     "updated_at",
 )  # fmt: skip
 PRINTING_COLUMNS = (
@@ -110,6 +111,8 @@ def card_row(
     if colors is None:
         colors = _ordered(c for f in faces for c in f.get("colors", []) or [])
 
+    raw_status = (obj.get("legalities") or {}).get("commander")
+    status = raw_status if raw_status in ("legal", "banned") else "not_legal"  # restricted: no
     is_gc = bool(obj["game_changer"]) if "game_changer" in obj else name in game_changers
     multi_face = " // " in name
     return {
@@ -131,7 +134,8 @@ def card_row(
         "is_land": int("Land" in front_type),
         "is_basic": int("Basic" in front_type and "Land" in front_type),
         "is_game_changer": int(is_gc),
-        "legal_commander": int((obj.get("legalities") or {}).get("commander") == "legal"),
+        "legal_commander": int(status == "legal"),
+        "commander_status": status,
         "edhrec_rank": obj.get("edhrec_rank"),
         "updated_at": now,
     }

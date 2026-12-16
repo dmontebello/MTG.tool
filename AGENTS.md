@@ -13,8 +13,10 @@ ottimizzare mazzi Magic: The Gathering formato Commander.
 3. **Tutte le costanti numeriche** vanno in `config/default.toml`, mai hardcoded nel codice.
    I nomi delle chiavi sono quelli indicati nei documenti (sezioni "Config").
 4. **Nessuna AI/LLM a runtime.** Tutto il calcolo è deterministico. La rete serve solo al sync
-   (CLI `sync` o "Aggiorna" nella GUI) e, se abilitato, al download su richiesta delle immagini delle
-   carte (doc 11 §6). Nessun'altra funzione deve fare richieste HTTP.
+   (CLI `sync` o "Aggiorna" nella GUI), al controllo all'avvio della GUI se abilitato (due ricerche
+   Scryfall, doc 11 §5.17: sapere se ci sono carte nuove o cambi di ban, senza scaricare niente) e,
+   se abilitato, al download su richiesta delle immagini delle carte (doc 11 §6). Nessun'altra
+   funzione deve fare richieste HTTP; nessun download parte senza un comando dell'utente.
 5. **Test**: modalità fast track. Fino alla fase F della roadmap basta che il comando del task
    giri su dati reali e che `uv run ruff check` sia pulito; NON scrivere test per ora. Dalla
    fase F in poi: tutti i casi di `docs/08-testing.md`, `uv run pytest` e `uv run mypy src`

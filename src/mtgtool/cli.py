@@ -27,6 +27,7 @@ from mtgtool.cli_deck import deck_app
 from mtgtool.cli_optimize import register as register_optimize
 from mtgtool.cli_prices import prices_app
 from mtgtool.services import cards as cards_service
+from mtgtool.services import updates as updates_service
 from mtgtool.services.cards import CardSheet
 from mtgtool.services.sync import SyncRequest, run_sync
 
@@ -100,10 +101,34 @@ def sync(
     reparse: Annotated[
         bool, typer.Option("--reparse", help="Re-parse cached files, no network.")
     ] = False,
+    check: Annotated[
+        bool,
+        typer.Option("--check", help="Only ask Scryfall for new cards and ban changes."),
+    ] = False,
     db: DbOption = None,
     json_: JsonOption = False,
 ) -> None:
     """Download data (the only command that uses the network) and rebuild derived tables."""
+    if check:  # two small searches, nothing is downloaded
+        session = open_cli_session(db, refresh=False)
+        found = updates_service.check_updates(session)
+        if found is None:
+            err.print("No check: no cards sync yet, or Scryfall cannot be reached.")
+            raise typer.Exit(code=1)
+        if json_:
+            emit_json(
+                {
+                    "new_cards": found.new_cards,
+                    "newly_banned": list(found.newly_banned),
+                    "unbanned": list(found.unbanned),
+                    "since": found.since,
+                }
+            )
+            return
+        out.print(f"new cards (since {found.since}): {found.new_cards}")
+        out.print(f"newly banned: {', '.join(found.newly_banned) or '-'}")
+        out.print(f"unbanned: {', '.join(found.unbanned) or '-'}")
+        return
     request = SyncRequest(
         cards=cards, tags=tags, edhrec=edhrec, edhrec_themes=tuple(theme or ()),
         combos=combos, combos_deck=combos_deck,
