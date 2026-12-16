@@ -7,6 +7,7 @@ tooltip gives the Italian meaning (T10).
 
 import re
 from html import escape
+from pathlib import Path
 
 from mtgtool.domain.models import Card
 
@@ -82,8 +83,11 @@ def roles_tip(text: str) -> str:
     return "\n".join(lines)
 
 
-def card_tip(card: Card) -> str:
-    """Tooltip of a card name: name and cost, type, English Oracle text (rich text, so it wraps)."""
+def card_tip(card: Card, image: Path | None = None, width: int = 244) -> str:
+    """Tooltip of a card name: name and cost, type, English Oracle text (rich text, so it wraps).
+
+    With ``image`` (a file of the image cache) the tooltip starts with the picture.
+    """
     head = f"<b>{escape(card.name)}</b>"
     if card.mana_cost:
         head += f" {escape(card.mana_cost)}"
@@ -92,7 +96,8 @@ def card_tip(card: Card) -> str:
         parts.append("<b>Bandita in Commander</b>")
     if card.oracle_text:
         parts.append(escape(card.oracle_text).replace("\n", "<br>"))
-    return "<qt>" + "<br>".join(parts) + "</qt>"
+    picture = f'<img src="{image.resolve().as_uri()}" width="{width}"><br>' if image else ""
+    return "<qt>" + picture + "<br>".join(parts) + "</qt>"
 
 
 # The CLI keeps the English messages of ``io_text.validate_deck``, ``deck_size_error`` and the

@@ -164,7 +164,7 @@ def test_dismiss_remembers_the_same_news(liesa: Session) -> None:
 
 
 def test_notice_text() -> None:
-    check = UpdateCheck(12, ("A", "B", "C", "D", "E"), ("F",), "2026-12-01")
+    check = UpdateCheck(12, ("A", "B", "C", "D", "E"), ("F",), "2026-12-01", local_banned=9)
     assert notice_text(check) == (
         "Su Scryfall ci sono 12 carte nuove e 6 cambi di ban "
         "(bandite: A, B, C e altre 2; non più bandite: F)."

@@ -7,6 +7,7 @@ user presses "Salva versione…" with a list of exactly 100 cards and writes the
 from __future__ import annotations
 
 from dataclasses import replace
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from PySide6.QtCore import Qt, QTimer, Signal
@@ -26,14 +27,14 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from mtgtool.domain.models import DeckEntry
+from mtgtool.domain.models import Card, DeckEntry
 from mtgtool.gui.analysis import open_detail
 from mtgtool.gui.deck_list import VALUE, CardRow, DeckTree, GroupRows
 from mtgtool.gui.labels import ROLE_LABELS, card_tip, it_error, role_label
 from mtgtool.gui.status_panel import make_label, panel_delta
 from mtgtool.gui.versions import DeltaTable
 from mtgtool.gui.widgets import Table, eur
-from mtgtool.services import compute, decklist, decks, editor, settings, stats
+from mtgtool.services import compute, decklist, decks, editor, images, settings, stats
 
 if TYPE_CHECKING:
     from mtgtool.gui.main_window import MainWindow
@@ -78,6 +79,8 @@ class DeckArea(QWidget):
         self.main_window = window
         self.base: tuple[str, int] | None = None
         self.moves: list[tuple[str, str]] = []
+        self.images: dict[str, Path] = {}  # card name -> cached image (tooltips)
+        self.cards_seen: dict[str, Card] = {}
         self.plan: decks.EditPlan | None = None
         self.report: stats.DeckReport | None = None
         self.marginal: dict[str, float] | None = None
@@ -178,6 +181,8 @@ class DeckArea(QWidget):
         self.cards = DeckTree()
         self.cards.remove_requested.connect(self.remove)
         self.cards.open_requested.connect(lambda name: open_detail(self.main_window, name))
+        self.cards.card_selected.connect(self.main_window.fetcher.request)
+        self.main_window.fetcher.fetched.connect(self.image_ready)
         cards_wrap = QHBoxLayout()
         cards_wrap.setContentsMargins(20, 0, 20, 12)
         cards_wrap.addWidget(self.cards)
@@ -274,6 +279,7 @@ class DeckArea(QWidget):
         shared = self.main_window.report
         if shared is not None and shared.deck.name == name and shared.deck.version == version:
             self.report = shared
+            self.load_images()
         else:
             jobs.start(
                 "deck-report",
@@ -297,6 +303,7 @@ class DeckArea(QWidget):
         if self.base == (report.deck.name, report.deck.version):
             self.report = report
             self.rebuild()
+            self.load_images()
 
     def show_marginal(self, marginal: dict[str, float]) -> None:
         self.marginal = marginal
@@ -346,6 +353,37 @@ class DeckArea(QWidget):
     def estimate(source: str) -> str:
         return " CM~" if source == "cardmarket" else ""
 
+    def tip(self, card: Card) -> str:
+        width = self.main_window.require_library().gui.tooltip_image_width
+        return card_tip(card, self.images.get(card.name), width)
+
+    def load_images(self) -> None:
+        """The images already in the cache for the cards of the list (no download)."""
+        report = self.report
+        if report is None:
+            return
+        names = [e.card.name for e in report.analysis.entries]
+        self.cards_seen = {e.card.name: e.card for e in report.analysis.entries}
+        self.main_window.jobs.start(
+            "deck-images",
+            "Immagini in cache",
+            lambda s, p, c: images.cards_with_images(s, names)[1],
+            self.set_images,
+            quiet=True,
+        )
+
+    def set_images(self, found: dict[str, Path]) -> None:
+        self.images = found
+        for name in found:
+            if card := self.cards_seen.get(name):
+                self.cards.set_tip(name, self.tip(card))
+
+    def image_ready(self, name: str, path: Path) -> None:
+        """A selected card's image arrived: only its tooltip changes."""
+        self.images[name] = path
+        if card := self.cards_seen.get(name):
+            self.cards.set_tip(name, self.tip(card))
+
     def card_row(self, e: DeckEntry, price: tuple[int | None, str]) -> CardRow:
         top = sorted(e.roles, key=lambda r: (-e.roles[r], r))[:2]
         value = None if self.marginal is None else self.marginal.get(e.card.oracle_id)
@@ -359,7 +397,7 @@ class DeckArea(QWidget):
             price[0],
             price[1],
             e.board != "commander",
-            card_tip(e.card),
+            self.tip(e.card),
             e.card.banned,
         )
 

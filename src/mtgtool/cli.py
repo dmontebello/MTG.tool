@@ -225,6 +225,9 @@ def card_search(
     out.print(table)
 
 
+COMMANDER_STATUS = {"legal": "legal", "banned": "banned", "not_legal": "not legal"}
+
+
 def _show_card(sheet: CardSheet, json_: bool) -> None:
     c = sheet.card
     roles, features, mechanics = sheet.roles, sheet.features, sheet.mechanics
@@ -249,7 +252,7 @@ def _show_card(sheet: CardSheet, json_: bool) -> None:
         out.print(f"{c.power}/{c.toughness}")
     out.print(
         f"identity: {''.join(c.color_identity) or 'C'}"
-        f" · commander legal: {'yes' if c.legal_commander else 'no'}"
+        f" · commander: {COMMANDER_STATUS.get(c.commander_status, c.commander_status)}"
         + (f" · EDHREC rank {c.edhrec_rank}" if c.edhrec_rank else "")
     )
     out.print(

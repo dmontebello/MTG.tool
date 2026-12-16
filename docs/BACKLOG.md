@@ -36,4 +36,4 @@ Ordine proposto. T = Codex (task piccolo, codice provato dall'architetto); S = S
 ## 7. Rimandati
 - **Moxfield account**: nessuna API pubblica ufficiale (richiesta aperta sul loro feedback, senza risposta). Resta l'import della lista; niente scraping.
 - **Cardmarket offerte reali**: l'API non accetta nuove richieste di accesso (help.cardmarket.com).
-- **Immagini delle carte**: già previste (doc 11 §6, download su richiesta da Scryfall), dopo S06–S08.
+- **Immagini delle carte**: **fatto in S09** (tooltip con l'immagine, download alla selezione, cache in Impostazioni; doc 11 §6 e §5.11).

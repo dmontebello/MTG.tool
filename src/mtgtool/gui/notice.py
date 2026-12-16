@@ -21,11 +21,20 @@ def names(found: tuple[str, ...]) -> str:
     return text + (f" e altre {len(found) - MAX_NAMES}" if len(found) > MAX_NAMES else "")
 
 
+def news(n: int) -> str:
+    return f"{n} carte nuove" if n != 1 else "1 carta nuova"
+
+
 def notice_text(check: UpdateCheck) -> str:
     """ "Su Scryfall ci sono 12 carte nuove e 2 cambi di ban (bandite: …)." """
+    if check.local_banned == 0 and check.newly_banned:  # a database from before S08
+        late = "I tuoi dati non segnano ancora le carte bandite: aggiorna le carte per vederle."
+        if check.new_cards:
+            return f"Su Scryfall ci sono {news(check.new_cards)}. {late}"
+        return late
     parts = []
     if check.new_cards:
-        parts.append(f"{check.new_cards} carte nuove" if check.new_cards != 1 else "1 carta nuova")
+        parts.append(news(check.new_cards))
     changes = len(check.newly_banned) + len(check.unbanned)
     if changes:
         parts.append(f"{changes} cambi di ban" if changes != 1 else "1 cambio di ban")

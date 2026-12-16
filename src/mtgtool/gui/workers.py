@@ -62,6 +62,7 @@ class Jobs(QObject):
     def __init__(self, parent: QObject) -> None:
         super().__init__(parent)
         self.active: dict[str, Worker] = {}
+        self.quiet: set[str] = set()  # keys of the jobs that stay out of the status bar
         self.pool = QThreadPool.globalInstance()
 
     def start(
@@ -70,8 +71,13 @@ class Jobs(QObject):
         title: str,
         operation: Operation,
         result: Callable[[Any], object] | None = None,
+        *,
+        quiet: bool = False,
     ) -> Worker:
         self.cancel(key)
+        self.quiet.discard(key)
+        if quiet:
+            self.quiet.add(key)
         job = Worker(title, operation)
         self.active[key] = job
         queued = Qt.ConnectionType.QueuedConnection
@@ -80,14 +86,15 @@ class Jobs(QObject):
             return self.active.get(key) is job and not job.token.cancelled
 
         def progress(stage: str, done: int, total: int, message: str) -> None:
-            if current():
+            if current() and not quiet:  # a quiet job never shows the progress bar
                 self.status.emit(message or title, done, total)
 
         def finish() -> None:
             if self.active.get(key) is job:
                 del self.active[key]
-            if self.active:
-                self.status.emit(next(reversed(self.active.values())).title, 0, 0)
+            loud = [j for k, j in self.active.items() if k not in self.quiet]
+            if loud:
+                self.status.emit(loud[-1].title, 0, 0)
             else:
                 self.idle.emit()
 
@@ -97,7 +104,8 @@ class Jobs(QObject):
         )
         job.signals.error.connect(lambda msg: self.error.emit(msg) if current() else None, queued)
         job.signals.finished.connect(finish, queued)
-        self.status.emit(title, 0, 0)
+        if not quiet:
+            self.status.emit(title, 0, 0)
         self.pool.start(job)
         return job
 

@@ -2,17 +2,12 @@
 
 from __future__ import annotations
 
-import time
 from dataclasses import dataclass
 from pathlib import Path
-from uuid import UUID
 
-import httpx
-
-from mtgtool.config import data_dir
 from mtgtool.db import repo_edhrec, repo_prices
 from mtgtool.prices.profile import Listing, valid_listings
-from mtgtool.services import cards, decks, prices, settings
+from mtgtool.services import cards, decks, images, prices, settings
 from mtgtool.services.progress import CancelToken
 from mtgtool.services.session import Session
 
@@ -52,34 +47,9 @@ def detail(session: Session, deck: str, name: str, cancel: CancelToken) -> Detai
         "WHERE hit.oracle_id=? GROUP BY hit.variant_id ORDER BY hit.variant_id",
         (oid,),
     )
-    image = None
-    message = ""
-    if prefs.images.enabled:
-        row = conn.execute(
-            "SELECT scryfall_id,image_normal FROM printing WHERE oracle_id=? "
-            "AND image_normal IS NOT NULL ORDER BY scryfall_id LIMIT 1",
-            (oid,),
-        ).fetchone()
-        if row:
-            image = data_dir(cfg) / "images" / f"{UUID(row[0])}_normal.jpg"
-            if not image.exists():
-                try:
-                    url = httpx.URL(row[1])
-                    if url.scheme != "https" or url.host != "cards.scryfall.io":
-                        raise ValueError("URL immagine non Scryfall")
-                    response = httpx.get(
-                        url,
-                        timeout=cfg.sync.timeout_s,
-                        headers={"User-Agent": cfg.sync.user_agent, "Accept": "image/jpeg"},
-                    )
-                    response.raise_for_status()
-                    cancel.check()
-                    image.parent.mkdir(parents=True, exist_ok=True)
-                    image.write_bytes(response.content)
-                except (httpx.HTTPError, OSError, ValueError) as exc:
-                    message, image = str(exc), None
-                finally:
-                    time.sleep(1 / cfg.sync.rate_limit["api.scryfall.com"])
+    fetched = images.fetch_image(session, oid, cancel) if prefs.images.enabled else None
+    image = fetched.path if fetched else None
+    message = fetched.error if fetched else ""
     slug = decks.require_deck(session, deck)["commander_slug"]
     return Detail(
         cards.card_sheet(session, card),

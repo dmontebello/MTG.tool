@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import Qt, QTimer, Signal
@@ -41,7 +42,7 @@ from mtgtool.gui.status_panel import PILLARS, PanelDelta, make_label, panel_delt
 from mtgtool.gui.theme import delta_text, tones
 from mtgtool.gui.widgets import eur, euro
 from mtgtool.optimize.suggestions import Suggestion
-from mtgtool.services import cards, compute, decks, goals, optimize
+from mtgtool.services import compute, decks, goals, images, optimize
 from mtgtool.services.progress import CancelToken, ProgressFn
 from mtgtool.services.session import Session
 
@@ -115,6 +116,17 @@ def count_text(suggestions: Sequence[Suggestion], limit: int) -> str:
     )
 
 
+COMBOS_SHOWN = 2
+
+
+def short_list(names: Sequence[str]) -> str:
+    """At most two names, then "e altre N"; "nessuna" when empty (the tooltip has them all)."""
+    if not names:
+        return "nessuna"
+    more = f" e altre {len(names) - COMBOS_SHOWN}" if len(names) > COMBOS_SHOWN else ""
+    return ", ".join(names[:COMBOS_SHOWN]) + more
+
+
 def unique(names: Sequence[str]) -> list[str]:
     """``names`` without repeats, in their order (a combo can appear once per line)."""
     return list(dict.fromkeys(names))
@@ -126,9 +138,14 @@ class SuggestionTable(QTableWidget):
     rule 9)."""
 
     picked = Signal()
+    card_selected = Signal(str)  # the current cell holds this card (S09: fetch its image)
 
     def __init__(self) -> None:
         super().__init__(0, len(SUGGESTION_COLUMNS))
+        self.found: dict[str, Card] = {}
+        self.images: dict[str, Path] = {}
+        self.tip_width = 244
+        self.currentCellChanged.connect(self.cell_changed)
         self.setHorizontalHeaderLabels(list(SUGGESTION_COLUMNS))
         self.verticalHeader().hide()
         self.setAlternatingRowColors(True)
@@ -203,14 +220,30 @@ class SuggestionTable(QTableWidget):
         left = header.sectionViewportPosition(0) + free // 2
         self.all_box.setGeometry(left, (header.height() - size.height()) // 2, *size.toTuple())
 
-    def set_card_tips(self, found: dict[str, Card]) -> None:
-        """Card text (cost, type, Oracle text) in the tooltips of "Esce" and "Entra"."""
+    def cell_changed(self, row: int, column: int, *_: int) -> None:
+        item = self.item(row, column) if column in NAME_COLUMNS else None
+        name = item.data(Qt.ItemDataRole.UserRole) if item else None
+        if name:
+            self.card_selected.emit(str(name))
+
+    def set_card_tips(self, data: tuple[dict[str, Card], dict[str, Path]]) -> None:
+        """Card text (cost, type, Oracle text) and cached image in the tooltips of Esce/Entra."""
+        self.found, self.images = data
+        self.refresh_tips()
+
+    def image_ready(self, name: str, path: Path) -> None:
+        """A selected card's image arrived: only its tooltips change."""
+        self.images[name] = path
+        self.refresh_tips(name)
+
+    def refresh_tips(self, only: str | None = None) -> None:
         for r in range(self.rowCount()):
             for c in NAME_COLUMNS:
                 item = self.item(r, c)
-                card = found.get(item.data(Qt.ItemDataRole.UserRole)) if item else None
-                if item is not None and card is not None:
-                    item.setToolTip(card_tip(card))
+                name = item.data(Qt.ItemDataRole.UserRole) if item else None
+                card = self.found.get(name) if name else None
+                if item is not None and card is not None and only in (None, name):
+                    item.setToolTip(card_tip(card, self.images.get(str(name)), self.tip_width))
 
     def text(self, row: int, column: int) -> str:
         item = self.item(row, column)
@@ -466,6 +499,8 @@ class SuggestionsArea(QWidget):
         table_row = QHBoxLayout()
         table_row.setContentsMargins(20, 0, 20, 0)
         self.table = SuggestionTable()
+        self.table.card_selected.connect(window.fetcher.request)
+        window.fetcher.fetched.connect(self.table.image_ready)
         self.table.picked.connect(self.schedule_pick)
         table_row.addWidget(self.table)
         centre.addLayout(table_row, 1)
@@ -603,13 +638,15 @@ class SuggestionsArea(QWidget):
 
     def show_set(self, shown: Shown) -> None:
         self.shown = shown
+        self.table.tip_width = self.main_window.require_library().gui.tooltip_image_width
         self.table.fill(shown.suggestions)
         names = [n for s in shown.suggestions for n in (s.out_name, s.in_name) if n]
         self.main_window.jobs.start(
             "card-tips",
             "Testo delle carte",
-            lambda s, p, c: cards.cards_by_name(s, names),
+            lambda s, p, c: images.cards_with_images(s, names),
             self.table.set_card_tips,
+            quiet=True,
         )
         self.title.setText(f"Suggerimenti per {self.main_window.name} · da v{shown.base_version}")
         self.counts.setText(count_text(shown.suggestions, self.limit))
@@ -620,10 +657,14 @@ class SuggestionsArea(QWidget):
         )
         extra = f"vincoli allentati: {', '.join(shown.relaxed) or 'nessuno'}"
         if shown.combos_kept or shown.combos_lost:
-            extra += (
-                f" · combo mantenute: {', '.join(unique(shown.combos_kept)) or 'nessuna'}"
-                f" · perse: {', '.join(unique(shown.combos_lost)) or 'nessuna'}"
+            kept, lost = unique(shown.combos_kept), unique(shown.combos_lost)
+            extra += f" · combo mantenute: {short_list(kept)} · perse: {short_list(lost)}"
+            self.relaxed.setToolTip(
+                f"Combo mantenute: {', '.join(kept) or 'nessuna'}\n"
+                f"Combo perse: {', '.join(lost) or 'nessuna'}"
             )
+        else:
+            self.relaxed.setToolTip("")
         self.relaxed.setText(extra)
 
     def list_sets(self, sets: list[optimize.SuggestionSet]) -> None:

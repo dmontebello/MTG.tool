@@ -27,6 +27,7 @@ class UpdateCheck:
     newly_banned: tuple[str, ...]  # cards of the database that are banned now
     unbanned: tuple[str, ...]  # banned cards of the database that are not banned any more
     since: str  # date of the last successful cards sync (YYYY-MM-DD)
+    local_banned: int = 0  # cards the database already marks as banned (0: never re-synced)
 
     @property
     def anything(self) -> bool:
@@ -113,7 +114,7 @@ def check_updates(session: Session) -> UpdateCheck | None:
         sorted(name for oid, name in remote_ids.items() if oid in known and oid not in local)
     )
     gone = tuple(sorted(name for oid, name in local.items() if oid not in remote_ids))
-    return UpdateCheck(new_cards, newly, gone, since)
+    return UpdateCheck(new_cards, newly, gone, since, len(local))
 
 
 def dismiss(session: Session, check: UpdateCheck) -> None:

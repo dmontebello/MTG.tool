@@ -279,6 +279,12 @@ Commander. *Aggiorna carte* scarica le carte; *Più tardi* chiude l'avviso (non 
 sono le stesse). Lo spegni in *Impostazioni › Dati* («Controlla all'avvio…»). Da terminale:
 `mtgtool sync --check`.
 
+**Immagini delle carte.** Passando il mouse sul nome di una carta (nel Mazzo, nei Suggerimenti, nella pagina
+EDHREC) vedi l'immagine sopra il testo, se è già stata scaricata. Si scarica da sola quando **selezioni** una
+carta (e la lasci selezionata un istante) o ne apri il Dettaglio; non si scarica mai altro. Per spegnerle:
+*Impostazioni › Aspetto › Scarica immagini su richiesta*. In *Impostazioni › Dati* vedi quanto spazio occupano
+(«Immagini: N file, X MB») e le cancelli con *Svuota immagini…* (si riscaricano quando servono).
+
 **Bannata.** Una carta **bandita** in Commander ha il chip *Bannata* nell'elenco del mazzo e il pannello
 *Stato del mazzo* la elenca con ⚠. Una versione che la contiene non si può salvare finché non la togli.
 Le carte già nel database risultano bandite solo dopo un *Aggiorna carte*.

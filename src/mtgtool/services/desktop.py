@@ -15,7 +15,7 @@ import httpx
 from mtgtool.config import Gui, UserSettings, cache_path, data_dir, db_path, override_file
 from mtgtool.db import repo_decks
 from mtgtool.metrics.common import commander_identity
-from mtgtool.services import cards, decks, maintenance
+from mtgtool.services import cards, decks, images, maintenance
 from mtgtool.services.errors import ServiceError
 from mtgtool.services.progress import CancelToken, ProgressFn
 from mtgtool.services.session import Session, load_cfg, open_session
@@ -91,6 +91,7 @@ class Library:
     has_token: bool  # a CardTrader token is saved (credential store or environment)
     set_types: tuple[str, ...]  # Scryfall set types in the database (profile form choices)
     countries: tuple[str, ...]  # seller countries found in the CardTrader listings
+    images: tuple[int, int]  # card images in the cache: (files, bytes)
 
 
 def library(session: Session, progress: ProgressFn, cancel: CancelToken) -> Library:
@@ -124,6 +125,7 @@ def library(session: Session, progress: ProgressFn, cancel: CancelToken) -> Libr
         library_tree(session),
         has_token(),
         *profile_choices(session),
+        images.cache_size(session),
     )
 
 
