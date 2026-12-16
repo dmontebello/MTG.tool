@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
 )
 
 from mtgtool.gui.analysis import RoleChips
+from mtgtool.gui.labels import roles_tip
 from mtgtool.gui.theme import tones
 from mtgtool.gui.widgets import SortKey, sort_key
 
@@ -43,11 +44,12 @@ class CardRow:
     qty: int
     cost: str
     cmc: float
-    roles: str  # " · "-joined Italian role names (the two strongest)
+    roles: str  # " · "-joined role names (the two strongest)
     value: float | None  # power lost when the card leaves the deck (None: not computed yet)
     price_cents: int | None
     price: str
     removable: bool
+    tip: str = ""  # tooltip of the name: cost, type and Oracle text (labels.card_tip)
 
 
 @dataclass(frozen=True, slots=True)
@@ -222,7 +224,11 @@ class DeckListModel(QAbstractItemModel):
         column = index.column()
         if role == Qt.ItemDataRole.DisplayRole:
             return cell_text(card, column)
-        if role == Qt.ItemDataRole.ToolTipRole and column in (NAME, ROLES, PRICE):
+        if role == Qt.ItemDataRole.ToolTipRole and column == NAME:
+            return card.tip or card.name
+        if role == Qt.ItemDataRole.ToolTipRole and column == ROLES:
+            return roles_tip(card.roles)
+        if role == Qt.ItemDataRole.ToolTipRole and column == PRICE:
             return cell_text(card, column)
         if role == Qt.ItemDataRole.UserRole and column == VALUE:
             return card.value

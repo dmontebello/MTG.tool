@@ -89,8 +89,8 @@ def test_role_groups_use_the_strongest_role(liesa: Session) -> None:
     ]
     groups = decklist.group_cards(entries, "role", dict(ROLE_LABELS))
     assert [(g.label, names(g)) for g in groups] == [
-        ("Rocce di mana", ["Rock"]),
-        ("Pescate", ["Both"]),
+        ("Mana rock", ["Rock"]),
+        ("Draw", ["Both"]),
         ("Senza ruolo", ["Plain"]),
     ]
     full = decklist.group_cards(decks.load_deck(liesa, "liesa", 1).entries, "role", ROLE_LABELS)

@@ -29,7 +29,7 @@ from PySide6.QtWidgets import (
 from mtgtool.domain.models import DeckEntry
 from mtgtool.gui.analysis import open_detail
 from mtgtool.gui.deck_list import VALUE, CardRow, DeckTree, GroupRows
-from mtgtool.gui.labels import ROLE_LABELS, it_error, role_label
+from mtgtool.gui.labels import ROLE_LABELS, card_tip, it_error, role_label
 from mtgtool.gui.status_panel import make_label, panel_delta
 from mtgtool.gui.versions import DeltaTable
 from mtgtool.gui.widgets import Table, eur
@@ -135,7 +135,9 @@ class DeckArea(QWidget):
         found = QVBoxLayout(self.finder)
         filters = QHBoxLayout()
         self.role = QComboBox()
-        self.role.addItems(["Tutti i ruoli", *editor.role_names()])
+        self.role.addItem("Tutti i ruoli", "")
+        for code in editor.role_names():
+            self.role.addItem(role_label(code), code)
         self.role.setToolTip("Mostra solo le carte con questo ruolo.")
         self.cap = QDoubleSpinBox()
         self.cap.setToolTip("Prezzo massimo delle carte cercate (0 = nessun limite).")
@@ -351,6 +353,7 @@ class DeckArea(QWidget):
             price[0],
             price[1],
             e.board != "commander",
+            card_tip(e.card),
         )
 
     def group_changed(self) -> None:
@@ -517,7 +520,7 @@ class DeckArea(QWidget):
         args = (
             *self.base,
             self.query.text(),
-            self.role.currentText() if self.role.currentIndex() else "",
+            str(self.role.currentData() or ""),
             round(self.cap.value() * 100) if self.cap.value() else None,
             self.legal.isChecked(),
         )

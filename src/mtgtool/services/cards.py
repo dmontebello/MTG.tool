@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Iterable
 from dataclasses import dataclass
 from time import perf_counter
 
@@ -42,6 +43,16 @@ def find_card(session: Session, name: str) -> Card:
     if card is None:
         raise CardNotFound(name, repo_cards.suggest_names(session.conn, name))
     return card
+
+
+def cards_by_name(session: Session, names: Iterable[str]) -> dict[str, Card]:
+    """The cards named in ``names`` (unknown names are left out): for the card tooltips."""
+    found = {}
+    for name in dict.fromkeys(names):
+        card = repo_cards.find_card(session.conn, name)
+        if card is not None:
+            found[name] = card
+    return found
 
 
 def card_sheet(session: Session, card: Card) -> CardSheet:

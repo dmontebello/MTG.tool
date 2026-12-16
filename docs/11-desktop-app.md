@@ -210,7 +210,8 @@ nota) e "Apri in modifica" (porta la proposta nel pannello §5.8 per ritocchi).
 **Rev. 2026-12-13 (Fase S) — sostituisce i pulsanti sopra.** La pagina si chiama "Suggerimenti budget".
 Risultato = tabella dei suggerimenti (doc 06 §6bis): casella di scelta, n°, tipo, esce, entra, motivo,
 Δ prezzo, Δ power e Δ pilastri del singolo; ordinabile e filtrabile per tipo/ruolo. **Nessuna casella
-pre-spuntata, nessun "seleziona tutti", nessun "applica".** Sotto la tabella: "Selezionati: n — spesa,
+pre-spuntata, nessun "applica".** La casella nell'intestazione della prima colonna seleziona o
+deseleziona tutti i suggerimenti visibili, solo quando l'utente la clicca (T10). Sotto la tabella: "Selezionati: n — spesa,
 Δ stimati" (ricalcolo deterministico 300 ms dopo l'ultima scelta) e, solo informativo, il riquadro "Se li
 applicassi tutti". Unico pulsante d'azione: "Porta in Modifica" (attivo con ≥ 1 selezionato), che apre
 §5.8 con i suggerimenti scelti nel pannello "Modifiche in sospeso", dove l'utente li rivede, aggiunge

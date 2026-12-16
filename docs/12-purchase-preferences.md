@@ -140,7 +140,7 @@ resta come vista di compatibilità uguale al profilo attivo.
   Cardmarket: non rispetta lingua/condizione), `—` (nessun prezzo).
 - Totale mazzo: somma + "di cui stimati Cardmarket: X €" + elenco carte senza prezzo.
 - GUI: dettaglio carta con le 5 inserzioni valide più economiche (condizione, lingua, paese, CT Zero, prezzo).
-- Il report e l'ottimizzatore indicano il profilo usato: "Prezzi: profilo Gioco (it, en · ≥ SP · no foil)".
+- Il report e l'ottimizzatore indicano il profilo usato: "Prezzi: profilo Gioco (Italiano, Inglese · ≥ SP · no foil · CardTrader)".
 
 ## 6. Test (fase F)
 

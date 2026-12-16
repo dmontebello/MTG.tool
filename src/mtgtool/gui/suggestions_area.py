@@ -1,8 +1,9 @@
 """Area "Suggerimenti" (tavola 3): what the user wants, the numbered suggestions, "Porta nel mazzo".
 
-The tool suggests, the user chooses (AGENTS.md rule 9): the table opens with NOTHING ticked, there
-is no "select all" and nothing is saved here: "Porta nel mazzo →" only puts the chosen changes in
-the pending changes of the Mazzo area, where the user saves them explicitly.
+The tool suggests, the user chooses (AGENTS.md rule 9): the table opens with NOTHING ticked; the
+box in the header ticks or unticks every visible suggestion only when the user clicks it; nothing is
+saved here: "Porta nel mazzo →" only puts the chosen changes in the pending changes of the Mazzo
+area, where the user saves them explicitly.
 """
 
 from __future__ import annotations
@@ -34,12 +35,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from mtgtool.gui.labels import it_error
+from mtgtool.domain.models import Card
+from mtgtool.gui.labels import card_tip, it_error
 from mtgtool.gui.status_panel import PILLARS, PanelDelta, make_label, panel_delta
 from mtgtool.gui.theme import delta_text, tones
 from mtgtool.gui.widgets import eur, euro
 from mtgtool.optimize.suggestions import Suggestion
-from mtgtool.services import compute, decks, goals, optimize
+from mtgtool.services import cards, compute, decks, goals, optimize
 from mtgtool.services.progress import CancelToken, ProgressFn
 from mtgtool.services.session import Session
 
@@ -119,8 +121,9 @@ def unique(names: Sequence[str]) -> list[str]:
 
 
 class SuggestionTable(QTableWidget):
-    """Suggestions with a choice box each. NOTHING is checked when it is filled and there is no
-    "select all": the user picks card by card (AGENTS.md rule 9)."""
+    """Suggestions with a choice box each. NOTHING is checked when it is filled; the box in the
+    header ticks or unticks all the visible ones, only when the user clicks it (AGENTS.md
+    rule 9)."""
 
     picked = Signal()
 
@@ -131,6 +134,8 @@ class SuggestionTable(QTableWidget):
         self.setAlternatingRowColors(True)
         self.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        # sorted by "#" at first: the arrow is not drawn under the "select all" box of column 0
+        self.horizontalHeader().setSortIndicator(1, Qt.SortOrder.AscendingOrder)
         self.setSortingEnabled(True)
         # "Perché" takes the room that is left; the other columns fit their content, so the table
         # never needs a horizontal scroll bar (the full text is in the tooltip).
@@ -147,10 +152,65 @@ class SuggestionTable(QTableWidget):
             header.setSectionResizeMode(column, mode)
         self.setTextElideMode(Qt.TextElideMode.ElideRight)
         self.itemChanged.connect(self.changed)
+        self.all_box = QCheckBox(header)  # "seleziona / deseleziona tutto", over the first column
+        self.all_box.setToolTip(
+            "Seleziona o deseleziona tutti i suggerimenti visibili (all'apertura nessuno è scelto)."
+        )
+        self.all_box.clicked.connect(self.toggle_all)
+        header.sectionResized.connect(lambda *_: self.place_all_box())
+        header.geometriesChanged.connect(self.place_all_box)
 
     def changed(self, item: QTableWidgetItem) -> None:
         if item.column() == 0:
+            self.sync_all_box()
             self.picked.emit()
+
+    def visible_boxes(self) -> list[QTableWidgetItem]:
+        return [
+            box
+            for r in range(self.rowCount())
+            if not self.isRowHidden(r) and (box := self.item(r, 0)) is not None
+        ]
+
+    def sync_all_box(self) -> None:
+        """The header box shows whether none, some or all the visible suggestions are ticked."""
+        boxes = self.visible_boxes()
+        ticked = sum(b.checkState() == Qt.CheckState.Checked for b in boxes)
+        if boxes and ticked == len(boxes):
+            state = Qt.CheckState.Checked
+        elif ticked:
+            state = Qt.CheckState.PartiallyChecked
+        else:
+            state = Qt.CheckState.Unchecked
+        self.all_box.setCheckState(state)
+
+    def toggle_all(self) -> None:
+        """Tick every visible suggestion, or untick them all if they are all ticked already."""
+        boxes = self.visible_boxes()
+        tick = not boxes or any(b.checkState() != Qt.CheckState.Checked for b in boxes)
+        self.blockSignals(True)
+        for box in boxes:
+            box.setCheckState(Qt.CheckState.Checked if tick else Qt.CheckState.Unchecked)
+        self.blockSignals(False)
+        self.sync_all_box()
+        self.viewport().update()
+        self.picked.emit()
+
+    def place_all_box(self) -> None:
+        header = self.horizontalHeader()
+        size = self.all_box.sizeHint()
+        free = max(0, header.sectionSize(0) - size.width())
+        left = header.sectionViewportPosition(0) + free // 2
+        self.all_box.setGeometry(left, (header.height() - size.height()) // 2, *size.toTuple())
+
+    def set_card_tips(self, found: dict[str, Card]) -> None:
+        """Card text (cost, type, Oracle text) in the tooltips of "Esce" and "Entra"."""
+        for r in range(self.rowCount()):
+            for c in NAME_COLUMNS:
+                item = self.item(r, c)
+                card = found.get(item.data(Qt.ItemDataRole.UserRole)) if item else None
+                if item is not None and card is not None:
+                    item.setToolTip(card_tip(card))
 
     def text(self, row: int, column: int) -> str:
         item = self.item(row, column)
@@ -169,11 +229,13 @@ class SuggestionTable(QTableWidget):
                 (f"{s.out_qty} × " if s.out_qty > 1 else "") + s.out_name if s.out_name else "—"
             )
             leaving.setToolTip(leaving.text())
+            leaving.setData(Qt.ItemDataRole.UserRole, s.out_name)
             leaving.setForeground(QColor(t.worse))
             entering = QTableWidgetItem(
                 (f"{s.in_qty} × " if s.in_qty > 1 else "") + s.in_name if s.in_name else "—"
             )
             entering.setToolTip(entering.text())
+            entering.setData(Qt.ItemDataRole.UserRole, s.in_name)
             entering.setForeground(QColor(t.better))
             reason = QTableWidgetItem(s.reason + (" (con base)" if s.with_base else ""))
             reason.setForeground(QColor(t.muted))
@@ -208,6 +270,8 @@ class SuggestionTable(QTableWidget):
         self.setSortingEnabled(True)
         self.fit_names()
         self.blockSignals(False)
+        self.all_box.setCheckState(Qt.CheckState.Unchecked)  # never ticked when it opens
+        self.place_all_box()
         self.picked.emit()
 
     def fit_names(self) -> None:
@@ -241,6 +305,7 @@ class SuggestionTable(QTableWidget):
         labels = {v: k for k, v in KIND_LABELS.items()}
         for r in range(self.rowCount()):
             self.setRowHidden(r, kind is not None and labels[self.text(r, 2)] != kind)
+        self.sync_all_box()
 
 
 @dataclass(frozen=True, slots=True)
@@ -537,6 +602,13 @@ class SuggestionsArea(QWidget):
     def show_set(self, shown: Shown) -> None:
         self.shown = shown
         self.table.fill(shown.suggestions)
+        names = [n for s in shown.suggestions for n in (s.out_name, s.in_name) if n]
+        self.main_window.jobs.start(
+            "card-tips",
+            "Testo delle carte",
+            lambda s, p, c: cards.cards_by_name(s, names),
+            self.table.set_card_tips,
+        )
         self.title.setText(f"Suggerimenti per {self.main_window.name} · da v{shown.base_version}")
         self.counts.setText(count_text(shown.suggestions, self.limit))
         pillars = ", ".join(f"{PILLAR_LETTERS[p]} {v:.0f}" for p, v in shown.pillars.items())
