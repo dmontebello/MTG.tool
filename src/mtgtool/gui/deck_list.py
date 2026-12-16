@@ -7,7 +7,7 @@ the groups keep their order.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from PySide6.QtCore import (
     QAbstractItemModel,
@@ -280,6 +280,7 @@ class DeckTree(QTreeView):
 
     remove_requested = Signal(str)
     open_requested = Signal(str)
+    card_selected = Signal(str)  # a card row became the current one (S09: its image is fetched)
 
     def __init__(self) -> None:
         super().__init__()
@@ -307,6 +308,7 @@ class DeckTree(QTreeView):
         self.expanded.connect(lambda i: self.closed.discard(self.cards.group_key(i) or ""))
         self.collapsed.connect(lambda i: self.closed.add(self.cards.group_key(i) or ""))
         self.clicked.connect(self.clicked_cell)
+        self.selectionModel().currentChanged.connect(self.current_changed)
         self.doubleClicked.connect(self.opened_cell)
 
     def fill(self, groups: list[GroupRows]) -> None:
@@ -346,6 +348,19 @@ class DeckTree(QTreeView):
         clear = menu.addAction("Rimuovi ordinamento", self.clear_sort)
         clear.setEnabled(self.sorted_column >= 0)
         menu.exec(self.header().mapToGlobal(pos))
+
+    def current_changed(self, index: QModelIndex) -> None:
+        card = self.cards.card_at(index)
+        if card is not None:
+            self.card_selected.emit(card.name)
+
+    def set_tip(self, name: str, tip: str) -> None:
+        """A new tooltip for one card; the list is not rebuilt."""
+        self.cards.groups = [
+            replace(g, rows=tuple(replace(r, tip=tip) if r.name == name else r for r in g.rows))
+            for g in self.cards.groups
+        ]
+        self.cards.arrange()
 
     def clicked_cell(self, index: QModelIndex) -> None:
         if self.cards.group_key(index) is not None:

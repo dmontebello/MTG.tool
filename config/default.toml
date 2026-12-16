@@ -99,6 +99,9 @@ lowest_castability = 10
 detail_listings = 5
 heartbeat_ms = 25
 default_budget_eur = 150
+tooltip_image_width = 244      # card image in the tooltips (half of the "normal" size)
+image_fetch_delay_ms = 300     # a card selected for this long gets its image downloaded
+image_set_types = ["core", "expansion", "commander", "masters", "draft_innovation"]
 
 [defaults]
 active_purchase_profile = "Gioco"

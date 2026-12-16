@@ -8,6 +8,7 @@ ticked, never the automatic ones.
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import Qt, Signal
@@ -25,10 +26,11 @@ from PySide6.QtWidgets import (
 )
 
 from mtgtool.classify.theme import ThemeResult
+from mtgtool.domain.models import Card
 from mtgtool.gui.analysis import DeckPage
 from mtgtool.gui.labels import card_tip, role_label, section_label, thousands
 from mtgtool.gui.widgets import Table, button, eur
-from mtgtool.services import cards, edhrec
+from mtgtool.services import edhrec, images
 from mtgtool.services.edhrec import EdhrecRow, EdhrecView, ThemeInfo
 from mtgtool.services.sync import SyncRequest
 
@@ -59,6 +61,8 @@ class EdhrecPage(DeckPage):
     def __init__(self, window: MainWindow) -> None:
         super().__init__(window, "EDHREC")
         self.view: EdhrecView | None = None
+        self.cards_seen: dict[str, Card] = {}
+        self.images: dict[str, Path] = {}
         self.loaded_key: tuple[str, int] | None = None  # the deck and version ``view`` is of
         self.shown: list[EdhrecRow] = []
         self.empty = QLabel("Nessun dato EDHREC per questo comandante")
@@ -101,6 +105,7 @@ class EdhrecPage(DeckPage):
         self.table.horizontalHeader().setStretchLastSection(False)
         self.table.doubleClicked.connect(lambda _: self.open_card())
         self.table.selectionModel().selectionChanged.connect(lambda *_: self.sync_add())
+        window.fetcher.fetched.connect(self.image_ready)
         self.box.addWidget(self.table, 1)
         self.note = QLabel("")
         self.note.setObjectName("muted")
@@ -149,12 +154,24 @@ class EdhrecPage(DeckPage):
         self.main_window.jobs.start(
             "edhrec-tips",
             "Testo delle carte",
-            lambda s, p, c: cards.cards_by_name(s, names),
+            lambda s, p, c: images.cards_with_images(s, names),
             self.set_tips,
+            quiet=True,
         )
 
-    def set_tips(self, found: dict[str, object]) -> None:
-        self.table.records.tips = {n: card_tip(c) for n, c in found.items()}  # type: ignore[arg-type]
+    def set_tips(self, data: tuple[dict[str, Card], dict[str, Path]]) -> None:
+        self.cards_seen, self.images = data
+        self.table.records.tips = {n: self.tip(n) for n in self.cards_seen}
+
+    def tip(self, name: str) -> str:
+        width = self.main_window.require_library().gui.tooltip_image_width
+        return card_tip(self.cards_seen[name], self.images.get(name), width)
+
+    def image_ready(self, name: str, path: Path) -> None:
+        """A selected card's image arrived: only its tooltip changes."""
+        self.images[name] = path
+        if name in self.cards_seen:
+            self.table.records.tips[name] = self.tip(name)
 
     def apply_filters(self) -> None:
         if self.view is None:
@@ -169,8 +186,17 @@ class EdhrecPage(DeckPage):
             and text in r.name.casefold()
         ]
         self.table.fill(row_values(r) for r in self.shown)
+        self.fit_section_column()
         self.note.setText(f"{len(self.shown)} carte su {len(self.view.rows)}")
         self.sync_add()
+
+    def fit_section_column(self) -> None:
+        """ "Sezione" is as wide as the longest section name shown."""
+        metrics = self.table.fontMetrics()
+        longest = max(
+            (metrics.horizontalAdvance(section_label(r.list_tag)) for r in self.shown), default=0
+        )
+        self.table.setColumnWidth(1, max(80, longest + 24))
 
     # ------------------------------------------------------------------ actions
     def selected_row(self) -> EdhrecRow | None:
@@ -181,6 +207,8 @@ class EdhrecPage(DeckPage):
 
     def sync_add(self) -> None:
         row = self.selected_row()
+        if row is not None:
+            self.main_window.fetcher.request(row.name)
         self.add_button.setEnabled(row is not None and not row.in_deck)
 
     def add_selected(self) -> None:

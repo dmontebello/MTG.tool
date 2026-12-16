@@ -33,7 +33,7 @@ from PySide6.QtWidgets import (
 from mtgtool.gui import choices
 from mtgtool.gui.labels import it_error
 from mtgtool.gui.widgets import button, local_time, spin
-from mtgtool.services import decks, desktop, prices, settings, sync
+from mtgtool.services import decks, desktop, images, prices, settings, sync
 
 if TYPE_CHECKING:
     from mtgtool.gui.main_window import MainWindow
@@ -428,6 +428,11 @@ def token_state(present: bool) -> str:
     return "Nessun token salvato"
 
 
+def images_text(files: int, size: int) -> str:
+    """ "Immagini: 312 file, 41,2 MB" (Italian decimal comma)."""
+    return f"Immagini: {files} file, {size / 1024**2:.1f} MB".replace(".", ",")
+
+
 class Settings(QDialog):
     def __init__(self, window: MainWindow) -> None:
         super().__init__(window)
@@ -470,6 +475,14 @@ class Settings(QDialog):
         )
         self.check_start.setChecked(current.sync.check_on_start)
         data.addRow(self.check_start)
+        files, size = lib.images
+        self.images_info = QLabel(images_text(files, size))
+        self.clear_images_button = button(
+            "Svuota immagini…",
+            self.clear_images,
+            "Cancella le immagini delle carte scaricate: si riscaricano quando servono.",
+        )
+        data.addRow(self.images_info, self.clear_images_button)
         data.addRow(
             button("Cancella cache…", self.clear, "Cancella i download in cache (si riscaricano).")
         )
@@ -563,7 +576,10 @@ class Settings(QDialog):
             "Tema dei colori: come il sistema, chiaro o scuro.",
         )
         self.images = QCheckBox("Scarica immagini su richiesta")
-        self.images.setToolTip("Scarica l'immagine di una carta quando la apri (serve la rete).")
+        self.images.setToolTip(
+            "Scarica l'immagine di una carta quando la apri o la selezioni, e la mostra al "
+            "passaggio del mouse (serve la rete)."
+        )
         self.images.setChecked(current.images.enabled)
         appearance.addRow("Tema", self.theme)
         appearance.addRow(self.images)
@@ -683,6 +699,22 @@ class Settings(QDialog):
             lambda s, p, c: prices.delete_profile(s, name),
             self.saved,
         )
+
+    def clear_images(self) -> None:
+        if (
+            QMessageBox.question(
+                self,
+                "Immagini",
+                "Cancellare le immagini scaricate? Si riscaricano quando servono.",
+            )
+            == QMessageBox.StandardButton.Yes
+        ):
+            self.main_window.jobs.start(
+                "images-clear",
+                "Pulizia immagini",
+                lambda s, p, c: (images.clear_images(s, c), images.cache_size(s))[1],
+                lambda size: self.images_info.setText(images_text(*size)),
+            )
 
     def clear(self) -> None:
         if (

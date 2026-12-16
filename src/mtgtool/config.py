@@ -482,6 +482,9 @@ class Gui:
     detail_listings: int
     heartbeat_ms: int
     default_budget_eur: float
+    tooltip_image_width: int
+    image_fetch_delay_ms: int
+    image_set_types: tuple[str, ...]
 
 
 @dataclass(frozen=True, slots=True)

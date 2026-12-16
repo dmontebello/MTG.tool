@@ -31,6 +31,7 @@ from mtgtool.gui.dialogs import DeleteDeckDialog, FirstRun, ImportDialog, Settin
 from mtgtool.gui.edhrec_page import ThemesDialog
 from mtgtool.gui.goals_dialog import GoalsDialog
 from mtgtool.gui.help import GuideDialog, about_text
+from mtgtool.gui.image_fetch import ImageFetcher
 from mtgtool.gui.labels import it_error
 from mtgtool.gui.library_tree import LibraryTree
 from mtgtool.gui.notice import NoticeBar
@@ -107,6 +108,7 @@ class MainWindow(QMainWindow):
         self.status.goals_requested.connect(lambda: self.edit_goals())
         body.addWidget(self.status)
         self.report: stats.DeckReport | None = None
+        self.fetcher = ImageFetcher(self)
         self.deck_area = DeckArea(self)
         self.analysis = AnalysisArea(self)
         self.suggestions = SuggestionsArea(self)

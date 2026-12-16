@@ -279,8 +279,14 @@ Immagine (se `images.enabled`), testo oracle, ruoli con intensità e sorgente, m
 commander del mazzo, combo in cui compare, prezzo per profilo e le 5 inserzioni CardTrader valide più
 economiche (condizione, lingua, paese, CT Zero, prezzo).
 
+**Immagini nei tooltip (S09).** Il tooltip del nome di una carta (elenco del Mazzo, Suggerimenti «Esce»/«Entra»,
+pagina EDHREC) mostra l'immagine (larga `gui.tooltip_image_width` = 244 px) sopra il testo, se è già in cache.
+Selezionare una carta (e lasciarla selezionata 300 ms) la scarica in background, senza barra di avanzamento né
+«Annulla»; a download finito cambia solo il tooltip di quella carta. Un errore di rete lascia il tooltip senza
+immagine. Con `images.enabled` spento non si scarica niente.
+
 ### 5.12 Impostazioni
-Schede: **Dati** (ultimo sync per sorgente, "Aggiorna tutto", casella del controllo all'avvio §5.17, dimensione dati, cancella cache, backup/
+Schede: **Dati** (ultimo sync per sorgente, "Aggiorna tutto", casella del controllo all'avvio §5.17, dimensione dati, cancella cache, «Immagini: N file, X MB» con «Svuota immagini…» (S09; «Cancella cache…» non tocca le immagini), backup/
 ripristino DB); **CardTrader** (token: inserisci/verifica con `GET /info`/rimuovi — salvato nel keyring);
 **Profili d'acquisto** (CRUD dei profili di doc 12 a scelte chiuse: fonte del prezzo, lingue e paesi a spunte con nomi italiani, condizione a menu, foil e «Prezzo da usare» a pulsanti radio; il solo testo libero è il nome; `gui/choices.py`); **Simulazione** (partite default,
 batch live, seed); **Aspetto** (tema); **Avanzate** (apri cartella dati, log, `config.override.toml`).
@@ -300,7 +306,10 @@ niente `clip.exe`) e salva file `.txt`.
 - Immagini: aggiungere a `printing` le colonne `image_small`, `image_normal` (da `image_uris` o
   `card_faces[0].image_uris` del bulk). Download **su richiesta** quando si apre il dettaglio carta,
   cache in `images\<scryfall_id>_<size>.jpg`, massimo 8 richieste/s; disattivabile. È l'unica rete
-  fuori dal sync, solo se `images.enabled`.
+  fuori dal sync, solo se `images.enabled`. Dal S09 la logica è in `services/images.py` (stampa scelta:
+  inglese, poi `set_type` di `[gui] image_set_types`; solo `https://cards.scryfall.io`; scrittura
+  atomica) e le immagini si scaricano **a un gesto dell'utente**: apertura del Dettaglio o carta
+  selezionata e ferma per `image_fetch_delay_ms` (300 ms). Mai in blocco, mai al solo passaggio del mouse.
 - Ricerca carte: tabella virtuale `card_fts` (SQLite FTS5) su `name`, `type_line`, `oracle_text`,
   aggiornata a fine sync. Ricerca per prefisso, risultati in < 50 ms.
 
