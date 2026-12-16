@@ -1,0 +1,34 @@
+# dopo l'aggiornamento (terminale nuovo da Explorer) 
+> where mtgtool 
+C:\Users\montebello\AppData\Local\Programs\MTGtool\mtgtool.exe
+> mtgtool --version 
+mtgtool 0.4.0
+> mtgtool deck list 
+Regole cambiate: aggiorno la classificazione delle carte…
+Classificazione carte
+Classificazione completata: 35073 carte in 23 s
+                     decks                      
+┌─────────┬─────────┬───────┬───────┬──────────┐
+│ name    │ version │ cards │ power │    price │
+├─────────┼─────────┼───────┼───────┼──────────┤
+│ EMMARA  │      v1 │   100 │   4.2 │ 101.84 € │
+│ GAY&PAY │      v1 │   100 │   7.0 │ 290.98 € │
+└─────────┴─────────┴───────┴───────┴──────────┘
+> mtgtool card "Dockside Extortionist" 
+Dockside Extortionist  {1}{R}  (cmc 2)
+Creature — Goblin Pirate
+When this creature enters, create X Treasure tokens, where X is the number of 
+artifacts and enchantments your opponents control. (Treasure tokens are 
+artifacts with "{T}, Sacrifice this token: Add one mana of any color.")
+1/2
+identity: R · commander legal: no
+price (cheapest printing, Scryfall): 7.42 €
+               roles                
+┌─────────────┬───────────┬────────┐
+│ role        │ intensity │ source │
+├─────────────┼───────────┼────────┤
+│ TOKEN_MAKER │      0.60 │ regex  │
+│ RAMP_DORK   │      0.40 │ otag   │
+└─────────────┴───────────┴────────┘
+produce: ARTIFACTS, ETB (0.3), SACRIFICE, TOKENS, TYPAL:Goblin, TYPAL:Pirate
+exit code 0 

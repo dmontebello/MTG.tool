@@ -1,0 +1,24 @@
+> mtgtool --version 
+mtgtool 0.4.0
+> mtgtool deck list 
+                     decks                      
+┌─────────┬─────────┬───────┬───────┬──────────┐
+│ name    │ version │ cards │ power │    price │
+├─────────┼─────────┼───────┼───────┼──────────┤
+│ EMMARA  │      v1 │   100 │   4.2 │ 101.84 € │
+│ GAY&PAY │      v1 │   100 │   7.0 │ 290.98 € │
+└─────────┴─────────┴───────┴───────┴──────────┘
+> mtgtool deck goals GAY&PAY 
+GAY&PAY — playstyle: Drain, Combo, Lifegain, Stax
+┌───────────────────────────┬────────┬─────┬────────┐
+│ Traguardo                 │ Fascia │ Ora │ Stato  │
+├───────────────────────────┼────────┼─────┼────────┤
+│ Drain per turno           │ 4–9    │ 9,9 │ dentro │
+│ Combo assemblata entro T8 │ ≥ 50%  │ 37% │ fuori  │
+│ Pescate                   │ ≥ 8    │ 12  │ dentro │
+│ Ramp                      │ ≥ 10   │ 5   │ fuori  │
+└───────────────────────────┴────────┴─────┴────────┘
+> mtgtool deck theme GAY&PAY 
+GAY&PAY — source: edhrec
+primary: Lifegain
+secondary: Lifedrain
