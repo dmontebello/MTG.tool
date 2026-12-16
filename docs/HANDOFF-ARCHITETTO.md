@@ -12,12 +12,22 @@ scrivono gli agenti:
 
 Davide: italiano, risposte dirette e analitiche, comandi pronti all'uso (PowerShell), niente riempitivi.
 
+## Coda del lavoro (dal 2026-12-16)
+- Ruoli confermati da Davide: architetto = prompt e review delle PR; **Codex** = task minori e semplici
+  (`Txx`); **Sonnet** = task un po' più complessi (`Sxx`).
+- Feature e fix non lavorati subito vanno nelle **issue GitHub** del repo (etichette `codex`, `sonnet`,
+  `decisione`, `release`, più `bug`/`enhancement`). `docs/BACKLOG.md` resta come storico, non si aggiorna più.
+- Quando un task chiude un'issue, il titolo o la descrizione della PR contiene `Closes #N`.
+- L'architetto non raggiunge GitHub: prepara i comandi `gh issue create` e Davide li lancia.
+
 ## Accesso al repo
 - Repo locale su Windows ARM64: `C:\GIT\MTG.tool\MTG.tool` (cartella annidata). GitHub
   `dmontebello/MTG.tool` è privato e non raggiungibile dalla chat: si lavora solo via PC.
 - Strumenti device: `device_list_dir`, `device_stage_files` (copia in `/mnt/user-data/uploads/...`),
   `device_commit_files` (solo file preparati in `/mnt/user-data/outputs/...`; per file esistenti serve
-  `expectedMtimeMs` = mtime letto dallo staging). `device_bash` di solito non disponibile.
+  `expectedMtimeMs` = mtime letto dallo staging). `device_bash` (VM Linux sul PC) ora c'è, ma la sua glibc 2.35 non installa PySide6 6.12: per le verifiche
+  `git archive` del branch in `C:\GIT\MTG.tool\_review-<task>.tgz` → `device_stage_files` → container cloud
+  (x86_64, `uv sync --all-extras`), dove ruff, mypy e pytest girano tutti.
 - Stato git senza shell: leggere `.git/HEAD`, `.git/logs/HEAD` (reflog: ultimi commit e merge),
   `.git/refs/heads/*`, `.git/refs/remotes/origin/*`.
 - L'architetto scrive solo in `docs/` (spec e task); mai codice in `src/`, mai commit/push: i file
