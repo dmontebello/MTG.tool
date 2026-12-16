@@ -17,7 +17,7 @@ def fake(
     roles: dict[str, float] | None = None,
 ) -> DeckEntry:
     card = Card(name, name, cost, cmc, type_line, "", (), (), (), (), None, None,
-                "Land" in type_line, False, False, True, None, None)  # fmt: skip
+                "Land" in type_line, False, False, True, "legal", None, None)  # fmt: skip
     return DeckEntry(card, 1, "main", False, roles or {}, {}, {})
 
 

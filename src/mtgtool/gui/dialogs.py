@@ -460,6 +460,16 @@ class Settings(QDialog):
                 "Scarica di nuovo carte, tag, combo e prezzi.",
             )
         )
+        self.check_start = QCheckBox(
+            "Controlla all'avvio se ci sono carte nuove o cambi di ban "
+            "(due ricerche su Scryfall, nessun download)"
+        )
+        self.check_start.setToolTip(
+            "All'avvio fa due piccole ricerche su Scryfall e ti avvisa se ci sono carte nuove "
+            "o cambi nella lista dei ban. Non scarica niente senza il tuo clic."
+        )
+        self.check_start.setChecked(current.sync.check_on_start)
+        data.addRow(self.check_start)
         data.addRow(
             button("Cancella cache…", self.clear, "Cancella i download in cache (si riscaricano).")
         )
@@ -707,6 +717,7 @@ class Settings(QDialog):
             self.games.value(),
             self.batch.value(),
             self.seed.value(),
+            self.check_start.isChecked(),
         )
         self.main_window.jobs.start(
             "settings",

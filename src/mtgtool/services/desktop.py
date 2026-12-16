@@ -238,7 +238,13 @@ def delete_deck(session: Session, name: str, confirm: str) -> int:
 
 
 def preferences(
-    session: Session, theme: str, images: bool, games: int, batch: int, seed: int
+    session: Session,
+    theme: str,
+    images: bool,
+    games: int,
+    batch: int,
+    seed: int,
+    check_on_start: bool | None = None,
 ) -> None:
     settings = user_settings(session.cfg)
     store_settings(
@@ -246,6 +252,9 @@ def preferences(
             settings,
             ui=replace(settings.ui, theme=theme),
             images=replace(settings.images, enabled=images),
+            sync=settings.sync
+            if check_on_start is None
+            else replace(settings.sync, check_on_start=check_on_start),
             sim=replace(settings.sim, n_games_default=games, live_batch=batch, seed=seed),
         )
     )

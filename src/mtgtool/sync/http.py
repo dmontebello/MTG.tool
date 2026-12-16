@@ -26,7 +26,14 @@ CARDTRADER_MARKETPLACE_PATH = "/api/v2/marketplace"
 
 
 class HttpError(Exception):
-    """Raised when a request fails after all retries, or an offline cache miss occurs."""
+    """Raised when a request fails after all retries, or an offline cache miss occurs.
+
+    ``status`` is the HTTP status code when the server answered with one.
+    """
+
+    def __init__(self, message: str, status: int | None = None) -> None:
+        super().__init__(message)
+        self.status = status
 
 
 class TokenBucket:
@@ -266,7 +273,7 @@ class HttpClient:
                     return response
                 last = f"HTTP {response.status_code}"
                 if response.status_code not in RETRY_STATUSES:
-                    raise HttpError(f"{method} {url} failed: {last}")
+                    raise HttpError(f"{method} {url} failed: {last}", response.status_code)
             if attempt < self._s.retries:
                 self._sleep(self._backoff(attempt, response))
         raise HttpError(f"{method} {url} failed after {self._s.retries + 1} attempts: {last}")

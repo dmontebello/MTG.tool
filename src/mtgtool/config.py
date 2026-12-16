@@ -42,6 +42,16 @@ class Paths:
 
 
 @dataclass(frozen=True, slots=True)
+class StartupCheck:
+    """The two small Scryfall searches of the start-up check (docs/11 §5.17)."""
+
+    timeout_s: float
+    search_url: str
+    new_cards_query: str  # with {since} and {today}
+    banned_query: str
+
+
+@dataclass(frozen=True, slots=True)
 class Sync:
     timeout_s: float
     retries: int
@@ -52,6 +62,7 @@ class Sync:
     db_batch_size: int
     rate_limit: dict[str, float]
     ttl_hours: dict[str, float]
+    startup_check: StartupCheck
 
 
 @dataclass(frozen=True, slots=True)
@@ -437,6 +448,7 @@ class ImageSettings:
 @dataclass(frozen=True, slots=True)
 class SyncSettings:
     auto_check_days: int
+    check_on_start: bool
 
 
 @dataclass(frozen=True, slots=True)

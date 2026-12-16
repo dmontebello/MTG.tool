@@ -165,7 +165,9 @@ def validate_deck(
         if outside and commanders:
             errors.append(f"{card.name}: color identity {''.join(outside)} outside commander's")
     for card, _ in played:
-        if not card.legal_commander:
+        if card.banned:
+            errors.append(f"{card.name}: banned in Commander")
+        elif not card.legal_commander:
             errors.append(f"{card.name}: not legal in Commander")
     return errors, warnings
 

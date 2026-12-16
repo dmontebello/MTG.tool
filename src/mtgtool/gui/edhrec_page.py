@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (
 
 from mtgtool.classify.theme import ThemeResult
 from mtgtool.gui.analysis import DeckPage
-from mtgtool.gui.labels import card_tip, role_label, section_label
+from mtgtool.gui.labels import card_tip, role_label, section_label, thousands
 from mtgtool.gui.widgets import Table, button, eur
 from mtgtool.services import cards, edhrec
 from mtgtool.services.edhrec import EdhrecRow, EdhrecView, ThemeInfo
@@ -46,7 +46,7 @@ def row_values(r: EdhrecRow) -> tuple[object, ...]:
         section_label(r.list_tag),
         f"{r.inclusion:.0%}",
         f"{r.synergy:+.0%}",
-        f"{r.num_decks:,} / {r.potential_decks:,}",
+        f"{thousands(r.num_decks)} / {thousands(r.potential_decks)}",
         eur(r.price_cents),
         " · ".join(role_label(x) for x in r.roles),
         IN_DECK if r.in_deck else "",
@@ -59,6 +59,7 @@ class EdhrecPage(DeckPage):
     def __init__(self, window: MainWindow) -> None:
         super().__init__(window, "EDHREC")
         self.view: EdhrecView | None = None
+        self.loaded_key: tuple[str, int] | None = None  # the deck and version ``view`` is of
         self.shown: list[EdhrecRow] = []
         self.empty = QLabel("Nessun dato EDHREC per questo comandante")
         self.empty.hide()
@@ -117,12 +118,17 @@ class EdhrecPage(DeckPage):
 
     # ------------------------------------------------------------------ data
     def load(self, name: str, version: int) -> None:
+        self.loaded_key = (name, version)
         self.main_window.jobs.start(
             self.title,
             self.title,
             lambda s, p, c: edhrec.commander_cards(s, name, version),
             self.show_view,
         )
+
+    def is_loaded(self, key: tuple[str, int]) -> bool:
+        """The page already shows (or is loading) these cards: opening it needs no new read."""
+        return self.loaded_key == key
 
     def show_view(self, view: EdhrecView) -> None:
         self.view = view
@@ -274,7 +280,7 @@ class ThemesDialog(QDialog):
     @staticmethod
     def text(info: ThemeInfo) -> str:
         more = "" if info.downloaded else " · da scaricare"
-        return f"{info.name} — {info.decks:,} mazzi{more}"
+        return f"{info.name} — {thousands(info.decks)} mazzi{more}"
 
     def toggled(self, item: QListWidgetItem) -> None:
         theme = str(item.data(Qt.ItemDataRole.UserRole))

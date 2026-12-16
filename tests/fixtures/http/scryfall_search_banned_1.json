@@ -1,0 +1,9 @@
+{
+  "object": "list",
+  "total_cards": 3,
+  "has_more": true,
+  "next_page": "https://api.scryfall.com/cards/search?format=json&order=name&page=2&q=banned%3Acommander&unique=cards",
+  "data": [
+    {"object": "card", "oracle_id": "2c63e4e1-89d2-4bc6-a232-94e75c4b1c8a", "name": "Mana Crypt"}
+  ]
+}

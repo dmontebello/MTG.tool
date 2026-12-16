@@ -17,7 +17,8 @@ from PySide6.QtWidgets import (
 )
 
 from mtgtool.gui.charts import Chart
-from mtgtool.gui.labels import role_label
+from mtgtool.gui.labels import BANNED_LABEL, role_label
+from mtgtool.gui.theme import tones
 from mtgtool.gui.widgets import Page, Table, eur, row
 from mtgtool.services import card_detail, live, stats
 
@@ -205,7 +206,7 @@ class RoleChips(QStyledItemDelegate):
                 break
             width = option.fontMetrics.horizontalAdvance(role) + 10
             rect = QRect(left, option.rect.top() + 4, width, option.rect.height() - 8)
-            painter.setBrush(QColor("#245f56"))
+            painter.setBrush(QColor(tones().worse if role == BANNED_LABEL else "#245f56"))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.drawRoundedRect(rect, 4, 4)
             painter.setPen(Qt.GlobalColor.white)

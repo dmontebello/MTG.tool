@@ -34,6 +34,7 @@ def make_card(name: str, type_line: str, text: str, **extra: object) -> Card:
         "is_basic": "Basic" in type_line,
         "is_game_changer": False,
         "legal_commander": True,
+        "commander_status": "legal",
         "edhrec_rank": None,
         "salt": None,
     }

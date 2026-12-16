@@ -33,6 +33,7 @@ from mtgtool.gui.goals_dialog import GoalsDialog
 from mtgtool.gui.help import GuideDialog, about_text
 from mtgtool.gui.labels import it_error
 from mtgtool.gui.library_tree import LibraryTree
+from mtgtool.gui.notice import NoticeBar
 from mtgtool.gui.status_panel import StatusPanel
 from mtgtool.gui.suggestions_area import SuggestionsArea
 from mtgtool.gui.theme import apply_theme, area_style
@@ -40,7 +41,7 @@ from mtgtool.gui.topbar import TopBar
 from mtgtool.gui.widgets import button, last_sync
 from mtgtool.gui.workers import Jobs
 from mtgtool.metrics.goals import Goal
-from mtgtool.services import decklist, decks, desktop, edhrec, goals, live, stats, sync
+from mtgtool.services import decklist, decks, desktop, edhrec, goals, live, stats, sync, updates
 from mtgtool.services.progress import CancelToken, ProgressFn
 from mtgtool.services.session import Session
 
@@ -74,6 +75,13 @@ class MainWindow(QMainWindow):
         )
         self.topbar.area_selected.connect(self.set_area)
         outer.addWidget(self.topbar)
+        self.notice = NoticeBar()
+        self.notice.update_requested.connect(self.update_cards)
+        self.notice.later_requested.connect(self.update_later)
+        outer.addWidget(self.notice)
+        self.pending_check: updates.UpdateCheck | None = None
+        self.data_stale = False
+        self.update_checked = False  # the start-up check runs once per start
         body = QHBoxLayout()
         body.setSpacing(0)
         outer.addLayout(body, 1)
@@ -179,9 +187,10 @@ class MainWindow(QMainWindow):
     def loaded(self, lib: desktop.Library, wanted: str, version: int | None = None) -> None:
         self.library = lib
         cutoff = datetime.now(UTC) - timedelta(days=lib.settings.sync.auto_check_days)
-        self.topbar.set_stale(
-            any(date != "—" and datetime.fromisoformat(date) < cutoff for _, date in lib.sync)
+        self.data_stale = any(
+            date != "—" and datetime.fromisoformat(date) < cutoff for _, date in lib.sync
         )
+        self.topbar.set_stale(self.data_stale or self.pending_check is not None)
         self.heartbeat.setInterval(lib.gui.heartbeat_ms)
         apply_theme(lib.settings.ui.theme)
         self.setStyleSheet(area_style())
@@ -191,6 +200,47 @@ class MainWindow(QMainWindow):
         if not lib.settings.ui.first_run_complete and not self.setup_offered:
             self.setup_offered = True
             self.show_dialog(FirstRun(self))
+        if lib.settings.sync.check_on_start and not self.update_checked:
+            self.update_checked = True
+            self.jobs.start(
+                "update-check",
+                "Controllo dati nuovi…",
+                lambda s, p, c: self.find_news(s),
+                self.show_news,
+            )
+
+    @staticmethod
+    def find_news(session: Session) -> updates.UpdateCheck | None:
+        """The start-up check (a background job): None when there is nothing to tell."""
+        check = updates.check_updates(session)
+        if check is None or not check.anything or updates.is_dismissed(session, check):
+            return None
+        return check
+
+    def show_news(self, check: updates.UpdateCheck | None) -> None:
+        if check is None:
+            return
+        self.pending_check = check
+        self.notice.show_check(check)
+        self.topbar.set_stale(True)
+
+    def close_notice(self) -> None:
+        self.pending_check = None
+        self.notice.hide()
+        self.topbar.set_stale(self.data_stale)
+
+    def update_cards(self) -> None:
+        """«Aggiorna carte»: the only way the check leads to a download."""
+        self.close_notice()
+        self.sync_data(sync.SyncRequest(cards=True))
+
+    def update_later(self) -> None:
+        check = self.pending_check
+        self.close_notice()
+        if check is not None:
+            self.jobs.start(
+                "update-later", "Avviso rimandato", lambda s, p, c: updates.dismiss(s, check)
+            )
 
     def selected(self, name: str, version: int) -> None:
         """A deck (its latest version) or a version was chosen in the library tree."""
@@ -553,8 +603,12 @@ class MainWindow(QMainWindow):
             "sync",
             "Aggiornamento dati",
             lambda s, p, c: sync.run_sync(s, request, p, c),
-            lambda _: self.reload(),
+            lambda _: self.synced(),
         )
+
+    def synced(self) -> None:
+        self.reload()
+        self.analysis.refresh_edhrec()
 
     @Slot(str, int, int)
     def activity(self, msg: str, done: int, total: int) -> None:

@@ -22,7 +22,7 @@ from mtgtool.services.session import Session
 
 CARD = Card(
     "x", "Odd <Card>", "{1}{W}", 2.0, "Creature — Cleric", "Lifelink\nWhen this enters, draw.",
-    ("W",), ("W",), (), (), "1", "1", False, False, False, True, None, None,
+    ("W",), ("W",), (), (), "1", "1", False, False, False, True, "legal", None, None,
 )  # fmt: skip
 
 

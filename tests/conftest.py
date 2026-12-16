@@ -13,6 +13,7 @@ from mtgtool.config import Config, load_config
 from mtgtool.db.connection import open_db
 from mtgtool.db.repo_cards import find_card
 from mtgtool.services.session import Session
+from mtgtool.settings import save_settings
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -23,7 +24,11 @@ def cfg() -> Config:
     return replace(
         default,
         sim=replace(default.sim, n_games=500),
-        defaults=replace(default.defaults, sim=replace(default.defaults.sim, n_games_default=500)),
+        defaults=replace(
+            default.defaults,
+            sim=replace(default.defaults.sim, n_games_default=500),
+            sync=replace(default.defaults.sync, check_on_start=False),  # S08: no network in tests
+        ),
     )
 
 
@@ -31,6 +36,9 @@ def cfg() -> Config:
 def isolated_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     for name in ("APPDATA", "XDG_CONFIG_HOME", "MTGTOOL_DATA_DIR"):
         monkeypatch.setenv(name, str(tmp_path))
+    # no network in the tests: the start-up check (S08) is off unless a test turns it on
+    base = load_config().defaults
+    save_settings(replace(base, sync=replace(base.sync, check_on_start=False)))
 
 
 @pytest.fixture

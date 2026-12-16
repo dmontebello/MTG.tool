@@ -253,6 +253,22 @@ aggiornamento dati dei soli temi scelti, No = salva comunque). «Torna all'autom
 Con temi scelti il chip dice «Tema: Lifegain · Stax (scelti)». Gli obiettivi (§5.15) propongono i tag
 dei temi scelti.
 
+### 5.17 Controllo all'avvio, carte bandite (S08)
+**Controllo.** All'avvio, se in Impostazioni › Dati è accesa la casella «Controlla all'avvio se ci sono
+carte nuove o cambi di ban (due ricerche su Scryfall, nessun download)» (accesa di default), un job in
+background (messaggio «Controllo dati nuovi…») fa le due ricerche di doc 01 §1.bis. Se ci sono carte
+nuove o cambi di ban e l'utente non ha già detto «Più tardi» per le stesse novità (impronta in `meta`),
+sotto la barra in alto compare una barra non modale: «Su Scryfall ci sono 12 carte nuove e 2 cambi di
+ban (bandite: …).» (al massimo 3 nomi, poi «e altre N») con **Aggiorna carte** (= «Aggiorna dati»
+solo carte; l'unico modo in cui il controllo porta a un download) e **Più tardi**. Il pallino di
+«Aggiorna dati ●» si accende anche. Rete assente o errori: nessun messaggio.
+
+**Bannata.** Nell'elenco del mazzo la colonna Ruoli mostra, prima dei ruoli, il chip **Bannata** (colore
+di avviso, tooltip «Bandita in Commander: la versione non si può salvare finché la carta è nel
+mazzo.»); il tooltip della carta dice «Bandita in Commander». Il pannello Stato, sotto i pilastri,
+scrive «⚠ 1 carta bandita: Nome» (fino a 3 nomi). Una versione con una carta bandita non si salva
+(«Nome: bandita in Commander»).
+
 ### 5.10 Prezzi
 Profilo attivo (menu a tendina) e pulsante "Gestisci profili" (§5.12). Totale, quota stimata
 Cardmarket, carte senza prezzo, top 15 carte più care (barre), spesa per ruolo (barre).
@@ -264,7 +280,7 @@ commander del mazzo, combo in cui compare, prezzo per profilo e le 5 inserzioni 
 economiche (condizione, lingua, paese, CT Zero, prezzo).
 
 ### 5.12 Impostazioni
-Schede: **Dati** (ultimo sync per sorgente, "Aggiorna tutto", dimensione dati, cancella cache, backup/
+Schede: **Dati** (ultimo sync per sorgente, "Aggiorna tutto", casella del controllo all'avvio §5.17, dimensione dati, cancella cache, backup/
 ripristino DB); **CardTrader** (token: inserisci/verifica con `GET /info`/rimuovi — salvato nel keyring);
 **Profili d'acquisto** (CRUD dei profili di doc 12 a scelte chiuse: fonte del prezzo, lingue e paesi a spunte con nomi italiani, condizione a menu, foil e «Prezzo da usare» a pulsanti radio; il solo testo libero è il nome; `gui/choices.py`); **Simulazione** (partite default,
 batch live, seed); **Aspetto** (tema); **Avanzate** (apri cartella dati, log, `config.override.toml`).

@@ -61,6 +61,7 @@ def test_migration_007_copies_the_forced_theme() -> None:
     conn = open_db(":memory:")
     conn.execute("PRAGMA user_version = 6")
     conn.execute("DROP TABLE deck_theme")
+    conn.execute("ALTER TABLE card DROP COLUMN commander_status")  # 008 adds it again
     conn.execute(
         "INSERT INTO deck(name, created_at, theme_override) VALUES ('d', '2026-01-01', 'Stax')"
     )

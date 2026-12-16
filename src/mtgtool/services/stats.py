@@ -38,6 +38,11 @@ class DeckReport:
     parent_version: int | None
     profile_label: str
 
+    @property
+    def banned(self) -> tuple[str, ...]:
+        """Names of the cards of the version that are banned in Commander."""
+        return tuple(e.card.name for e in self.deck.entries if e.card.banned)
+
 
 @dataclass(frozen=True, slots=True)
 class MarginalReport:

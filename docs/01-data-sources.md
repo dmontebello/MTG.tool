@@ -42,7 +42,8 @@ se il formato differisce, aggiornare il parser e annotare in `docs/OPEN_QUESTION
 | produced_mana | `produced_mana` (può mancare → `[]`) | |
 | keywords | `keywords` | |
 | power/toughness | `power`/`toughness` (faccia 0 se mancano) | |
-| legal_commander | `legalities.commander == "legal"` | |
+| legal_commander | `legalities.commander == "legal"` | = `commander_status == 'legal'` |
+| commander_status | `legalities.commander`: `legal`, `banned`; ogni altro valore o campo mancante (anche `restricted`) = `not_legal` | S08, migrazione 008 |
 | is_game_changer | `game_changer` (bool) **[VERIFY]** | se assente → usare lista in `config/game_changers.txt` |
 | edhrec_rank | `edhrec_rank` | |
 | layout | `layout` | |
@@ -53,6 +54,15 @@ se il formato differisce, aggiornare il parser e annotare in `docs/OPEN_QUESTION
    `set_code`, `collector_number`, `lang`, `cardmarket_id`, `tcgplayer_id`,
    `price_eur = prices.eur`, `price_eur_foil = prices.eur_foil`, `price_usd = prices.usd`.
    Salvare anche `printed_name` quando `lang == "it"` se si scarica `all_cards` (opzionale, M6).
+
+### 1.bis Controllo all'avvio (services/updates.py, S08)
+Non è un sync: all'avvio della GUI, se `defaults.sync.check_on_start` è acceso, due ricerche su
+`https://api.scryfall.com/cards/search` (`[sync.startup_check]` in `config/default.toml`, timeout 5 s,
+nessun retry, `ttl_h=0`): (1) `f:commander not:reprint date>={since} date<={today}`, `unique=cards`, si
+legge solo `total_cards` della prima pagina (404 = 0 carte); (2) `banned:commander`, `unique=cards`,
+seguendo `next_page`, confrontata per `oracle_id` con le carte del database. `since` è la data
+dell'ultimo sync carte riuscito (nessun sync = nessun controllo). Si salva solo l'impronta «Più tardi»
+in `meta`. Un errore di rete non si mostra mai. La stessa cosa da terminale: `mtgtool sync --check`.
 
 ## 2. Scryfall Tagger — tag funzionali (sync/scryfall_tags.py)
 

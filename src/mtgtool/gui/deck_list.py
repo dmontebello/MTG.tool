@@ -29,7 +29,7 @@ from PySide6.QtWidgets import (
 )
 
 from mtgtool.gui.analysis import RoleChips
-from mtgtool.gui.labels import roles_tip
+from mtgtool.gui.labels import BANNED_LABEL, BANNED_TIP, roles_tip
 from mtgtool.gui.theme import tones
 from mtgtool.gui.widgets import SortKey, sort_key
 
@@ -50,6 +50,7 @@ class CardRow:
     price: str
     removable: bool
     tip: str = ""  # tooltip of the name: cost, type and Oracle text (labels.card_tip)
+    banned: bool = False  # banned in Commander: a "Bannata" chip comes before the roles
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,12 +61,17 @@ class GroupRows:
     rows: tuple[CardRow, ...]
 
 
+def roles_text(row: CardRow) -> str:
+    """The Ruoli cell: the "Bannata" chip first, then the role names."""
+    return " · ".join(x for x in (BANNED_LABEL if row.banned else "", row.roles) if x)
+
+
 def cell_text(row: CardRow, column: int) -> str:
     return {
         QTY: str(row.qty),
         NAME: row.name,
         COST: row.cost,
-        ROLES: row.roles,
+        ROLES: roles_text(row),
         VALUE: "" if row.value is None else f"{row.value:+.3f}",
         PRICE: row.price,
         REMOVE: "−" if row.removable else "",
@@ -227,7 +233,9 @@ class DeckListModel(QAbstractItemModel):
         if role == Qt.ItemDataRole.ToolTipRole and column == NAME:
             return card.tip or card.name
         if role == Qt.ItemDataRole.ToolTipRole and column == ROLES:
-            return roles_tip(card.roles)
+            return "\n".join(
+                x for x in (BANNED_TIP if card.banned else "", roles_tip(card.roles)) if x
+            )
         if role == Qt.ItemDataRole.ToolTipRole and column == PRICE:
             return cell_text(card, column)
         if role == Qt.ItemDataRole.UserRole and column == VALUE:

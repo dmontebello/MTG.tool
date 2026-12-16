@@ -273,6 +273,16 @@ salvato in Gestione credenziali di Windows. Non condividerlo e non incollarlo in
 
 Aggiorna i prezzi prima di usare i Suggerimenti budget, e tutto dopo l'uscita di un nuovo set.
 
+**Controllo all'avvio.** Quando apri il programma, se è acceso, fa due piccole ricerche su Scryfall (non
+scarica niente) e ti avvisa con una barra se ci sono carte nuove o cambi nella lista dei ban di
+Commander. *Aggiorna carte* scarica le carte; *Più tardi* chiude l'avviso (non lo rivedi finché le novità
+sono le stesse). Lo spegni in *Impostazioni › Dati* («Controlla all'avvio…»). Da terminale:
+`mtgtool sync --check`.
+
+**Bannata.** Una carta **bandita** in Commander ha il chip *Bannata* nell'elenco del mazzo e il pannello
+*Stato del mazzo* la elenca con ⚠. Una versione che la contiene non si può salvare finché non la togli.
+Le carte già nel database risultano bandite solo dopo un *Aggiorna carte*.
+
 ---
 
 ## 10. Esportare verso Moxfield

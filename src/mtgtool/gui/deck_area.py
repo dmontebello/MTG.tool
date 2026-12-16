@@ -360,6 +360,7 @@ class DeckArea(QWidget):
             price[1],
             e.board != "commander",
             card_tip(e.card),
+            e.card.banned,
         )
 
     def group_changed(self) -> None:

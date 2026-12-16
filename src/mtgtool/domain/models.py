@@ -53,8 +53,13 @@ class Card:
     is_basic: bool
     is_game_changer: bool
     legal_commander: bool
+    commander_status: str  # legal | banned | not_legal
     edhrec_rank: int | None
     salt: float | None  # 0..4 from EDHREC (if available)
+
+    @property
+    def banned(self) -> bool:
+        return self.commander_status == "banned"
 
 
 @dataclass(frozen=True, slots=True)
