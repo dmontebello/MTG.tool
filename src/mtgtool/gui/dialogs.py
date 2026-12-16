@@ -31,7 +31,7 @@ from PySide6.QtWidgets import (
 )
 
 from mtgtool.gui import choices
-from mtgtool.gui.labels import it_error
+from mtgtool.gui.labels import it_error, megabytes
 from mtgtool.gui.widgets import button, local_time, spin
 from mtgtool.services import decks, desktop, images, prices, settings, sync
 
@@ -430,7 +430,7 @@ def token_state(present: bool) -> str:
 
 def images_text(files: int, size: int) -> str:
     """ "Immagini: 312 file, 41,2 MB" (Italian decimal comma)."""
-    return f"Immagini: {files} file, {size / 1024**2:.1f} MB".replace(".", ",")
+    return f"Immagini: {files} file, {megabytes(size)}"
 
 
 class Settings(QDialog):
@@ -453,7 +453,7 @@ class Settings(QDialog):
 
         data = tab("Dati")
         data.addRow("Cartella", QLabel(str(lib.directory)))
-        data.addRow("Dimensione", QLabel(f"{lib.size / 1024**2:,.1f} MiB"))
+        data.addRow("Dimensione", QLabel(megabytes(lib.size)))
         for source, date in lib.sync:
             data.addRow(source, QLabel(local_time(date)))
         if not lib.sync:
