@@ -13,5 +13,9 @@ version exit=0
 └─────────┴─────────┴───────┴───────┴──────────┘
 deck list exit=0
 .jpg in %LOCALAPPDATA%\MTGtool\images:
-8
+162
+> settings.toml [images]
+enabled = false
+max_cache_mb = 300
+prefetch_decks = true
 done
