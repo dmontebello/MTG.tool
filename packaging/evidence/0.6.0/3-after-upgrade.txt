@@ -1,0 +1,26 @@
+﻿> where mtgtool
+C:\Users\montebello\AppData\Local\Programs\MTGtool\mtgtool.exe
+> mtgtool --version
+mtgtool 0.6.0
+version exit=0
+> mtgtool deck list
+mtgtool : Regole cambiate: aggiorno la classificazione delle carte…
+In C:\Users\montebello\AppData\Local\Temp\claude\s\211013168665\scratchpad\state.ps1:6 car:24
++ "> mtgtool deck list"; mtgtool deck list 2>&1; "deck list exit=$LASTE ...
++                        ~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Regole cambiate...ne delle carte…:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+Classificazione carte
+Classificazione completata: 35073 carte in 23 s
+                     decks                      
+┌─────────┬─────────┬───────┬───────┬──────────┐
+│ name    │ version │ cards │ power │    price │
+├─────────┼─────────┼───────┼───────┼──────────┤
+│ EMMARA  │      v1 │   100 │   4.2 │  80.43 € │
+│ GAY&PAY │      v1 │   100 │   7.0 │ 256.82 € │
+└─────────┴─────────┴───────┴───────┴──────────┘
+deck list exit=0
+.jpg in %LOCALAPPDATA%\MTGtool\images:
+7
+done
