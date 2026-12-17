@@ -16,7 +16,7 @@ from tests.test_gui import desktop_deck, open_window  # noqa: F401
 from tests.test_s09 import JPEG, add_printing, card_index, prepare
 
 from mtgtool.config import Config
-from mtgtool.services import cards, images
+from mtgtool.services import cards, editor, images
 from mtgtool.services.progress import CancelToken
 from mtgtool.services.session import Session
 from mtgtool.settings import load_settings, save_settings
@@ -197,3 +197,80 @@ def test_prefetch_downloads_deck_images_quietly(
     assert all(r.call_count == 1 for r in routes)
     assert not errors
     window.close()
+
+
+@respx.mock
+def test_prefetch_uses_one_job_per_image(
+    qtbot: QtBot,
+    desktop_deck: Path,  # noqa: F811
+    cfg: Config,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    urls = prepare(desktop_deck, ["Sol Ring", "Arcane Signet"])
+    routes = [respx.get(url).respond(content=JPEG) for url in urls.values()]
+    set_images(cfg, prefetch_decks=True)
+    seen: list[Session] = []
+    original = images.fetch_image
+
+    def fetch_image(session: Session, oid: str, cancel: CancelToken) -> images.ImageResult:
+        seen.append(session)
+        return original(session, oid, cancel)
+
+    monkeypatch.setattr("mtgtool.gui.image_fetch.images.fetch_image", fetch_image)
+    window, errors = open_window(qtbot)
+    qtbot.waitUntil(lambda: all(route.called for route in routes), timeout=30000)
+    qtbot.waitUntil(lambda: not window.jobs.active, timeout=20000)
+    assert len(seen) == 2
+    assert seen[0] is not seen[1]
+    assert not errors
+    window.close()
+
+
+@respx.mock
+def test_results_tooltip_shows_the_image(
+    qtbot: QtBot,
+    desktop_deck: Path,  # noqa: F811
+) -> None:
+    urls = prepare(desktop_deck, ["Sol Ring"])
+    route = respx.get(urls["Sol Ring"]).respond(content=JPEG)
+    window, errors = open_window(qtbot)
+    qtbot.waitUntil(lambda: not window.jobs.active, timeout=20000)
+    window.deck_area.finder.show()
+    window.deck_area.show_hits([editor.Hit("Sol Ring", None, None, None)])
+    qtbot.waitUntil(lambda: "Sol Ring" in window.deck_area.result_cards, timeout=20000)
+    results = window.deck_area.results
+    move(results, results.model().index(0, 0))
+    qtbot.waitUntil(
+        lambda: route.called and "<img" in results.records.tips["Sol Ring"], timeout=20000
+    )
+    assert not errors
+    window.close()
+
+
+def test_deck_image_files_uses_one_query(session: Session) -> None:
+    oid = cards.find_card(session, "Sol Ring").oracle_id
+    english = "55555555-5555-4555-8555-555555555555"
+    add_printing(session.conn, oid, english)
+    add_printing(session.conn, oid, "44444444-4444-4444-8444-444444444444", lang="it")
+    session.conn.execute("INSERT INTO deck(name, created_at) VALUES ('d', 'now')")
+    deck_id = session.conn.execute("SELECT deck_id FROM deck").fetchone()[0]
+    session.conn.execute(
+        "INSERT INTO deck_version(deck_id, version, list_hash, created_at, data_snapshot) "
+        "VALUES (?, 1, 'h', 'now', '{}')",
+        (deck_id,),
+    )
+    session.conn.execute(
+        "INSERT INTO deck_version_card(deck_id, version, oracle_id, qty, board, slot) "
+        "VALUES (?, 1, ?, 1, 'main', 0)",
+        (deck_id, oid),
+    )
+    expected = images.image_file(session, oid)
+    assert expected == images.images_dir(session) / f"{english}_normal.jpg"
+    statements: list[str] = []
+    session.conn.set_trace_callback(statements.append)
+    try:
+        found = images.deck_image_files(session)
+    finally:
+        session.conn.set_trace_callback(None)
+    assert found == {expected}
+    assert len(statements) == 1

@@ -26,6 +26,8 @@ from mtgtool.services.progress import CancelToken
 
 if TYPE_CHECKING:
     from mtgtool.gui.main_window import MainWindow
+    from mtgtool.services.progress import ProgressFn
+    from mtgtool.services.session import Session
 
 KEY = "image-fetch"
 PREFETCH_KEY = "image-prefetch"
@@ -44,6 +46,8 @@ class ImageFetcher(QObject):
         self.busy = False
         self.waiting = ""  # the last request that came while a download was running
         self.downloads: deque[float] = deque()  # moments of the real downloads (last minute)
+        self.prefetch_queue: list[str] = []
+        self.prefetch_run = 0
         self.lock = threading.Lock()
         self.timer = QTimer(self)
         self.timer.setSingleShot(True)
@@ -112,20 +116,44 @@ class ImageFetcher(QObject):
 
     def prefetch(self) -> None:
         """Download in the background the images missing for the cards of the user's decks."""
+        self.prefetch_run += 1
+        self.prefetch_queue = []
         lib = self.window.library
         if lib is None or not (lib.settings.images.enabled and lib.settings.images.prefetch_decks):
             self.window.jobs.cancel(PREFETCH_KEY)
             return
+        run = self.prefetch_run
         first = self.window.name
-        gap = lib.gui.image_prefetch_gap_ms / 1000
+        self.window.jobs.start(
+            PREFETCH_KEY,
+            "Immagini dei mazzi",
+            lambda session, _progress, _cancel: images.prefetch_list(session, first),
+            lambda oids: self.prefetch_start(run, oids),
+            quiet=True,
+        )
 
-        def work(session: object, progress: object, cancel: CancelToken) -> None:
-            for oid in images.prefetch_list(session, first):  # type: ignore[arg-type]
-                cancel.check()
-                images.fetch_image(session, oid, cancel)  # type: ignore[arg-type]
-                time.sleep(gap)
+    def prefetch_start(self, run: int, oids: list[str]) -> None:
+        if run != self.prefetch_run:
+            return
+        self.prefetch_queue = list(oids)
+        self.prefetch_next(run)
 
-        self.window.jobs.start(PREFETCH_KEY, "Immagini dei mazzi", work, None, quiet=True)
+    def prefetch_next(self, run: int) -> None:
+        if run != self.prefetch_run or not self.prefetch_queue:
+            return
+        oid = self.prefetch_queue.pop(0)
+        gap_ms = self.window.require_library().gui.image_prefetch_gap_ms
+
+        def work(session: Session, _progress: ProgressFn, cancel: CancelToken) -> None:
+            images.fetch_image(session, oid, cancel)
+
+        self.window.jobs.start(
+            PREFETCH_KEY,
+            "Immagini dei mazzi",
+            work,
+            lambda _value: QTimer.singleShot(gap_ms, lambda: self.prefetch_next(run)),
+            quiet=True,
+        )
 
 
 class HoverImages(QObject):

@@ -83,6 +83,7 @@ class DeckArea(QWidget):
         self.moves: list[tuple[str, str]] = []
         self.images: dict[str, Path] = {}  # card name -> cached image (tooltips)
         self.cards_seen: dict[str, Card] = {}
+        self.result_cards: dict[str, Card] = {}
         self.plan: decks.EditPlan | None = None
         self.report: stats.DeckReport | None = None
         self.marginal: dict[str, float] | None = None
@@ -398,6 +399,8 @@ class DeckArea(QWidget):
         self.images[name] = path
         if card := self.cards_seen.get(name):
             self.cards.set_tip(name, self.tip(card))
+        if card := self.result_cards.get(name):
+            self.results.records.tips[name] = self.tip(card)
 
     def card_row(self, e: DeckEntry, price: tuple[int | None, str]) -> CardRow:
         top = sorted(e.roles, key=lambda r: (-e.roles[r], r))[:2]
@@ -618,6 +621,19 @@ class DeckArea(QWidget):
             )
             for h in hits
         )
+        names = [h.name for h in hits]
+        self.main_window.jobs.start(
+            "result-tips",
+            "Testo delle carte",
+            lambda s, p, c: images.cards_with_images(s, names),
+            self.set_result_tips,
+            quiet=True,
+        )
+
+    def set_result_tips(self, data: tuple[dict[str, Card], dict[str, Path]]) -> None:
+        self.result_cards, found = data
+        self.images.update(found)
+        self.results.records.tips = {n: self.tip(c) for n, c in self.result_cards.items()}
 
     def selected_name(self) -> str | None:
         record = self.results.selected()

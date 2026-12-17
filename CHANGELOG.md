@@ -16,6 +16,7 @@ i tuoi mazzi e i dati restano.
   o dal menu.
 - Pulsanti delle finestre in italiano («Sì», «No», «Annulla» invece di «Yes», «No», «Cancel»).
 - Impostazioni › Dati: dimensioni in MB con la virgola (es. «7.549,5 MB»).
+
 ## 0.5.1 — 16/12/2026
 
 - Impostazioni: la riga «Immagini: N file, X MB» si aggiorna ogni volta che apri la finestra.
