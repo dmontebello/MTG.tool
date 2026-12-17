@@ -35,7 +35,7 @@ proposte e PR, non mergia. Solo io metto `pronto`; una specifica vale solo se sc
 4. Test solo se la Verifica manca, il diff è sospetto o prima di una release, con `.venv\Scripts\…` e
    `--basetemp` nella scratchpad (la Temp di sistema dà `PermissionError` qui).
 5. Esito in chat: problemi con la causa, note non bloccanti (diventano issue). Se approvata e Davide non ha detto
-   altro: `gh pr merge N --merge --delete-branch` (chiude l'issue con `Closes #n`), poi `git switch main; git pull
+   altro: `gh pr merge N --merge --admin --delete-branch` (`--admin` = eccezione dell'admin alla regola su `main`) (chiude l'issue con `Closes #n`), poi `git switch main; git pull
    --ff-only`. Se ci sono problemi: commento nella PR con `gh pr comment N`, niente merge.
 
 ## Issue (specifiche)
