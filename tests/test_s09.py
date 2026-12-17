@@ -17,7 +17,7 @@ from typer.testing import CliRunner
 from mtgtool.cli import app
 from mtgtool.config import Config
 from mtgtool.db.connection import open_db
-from mtgtool.gui.dialogs import Settings, images_text
+from mtgtool.gui.dialogs import Settings, other_images_text
 from mtgtool.gui.labels import card_tip
 from mtgtool.gui.notice import notice_text
 from mtgtool.gui.suggestions_area import short_list
@@ -233,11 +233,13 @@ def test_settings_shows_and_clears_the_image_cache(
     window, _ = open_window(qtbot)
     dialog = Settings(window)
     qtbot.addWidget(dialog)
-    assert dialog.images_info.text() == images_text(3, 3 * len(JPEG))
-    assert dialog.images_info.text().startswith("Immagini: 3 file, ")
+    assert dialog.images_info.text() == other_images_text(3, 3 * len(JPEG), 300)
+    assert dialog.images_info.text().startswith("Altre immagini: 3 file, ")
     monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
     dialog.clear_images_button.click()
-    qtbot.waitUntil(lambda: dialog.images_info.text() == "Immagini: 0 file, 0,0 MB", timeout=20000)
+    qtbot.waitUntil(
+        lambda: dialog.images_info.text() == other_images_text(0, 0, 300), timeout=20000
+    )
     assert not list(folder.glob("*.jpg"))
     window.close()
 

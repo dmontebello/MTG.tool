@@ -203,6 +203,7 @@ class MainWindow(QMainWindow):
         self.topbar.restyle()
         self.profile_label.setText(f"Profilo · {lib.settings.active_purchase_profile}")
         self.library_tree.populate(lib.tree, (wanted, version))
+        self.fetcher.prefetch()  # start, import and new versions all reload the library
         if not lib.settings.ui.first_run_complete and not self.setup_offered:
             self.setup_offered = True
             self.show_dialog(FirstRun(self))

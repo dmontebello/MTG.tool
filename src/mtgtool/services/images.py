@@ -1,7 +1,9 @@
-"""Card images in the local cache (docs/11 §6, S09).
+"""Card images in the local cache (docs/11 §6, S09, S10).
 
 The only code that downloads card art. The network is used only by :func:`fetch_image`, only when
-``images.enabled`` is on and the file is missing; everything else reads the cache.
+``images.enabled`` is on and the file is missing, one card at a time; everything else reads the
+cache. The images of the cards of the user's decks are never deleted; the other ones rotate in a
+cache with a size limit (:func:`trim_cache`).
 """
 
 from __future__ import annotations
@@ -9,7 +11,7 @@ from __future__ import annotations
 import contextlib
 import os
 import time
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from uuid import UUID
@@ -82,6 +84,7 @@ def fetch_image(session: Session, oracle_id: str, cancel: CancelToken) -> ImageR
         return ImageResult(None, "nessuna immagine per questa carta")
     path = _path(session, chosen[0])
     if path.is_file():
+        touch(path)
         return ImageResult(path)
     tmp = path.with_suffix(".part")
     try:
@@ -104,7 +107,79 @@ def fetch_image(session: Session, oracle_id: str, cancel: CancelToken) -> ImageR
         return ImageResult(None, str(exc))
     finally:
         time.sleep(1 / cfg.sync.rate_limit["api.scryfall.com"])
+    limit = settings.user_settings(cfg).images.max_cache_mb * 1_000_000
+    trim_cache(session, limit, keep=[path])
     return ImageResult(path)
+
+
+def touch(path: Path) -> None:
+    """Mark a cached image as just used (the rotation deletes the least recently used first)."""
+    with contextlib.suppress(OSError):
+        os.utime(path)
+
+
+def deck_image_files(session: Session) -> set[Path]:
+    """Cache files (existing or not) of the cards of every non-archived deck, current version."""
+    rows = session.conn.execute(
+        "SELECT DISTINCT c.oracle_id FROM deck d "
+        "JOIN deck_version_card c ON c.deck_id = d.deck_id AND c.version = "
+        "(SELECT MAX(version) FROM deck_version v WHERE v.deck_id = d.deck_id) "
+        "WHERE d.archived = 0"
+    ).fetchall()
+    files = (image_file(session, r[0]) for r in rows)
+    return {f for f in files if f is not None}
+
+
+def trim_cache(session: Session, max_bytes: int, keep: Collection[Path] = ()) -> int:
+    """Delete the least recently used images of the *other* cards over ``max_bytes``.
+
+    The images of the user's decks and the ``keep`` files are never touched nor counted. Deletes
+    down to 90 % of the limit so the cache is not trimmed at every download. Returns how many.
+    """
+    protected = deck_image_files(session) | set(keep)
+    others = []
+    for file in images_dir(session).glob("*.jpg"):
+        if file not in protected:
+            try:
+                stat = file.stat()
+            except OSError:
+                continue
+            others.append((stat.st_mtime, file, stat.st_size))
+    total = sum(size for _, _, size in others)
+    if total <= max_bytes:
+        return 0
+    removed = 0
+    for _, file, size in sorted(others, key=lambda o: (o[0], str(o[1]))):
+        if total <= max_bytes * 0.9:
+            break
+        try:
+            file.unlink()
+        except OSError:
+            continue
+        total -= size
+        removed += 1
+    return removed
+
+
+def cache_split(session: Session) -> tuple[tuple[int, int], tuple[int, int]]:
+    """``(files, bytes)`` of the images of the user's decks, then of all the other ones."""
+    protected = deck_image_files(session)
+    parts = [[0, 0], [0, 0]]
+    for file in images_dir(session).glob("*.jpg"):
+        part = parts[0 if file in protected else 1]
+        part[0] += 1
+        part[1] += file.stat().st_size
+    return (parts[0][0], parts[0][1]), (parts[1][0], parts[1][1])
+
+
+def missing_images(session: Session, oracle_ids: Iterable[str]) -> list[str]:
+    """The ``oracle_id`` that have a printing with an image but no file yet (no network)."""
+    missing = []
+    for oid in dict.fromkeys(oracle_ids):
+        path = image_file(session, oid)
+        if path is not None and not path.is_file():
+            missing.append(oid)
+    return missing
 
 
 def cache_size(session: Session) -> tuple[int, int]:
@@ -130,3 +205,15 @@ def cards_with_images(
     found = cards.cards_by_name(session, names)
     cached = cached_images(session, [c.oracle_id for c in found.values()])
     return found, {n: cached[c.oracle_id] for n, c in found.items() if c.oracle_id in cached}
+
+
+def prefetch_list(session: Session, first_deck: str = "") -> list[str]:
+    """Cards of the non-archived decks with no image yet (``first_deck`` first)."""
+    rows = session.conn.execute(
+        "SELECT d.name, c.oracle_id FROM deck d "
+        "JOIN deck_version_card c ON c.deck_id = d.deck_id AND c.version = "
+        "(SELECT MAX(version) FROM deck_version v WHERE v.deck_id = d.deck_id) "
+        "WHERE d.archived = 0 ORDER BY (d.name = ?) DESC, d.name, c.slot",
+        (first_deck,),
+    ).fetchall()
+    return missing_images(session, (r[1] for r in rows))

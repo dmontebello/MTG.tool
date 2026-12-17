@@ -30,7 +30,8 @@ from PySide6.QtWidgets import (
 
 from mtgtool.domain.models import Card, DeckEntry
 from mtgtool.gui.analysis import open_detail
-from mtgtool.gui.deck_list import VALUE, CardRow, DeckTree, GroupRows
+from mtgtool.gui.deck_list import NAME, VALUE, CardRow, DeckTree, GroupRows
+from mtgtool.gui.image_fetch import HoverImages
 from mtgtool.gui.labels import ROLE_LABELS, card_tip, it_error, role_label
 from mtgtool.gui.status_panel import make_label, panel_delta
 from mtgtool.gui.versions import DeltaTable
@@ -184,6 +185,12 @@ class DeckArea(QWidget):
         self.cards.open_requested.connect(lambda name: open_detail(self.main_window, name))
         self.cards.card_selected.connect(self.main_window.fetcher.request)
         self.main_window.fetcher.fetched.connect(self.image_ready)
+        HoverImages(
+            self.main_window.fetcher,
+            self.cards,
+            lambda i: c.name if i.column() == NAME and (c := self.cards.cards.card_at(i)) else None,
+        )
+        HoverImages(self.main_window.fetcher, self.results, self.results.card_name_at)
         cards_wrap = QHBoxLayout()
         cards_wrap.setContentsMargins(20, 0, 20, 12)
         cards_wrap.addWidget(self.cards)
