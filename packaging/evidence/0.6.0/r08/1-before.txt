@@ -1,0 +1,29 @@
+> where mtgtool
+C:\Users\montebello\AppData\Local\Programs\MTGtool\mtgtool.exe
+> mtgtool --version
+mtgtool 0.6.0
+version exit=0
+> mtgtool deck list
+                                     decks
+┌────────────────────────────────────────┬─────────┬───────┬───────┬──────────┐
+│ name                                   │ version │ cards │ power │    price │
+├────────────────────────────────────────┼─────────┼───────┼───────┼──────────┤
+│ Anhelo, the Painter                    │      v1 │   100 │   4.7 │ 279.46 € │
+│ Brenard, Ginger Sculptor               │      v1 │   100 │   3.6 │ 236.86 € │
+│ Dina, Soul Steeper                     │      v1 │   100 │   8.6 │ 301.94 € │
+│ EMMARA                                 │      v1 │   100 │   4.2 │  80.43 € │
+│ GAY&PAY                                │      v1 │   100 │   7.0 │ 256.82 € │
+│ Imskir Iron-Eater                      │      v1 │   100 │   8.1 │ 528.86 € │
+│ Kadena, Slinking Sorcerer              │      v1 │   100 │   7.0 │  81.62 € │
+│ Leonardo da Vinci                      │      v1 │   100 │   7.0 │ 227.46 € │
+│ Sefris of the Hidden Ways              │      v1 │   100 │   7.0 │ 658.31 € │
+│ Shirei, Shizo's Caretaker              │      v1 │   100 │   3.9 │ 135.07 € │
+│ anje-falkenrath                        │      v1 │   100 │   3.5 │ 150.40 € │
+│ ashling-the-limitless                  │      v1 │   100 │   4.4 │ 454.10 € │
+│ germi con mal di schiena               │      v1 │   100 │   5.3 │ 439.88 € │
+│ kynaios-and-tiro-of-meletis-20261010-… │      v1 │   100 │   4.8 │ 146.51 € │
+│ morska-undersea-sleuth-v2-20261104-20… │      v1 │   100 │   4.7 │ 222.98 € │
+│ scary-pussy-20261207-162952            │      v1 │   100 │   7.0 │ 139.78 € │
+└────────────────────────────────────────┴─────────┴───────┴───────┴──────────┘
+deck list exit=0
+JPG in %LOCALAPPDATA%\MTGtool\images: 1068

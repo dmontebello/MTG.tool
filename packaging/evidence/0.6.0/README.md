@@ -26,3 +26,5 @@ build con `WIX_EXE` (WiX 5.0.2). Screenshot della sola finestra (o dello schermo
 - Il primo `deck list` dopo l'aggiornamento ha riclassificato 35.073 carte in 23 s (come in R06).
 - Nessun mazzo, versione, obiettivo o tema creato, modificato o salvato. Immagini scaricate: 162 in tutto (7 iniziali + prefetch + hover + 1 di prova da script).
 - Build: `uv` non era nel PATH (shim su `python -m uv`) e `WIX_EXE` puntava a un WiX 5.0.2 già scaricato.
+
+Prova finale dopo T16: [`r08/`](r08/README.md).
