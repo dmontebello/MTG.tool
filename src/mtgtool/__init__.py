@@ -1,3 +1,3 @@
 """MTG.tool: analisi e ottimizzazione di mazzi Commander."""
 
-__version__ = "0.5.1"
+__version__ = "0.6.0"

@@ -1,0 +1,21 @@
+﻿> where mtgtool
+C:\Users\montebello\AppData\Local\Programs\MTGtool\mtgtool.exe
+> mtgtool --version
+mtgtool 0.6.0
+version exit=0
+> mtgtool deck list
+                     decks                      
+┌─────────┬─────────┬───────┬───────┬──────────┐
+│ name    │ version │ cards │ power │    price │
+├─────────┼─────────┼───────┼───────┼──────────┤
+│ EMMARA  │      v1 │   100 │   4.2 │  80.43 € │
+│ GAY&PAY │      v1 │   100 │   7.0 │ 256.82 € │
+└─────────┴─────────┴───────┴───────┴──────────┘
+deck list exit=0
+.jpg in %LOCALAPPDATA%\MTGtool\images:
+162
+> settings.toml [images]
+enabled = false
+max_cache_mb = 300
+prefetch_decks = true
+done
