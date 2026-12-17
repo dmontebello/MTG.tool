@@ -1,8 +1,12 @@
-# AGENTS.md — regole per il dev (Codex, Claude Sonnet)
+# AGENTS.md — regole per il dev (persone e agenti: Codex, Claude)
 
 MTG.tool: tool locale per costruire, analizzare e ottimizzare mazzi Magic Commander (CLI + GUI PySide6 + MSI).
-Esegui **solo il task che Davide indica** (`docs/tasks/<ID>-*.md`; «il prossimo» = primo `pronto` in `docs/CODA.md`).
-Leggi il task e i soli doc che cita. La specifica è la fonte di verità: non inventare formule, costanti o nomi.
+**I task sono le issue GitHub** con etichetta `task` o `release` e `pronto`: il corpo dell'issue è la specifica.
+Prendi un'issue `pronto` (commenta «la prendo») o quella che ti è indicata; leggi l'issue e i soli doc che cita.
+La specifica è la fonte di verità: non inventare formule, costanti o nomi. `release` gira solo sul PC di Davide.
+
+## Setup
+Python 3.12 e `uv`: `uv sync --all-extras`. I test usano fixture, non serve il database reale.
 
 ## Prodotto (non negoziabile)
 1. **Il tool suggerisce e valuta, non costruisce.** Nessuna funzione crea o salva una versione di un mazzo se non per
@@ -21,17 +25,17 @@ Python 3.12, type hints ovunque, dataclass `frozen=True, slots=True` per il domi
 pure in `metrics/`, seed fissi. Identificatori e commenti in inglese; documentazione e testi dell'interfaccia in
 italiano (frasi brevi, niente sigle non spiegate).
 
-## Task
-- **`Txx` = alla lettera.** Passi nell'ordine; file, nomi, firme, stringhe e test esattamente come scritti (nessuno in
+## Task (etichette dell'issue)
+- **`codex` = alla lettera.** Passi nell'ordine; file, nomi, firme, stringhe e test esattamente come scritti (nessuno in
   più, nessuno in meno). Non rinominare, non riorganizzare, non «migliorare» altro. Se un passo non si può eseguire
   come scritto: **fermati** e scrivilo nella PR.
-- **`Sxx` = con scelte.** Obiettivi e criteri del task; dove il task tace scegli la soluzione più semplice e scrivila
+- **`sonnet` = con scelte.** Obiettivi e criteri del task; dove il task tace scegli la soluzione più semplice e scrivila
   nella PR. Non allargare il task. GUI: vincono le tavole in `docs/ui-tavole/` (prima il README); riusa i widget
   esistenti (`Table`, `Chart`, `workers`); ogni comando nuovo ha un `toolTip()` (una frase) e la finestra nuova va in
   `tests/test_tooltips.py`; screenshot offscreen delle aree toccate in `.github/review/<id>/`.
-- **`Rxx` = release**, come il task indica.
-- Non modificare `docs/` oltre a quanto chiede il task. `docs/OPEN_QUESTIONS.md` solo per un dubbio che serve una
-  decisione di Davide; le scelte che hai fatto vanno nella PR.
+- **`release`**: come l'issue indica.
+- Non modificare `docs/` oltre a quanto chiede il task. Un dubbio che chiede una decisione → commento nell'issue;
+  le scelte che hai fatto vanno nella PR.
 
 ## Verifica (obbligatoria in ogni task)
 ```powershell
@@ -42,15 +46,14 @@ $env:QT_QPA_PLATFORM="offscreen"; uv run pytest -q -p no:cacheprovider
 Se `uv` non è nel PATH: `.venv\Scripts\ruff.exe`, `.venv\Scripts\mypy.exe`, `.venv\Scripts\python.exe -m pytest`.
 
 ## Git
-- Lavora in `C:\GIT\MTG.tool\MTG.tool`, niente `git worktree`. Branch dal `main` aggiornato, col nome del task
-  (default `task-<id>-<nome-breve>`): `git switch main; git pull --ff-only; git switch -c <branch>`.
-- Se il task precedente non è mergiato in `main`: fermati e chiedi.
-- **Passo 0**: i comandi del task (`git rm` dei task chiusi, commit `<ID>: task e documenti dell'architetto`).
-- Commit `<ID>: <descrizione>`; `git add` dei soli file toccati (mai `-A`). Mai committare `data/`, `.venv/`,
+- Branch dal `main` aggiornato, `issue-<n>-<nome-breve>` (o il nome dato dall'issue):
+  `git switch main; git pull --ff-only; git switch -c issue-<n>-<nome-breve>`.
+- Commit `<descrizione> (#<n>)`; `git add` dei soli file toccati (mai `-A`). Mai committare `data/`, `.venv/`,
   `*.sqlite`, segreti o token.
-- Fine: `git push -u origin <branch>` e una PR verso `main` (titolo del task) con elenco dei commit, output completo
-  della Verifica e scelte non coperte dal task.
-- **Mai mergiare, creare tag o cancellare branch remoti**: lo fa Davide dopo la review dell'architetto.
+- Branch indietro rispetto a `main`: `git merge origin/main` (niente rebase né force push: sono bloccati).
+- Fine: `git push -u origin <branch>` e una PR verso `main` col titolo dell'issue e `Closes #<n>` nel corpo, con
+  elenco dei commit, output completo della Verifica e scelte non coperte dall'issue.
+- **Mai mergiare, creare tag o cancellare branch**: review e merge li fa l'architetto, il tag Davide.
 
 ## Mappa dei documenti
 | File | Contenuto |
@@ -67,7 +70,5 @@ Se `uv` non è nel PATH: `.venv\Scripts\ruff.exe`, `.venv\Scripts\mypy.exe`, `.v
 | `docs/11-desktop-app.md` | App desktop: services/CLI/GUI, schermate, percorsi, immagini, MSI |
 | `docs/12-purchase-preferences.md` | Profili d'acquisto e prezzi CardTrader |
 | `docs/ui-tavole/` | Tavole UI di riferimento |
-| `docs/CODA.md` | Coda dei task (la aggiorna l'architetto) |
-| `docs/tasks/` | Task aperti |
-| `docs/OPEN_QUESTIONS.md` | Dubbi aperti che chiedono una decisione |
+| Issue GitHub | Task (`task`, `release`), dubbi (`decisione`); stato con `pronto` / `da specificare` |
 | `.claude/skills/architetto/SKILL.md` | Ruolo dell'architetto (`/architetto`), non per il dev |
