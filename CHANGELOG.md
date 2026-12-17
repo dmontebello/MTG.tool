@@ -7,6 +7,7 @@ i tuoi mazzi e i dati restano.
 
 - Analisi: nuovo riquadro **Spesa per ruolo**.
 - Barra di stato: avanzamento con numeri, percentuale e tempo stimato.
+- Analisi: la simulazione con partite o seed diversi dalle Impostazioni è segnata come **personalizzata**.
 
 ## 0.6.0 — 17/12/2026
 

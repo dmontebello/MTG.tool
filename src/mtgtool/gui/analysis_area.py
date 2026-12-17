@@ -81,6 +81,13 @@ def last_value(values: Mapping[Any, float]) -> float | None:
     return values[max(values, key=int)] if values else None
 
 
+def sim_note(sim: Mapping[str, Any], games: int, seed: int) -> str:
+    note = f"{sim['n_games']} partite · seed {sim['seed']}"
+    if sim["n_games"] != games or sim["seed"] != seed:
+        note += " · personalizzata"
+    return note
+
+
 class Tile(QFrame):
     """A box of the grid: title, "Dettagli" and the body the area fills."""
 
@@ -236,6 +243,10 @@ class AnalysisArea(QWidget):
         self.run_button.clicked.connect(self.run_simulation)
         run.addWidget(self.run_button)
         self.run_note = make_label("", "muted")
+        self.run_note.setToolTip(
+            'Numero di partite e seed della simulazione mostrata. "Personalizzata" = diversi dalle '
+            "Impostazioni."
+        )
         run.addWidget(self.run_note, 1)
         self.sim_tile.body.addLayout(run)
         self.sim_text = rich()
@@ -592,7 +603,8 @@ class AnalysisArea(QWidget):
             previous = cast[t]
         self.sim_chart.bars([f"T{t}" for t in sorted(cast, key=int)], values)
         self.sim_caption.setText("Turno in cui il comandante entra in campo")
-        self.run_note.setText(f"{sim['n_games']} partite · seed {sim['seed']}")
+        prefs = self.main_window.require_library().settings.sim
+        self.run_note.setText(sim_note(sim, prefs.n_games_default, prefs.seed))
 
     def draw_history(self) -> None:
         rows = self.revisions

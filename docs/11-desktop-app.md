@@ -183,6 +183,9 @@ Motore: `sim.goldfish.simulate_iter(deck, n_games, seed, batch)` che produce Sim
 ogni blocco; il risultato finale deve essere **identico** a `simulate(deck, n_games, seed)` (stessi seed
 per partita). Il risultato finale si salva come statistiche della versione.
 
+Se la simulazione mostrata ha partite o seed diversi dalle Impostazioni, la nota del riquadro
+aggiunge "personalizzata".
+
 ### 5.5 Drain
 Linea del danno cumulato per avversario per turno (1–20) con soglia a 40; drain per round a T4/T6/T8;
 tabella delle fonti per contributo; turni per uccidere.
