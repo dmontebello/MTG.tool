@@ -1,0 +1,39 @@
+msiexec exit=0
+> where mtgtool
+C:\Users\montebello\AppData\Local\Programs\MTGtool\mtgtool.exe
+> mtgtool --version
+mtgtool 0.5.1
+version exit=0
+> mtgtool deck list
+deck list exit=1
+Regole cambiate: aggiorno la classificazione delle carte…
+Classificazione carte
+Classificazione completata: 35073 carte in 48 s
+power of Anhelo, the Painter v1: unknown config key(s) in : max_cache_mb,
+prefetch_decks
+┌───────────────────── Traceback (most recent call last) ─────────────────────┐
+│ in wrapper:72                                                               │
+│                                                                             │
+│ in list_cmd:151                                                             │
+│                                                                             │
+│ in list_decks:261                                                           │
+│                                                                             │
+│ in _total:163                                                               │
+│                                                                             │
+│ in reference_prices:90                                                      │
+│                                                                             │
+│ in price_details:60                                                         │
+│                                                                             │
+│ in active_profile_name:29                                                   │
+│                                                                             │
+│ in load_settings:40                                                         │
+│                                                                             │
+│ in _build:570                                                               │
+│                                                                             │
+│ in _coerce:520                                                              │
+│                                                                             │
+│ in _build:569                                                               │
+└─────────────────────────────────────────────────────────────────────────────┘
+ConfigError: unknown config key(s) in [settings.images]: max_cache_mb,
+prefetch_decks
+[PYI-6380:ERROR] Failed to execute script '__main__' due to unhandled exception!

@@ -1,0 +1,2 @@
+msiexec exit=0
+Database ancora presente: True

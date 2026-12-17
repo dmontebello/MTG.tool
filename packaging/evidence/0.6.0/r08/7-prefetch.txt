@@ -1,0 +1,19 @@
+Prova su MTGtool 0.6.0 ARM64, GUI avviata da Explorer.
+Le 35.073 carte erano già state riclassificate dal primo «deck list» della 0.6.0 al passo 5 (47 s).
+
+Avvio a cache vuota
+- Mazzo iniziale Anhelo, the Painter. Altro mazzo selezionato GAY&PAY (Liesa, Shroud of Dusk).
+- Clic a 9,19 s dalla prima osservazione della libreria e a 12,16 s dal lancio tramite Explorer.
+- La lista mostrava «100 / 100 carte» entro 6,2 s dal clic. È un limite superiore misurato fino allo screenshot.
+- La barra di stato mostrava «Ultimo sync» durante il prefetch.
+- JPG al clic: 7. JPG 60 s dopo il clic: 71. Campionamento ogni circa mezzo secondo.
+
+Cambio ripetuto e recupero
+- Dopo un passaggio a EMMARA, GAY&PAY era ancora a «0 / 100 carte» a 151 s dal nuovo clic.
+- Il conteggio è rimasto a 93 JPG per oltre due minuti. Alla richiesta di chiusura Windows ha mostrato «Non risponde».
+- Ho terminato il processo della GUI e l’ho riaperta con la cache parziale. Il prefetch è ripartito.
+- Dopo il riavvio il clic su GAY&PAY è avvenuto a 16,67 s dal lancio. La lista è arrivata a «100 / 100 carte» in 1,59 s.
+
+Conteggio a coda percorsa
+- JPG presenti: 1.057 su 1.065 attesi per i mazzi non archiviati, calcolati in sola lettura.
+- L’ultima posizione, 1.065, era presente. Restavano senza JPG le posizioni 1.014 e 1.025–1.031.
