@@ -285,8 +285,21 @@ Selezionare una carta (e lasciarla selezionata 300 ms) la scarica in background,
 «Annulla»; a download finito cambia solo il tooltip di quella carta. Un errore di rete lascia il tooltip senza
 immagine. Con `images.enabled` spento non si scarica niente.
 
+**Passaggio del mouse, mazzi e cache (S10).** Anche il mouse **fermo** su una carta (`gui.image_hover_delay_ms` =
+250 ms) scarica la sua immagine e, appena arriva, il tooltip si riapre con l'immagine senza muovere il mouse
+(`HoverImages` sulle viste: elenco del Mazzo, risultati e Idee da EDHREC, Suggerimenti, pagina EDHREC). Un
+download alla volta da selezione/passaggio, in attesa solo l'ultima richiesta; al massimo
+`gui.image_downloads_per_minute` (60) download veri al minuto, gli altri si ignorano senza messaggi. Con
+`images.prefetch_decks` (default sì) il tool scarica in anticipo, in background e una alla volta
+(`gui.image_prefetch_gap_ms` di pausa), le immagini mancanti delle carte dei mazzi **non archiviati**
+(versione corrente, prima il mazzo aperto): parte a ogni lettura della libreria (avvio, import, nuova
+versione, salvataggio impostazioni). Le immagini dei mazzi restano sempre in cartella; le **altre** (ricerca,
+suggerimenti, EDHREC) ruotano: oltre `images.max_cache_mb` (default 300, 50–5000) si cancellano le meno usate
+(`mtime`, aggiornato a ogni uso) fino al 90 % del limite. Una sola cartella: una carta uscita da un mazzo, o
+un mazzo archiviato, rende «altre» le sue immagini. Mai download in blocco del catalogo.
+
 ### 5.12 Impostazioni
-Schede: **Dati** (ultimo sync per sorgente, "Aggiorna tutto", casella del controllo all'avvio §5.17, dimensione dati, cancella cache, «Immagini: N file, X MB» con «Svuota immagini…» (S09; «Cancella cache…» non tocca le immagini), backup/
+Schede: **Dati** (ultimo sync per sorgente, "Aggiorna tutto", casella del controllo all'avvio §5.17, dimensione dati, cancella cache, «Immagini dei tuoi mazzi: N file, X MB» e «Altre immagini: N file, X MB su Y MB» con «Svuota immagini…» (S09/S10; «Cancella cache…» non tocca le immagini), spazio massimo per le altre immagini e «Scarica in anticipo le immagini dei tuoi mazzi», backup/
 ripristino DB); **CardTrader** (token: inserisci/verifica con `GET /info`/rimuovi — salvato nel keyring);
 **Profili d'acquisto** (CRUD dei profili di doc 12 a scelte chiuse: fonte del prezzo, lingue e paesi a spunte con nomi italiani, condizione a menu, foil e «Prezzo da usare» a pulsanti radio; il solo testo libero è il nome; `gui/choices.py`); **Simulazione** (partite default,
 batch live, seed); **Aspetto** (tema); **Avanzate** (apri cartella dati, log, `config.override.toml`).
@@ -309,7 +322,8 @@ niente `clip.exe`) e salva file `.txt`.
   fuori dal sync, solo se `images.enabled`. Dal S09 la logica è in `services/images.py` (stampa scelta:
   inglese, poi `set_type` di `[gui] image_set_types`; solo `https://cards.scryfall.io`; scrittura
   atomica) e le immagini si scaricano **a un gesto dell'utente**: apertura del Dettaglio o carta
-  selezionata e ferma per `image_fetch_delay_ms` (300 ms). Mai in blocco, mai al solo passaggio del mouse.
+  selezionata e ferma per `image_fetch_delay_ms` (300 ms); dal S10 anche mouse fermo su una carta
+  (`image_hover_delay_ms`) e prefetch dei mazzi dell'utente. Mai in blocco il catalogo.
 - Ricerca carte: tabella virtuale `card_fts` (SQLite FTS5) su `name`, `type_line`, `oracle_text`,
   aggiornata a fine sync. Ricerca per prefisso, risultati in < 50 ms.
 

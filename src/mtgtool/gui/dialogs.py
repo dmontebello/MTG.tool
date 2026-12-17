@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
     QRadioButton,
     QScrollArea,
     QSizePolicy,
+    QSpinBox,
     QTabWidget,
     QVBoxLayout,
     QWidget,
@@ -433,6 +434,14 @@ def images_text(files: int, size: int) -> str:
     return f"Immagini: {files} file, {megabytes(size)}"
 
 
+def deck_images_text(files: int, size: int) -> str:
+    return f"Immagini dei tuoi mazzi: {files} file, {megabytes(size)} (tenute sempre)"
+
+
+def other_images_text(files: int, size: int, limit_mb: int) -> str:
+    return f"Altre immagini: {files} file, {megabytes(size)} su {limit_mb} MB"
+
+
 class Settings(QDialog):
     def __init__(self, window: MainWindow) -> None:
         super().__init__(window)
@@ -475,21 +484,49 @@ class Settings(QDialog):
         )
         self.check_start.setChecked(current.sync.check_on_start)
         data.addRow(self.check_start)
-        files, size = lib.images  # read when the library was loaded: refreshed just below
-        self.images_info = QLabel(images_text(files, size))
+        self.limit = QSpinBox()
+        self.limit.setRange(50, 5000)
+        self.limit.setSuffix(" MB")
+        self.limit.setValue(current.images.max_cache_mb)
+        self.limit.setToolTip(
+            "Spazio per le immagini delle carte che non sono nei tuoi mazzi: oltre il limite "
+            "si cancellano le meno usate. Quelle dei tuoi mazzi restano sempre."
+        )
+        self.prefetch = QCheckBox("Scarica in anticipo le immagini dei tuoi mazzi")
+        self.prefetch.setToolTip(
+            "In background, una alla volta, scarica le immagini delle carte dei mazzi non "
+            "archiviati che ancora mancano (serve la rete)."
+        )
+        self.prefetch.setChecked(current.images.prefetch_decks)
+        self.images_info = QLabel()
+        self.deck_images_info = QLabel()
+
+        self.last_split = lib.images
+
+        def show_split(split: tuple[tuple[int, int], tuple[int, int]]) -> None:
+            self.last_split = split
+            self.deck_images_info.setText(deck_images_text(*split[0]))
+            self.images_info.setText(other_images_text(*split[1], self.limit.value()))
+
+        self.show_split = show_split
+        show_split(lib.images)  # read when the library was loaded: refreshed just below
         window.jobs.start(
             "images-size",
             "Dimensione immagini",
-            lambda s, p, c: images.cache_size(s),
-            lambda size: self.images_info.setText(images_text(*size)),
+            lambda s, p, c: images.cache_split(s),
+            show_split,
             quiet=True,
         )
+        self.limit.valueChanged.connect(lambda _: show_split(self.last_split))
         self.clear_images_button = button(
             "Svuota immagini…",
             self.clear_images,
-            "Cancella le immagini delle carte scaricate: si riscaricano quando servono.",
+            "Cancella tutte le immagini delle carte scaricate: si riscaricano quando servono.",
         )
+        data.addRow(self.deck_images_info)
         data.addRow(self.images_info, self.clear_images_button)
+        data.addRow("Spazio massimo per le altre immagini (MB)", self.limit)
+        data.addRow(self.prefetch)
         data.addRow(
             button("Cancella cache…", self.clear, "Cancella i download in cache (si riscaricano).")
         )
@@ -719,8 +756,8 @@ class Settings(QDialog):
             self.main_window.jobs.start(
                 "images-clear",
                 "Pulizia immagini",
-                lambda s, p, c: (images.clear_images(s, c), images.cache_size(s))[1],
-                lambda size: self.images_info.setText(images_text(*size)),
+                lambda s, p, c: (images.clear_images(s, c), images.cache_split(s))[1],
+                self.show_split,
                 quiet=True,
             )
 
@@ -758,6 +795,8 @@ class Settings(QDialog):
             self.batch.value(),
             self.seed.value(),
             self.check_start.isChecked(),
+            self.limit.value(),
+            self.prefetch.isChecked(),
         )
         self.main_window.jobs.start(
             "settings",

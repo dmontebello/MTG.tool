@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 from mtgtool.classify.theme import ThemeResult
 from mtgtool.domain.models import Card
 from mtgtool.gui.analysis import DeckPage
+from mtgtool.gui.image_fetch import HoverImages
 from mtgtool.gui.labels import card_tip, role_label, section_label, thousands
 from mtgtool.gui.widgets import Table, button, eur
 from mtgtool.services import edhrec, images
@@ -106,6 +107,7 @@ class EdhrecPage(DeckPage):
         self.table.doubleClicked.connect(lambda _: self.open_card())
         self.table.selectionModel().selectionChanged.connect(lambda *_: self.sync_add())
         window.fetcher.fetched.connect(self.image_ready)
+        HoverImages(window.fetcher, self.table, self.table.card_name_at)
         self.box.addWidget(self.table, 1)
         self.note = QLabel("")
         self.note.setObjectName("muted")

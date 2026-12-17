@@ -91,7 +91,7 @@ class Library:
     has_token: bool  # a CardTrader token is saved (credential store or environment)
     set_types: tuple[str, ...]  # Scryfall set types in the database (profile form choices)
     countries: tuple[str, ...]  # seller countries found in the CardTrader listings
-    images: tuple[int, int]  # card images in the cache: (files, bytes)
+    images: tuple[tuple[int, int], tuple[int, int]]  # (files, bytes): decks' images, other ones
 
 
 def library(session: Session, progress: ProgressFn, cancel: CancelToken) -> Library:
@@ -125,7 +125,7 @@ def library(session: Session, progress: ProgressFn, cancel: CancelToken) -> Libr
         library_tree(session),
         has_token(),
         *profile_choices(session),
-        images.cache_size(session),
+        images.cache_split(session),
     )
 
 
@@ -247,13 +247,22 @@ def preferences(
     batch: int,
     seed: int,
     check_on_start: bool | None = None,
+    max_cache_mb: int | None = None,
+    prefetch_decks: bool | None = None,
 ) -> None:
     settings = user_settings(session.cfg)
     store_settings(
         replace(
             settings,
             ui=replace(settings.ui, theme=theme),
-            images=replace(settings.images, enabled=images),
+            images=replace(
+                settings.images,
+                enabled=images,
+                max_cache_mb=settings.images.max_cache_mb if max_cache_mb is None else max_cache_mb,
+                prefetch_decks=settings.images.prefetch_decks
+                if prefetch_decks is None
+                else prefetch_decks,
+            ),
             sync=settings.sync
             if check_on_start is None
             else replace(settings.sync, check_on_start=check_on_start),

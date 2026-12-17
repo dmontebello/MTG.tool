@@ -281,9 +281,14 @@ sono le stesse). Lo spegni in *Impostazioni › Dati* («Controlla all'avvio…�
 
 **Immagini delle carte.** Passando il mouse sul nome di una carta (nel Mazzo, nei Suggerimenti, nella pagina
 EDHREC) vedi l'immagine sopra il testo, se è già stata scaricata. Si scarica da sola quando **selezioni** una
-carta (e la lasci selezionata un istante) o ne apri il Dettaglio; non si scarica mai altro. Per spegnerle:
-*Impostazioni › Aspetto › Scarica immagini su richiesta*. In *Impostazioni › Dati* vedi quanto spazio occupano
-(«Immagini: N file, X MB») e le cancelli con *Svuota immagini…* (si riscaricano quando servono).
+carta (e la lasci selezionata un istante), ne apri il Dettaglio o **fermi il mouse** sul nome: compare
+da sola, senza muovere il mouse. In più il tool scarica in anticipo, in background, le immagini delle carte
+dei tuoi mazzi (non archiviati); non scarica mai il catalogo intero. Le immagini dei tuoi mazzi restano
+sempre; le altre (ricerca, suggerimenti, EDHREC) ruotano in uno spazio che scegli tu (300 MB ≈ 3.000 carte):
+oltre il limite si cancellano le meno usate. Per spegnerle: *Impostazioni › Aspetto › Scarica immagini su
+richiesta*. In *Impostazioni › Dati* vedi quanto spazio occupano («Immagini dei tuoi mazzi», «Altre
+immagini»), imposti lo spazio massimo, spegni lo scaricamento in anticipo e cancelli tutto con
+*Svuota immagini…* (si riscaricano quando servono).
 
 **Bannata.** Una carta **bandita** in Commander ha il chip *Bannata* nell'elenco del mazzo e il pannello
 *Stato del mazzo* la elenca con ⚠. Una versione che la contiene non si può salvare finché non la togli.

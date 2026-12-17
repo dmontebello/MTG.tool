@@ -16,7 +16,9 @@ ottimizzare mazzi Magic: The Gathering formato Commander.
 4. **Nessuna AI/LLM a runtime.** Tutto il calcolo è deterministico. La rete serve solo al sync
    (CLI `sync` o "Aggiorna" nella GUI), al controllo all'avvio della GUI se abilitato (due ricerche
    Scryfall, doc 11 §5.17: sapere se ci sono carte nuove o cambi di ban, senza scaricare niente) e,
-   se abilitato, al download su richiesta delle immagini delle carte (doc 11 §6). Nessun'altra
+   se le immagini sono attive, al download di **singole** immagini delle carte quando l'utente le seleziona
+   o ci ferma sopra il mouse, più il prefetch delle carte dei mazzi dell'utente (disattivabile); mai download
+   in blocco del catalogo. La cache delle immagini ha un limite di spazio (doc 11 §6). Nessun'altra
    funzione deve fare richieste HTTP; nessun download parte senza un comando dell'utente.
 5. **Test**: modalità fast track. Fino alla fase F della roadmap basta che il comando del task
    giri su dati reali e che `uv run ruff check` sia pulito; NON scrivere test per ora. Dalla

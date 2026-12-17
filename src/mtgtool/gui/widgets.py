@@ -154,6 +154,12 @@ class Table(QTableView):
         self.sorted_column = -1
         self.descending = False
 
+    def card_name_at(self, index: QModelIndex) -> str | None:
+        """The text of the first column of the row (the card name), for the image hover."""
+        if not index.isValid() or index.column() != 0:
+            return None
+        return str(self.records.rows[index.row()][0])
+
     def fill(self, rows: Iterable[Sequence[Any]]) -> None:
         self.records.beginResetModel()
         self.records.original = list(rows)

@@ -28,6 +28,7 @@ def cfg() -> Config:
             default.defaults,
             sim=replace(default.defaults.sim, n_games_default=500),
             sync=replace(default.defaults.sync, check_on_start=False),  # S08: no network in tests
+            images=replace(default.defaults.images, prefetch_decks=False),  # S10: no background
         ),
     )
 
@@ -38,7 +39,13 @@ def isolated_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv(name, str(tmp_path))
     # no network in the tests: the start-up check (S08) is off unless a test turns it on
     base = load_config().defaults
-    save_settings(replace(base, sync=replace(base.sync, check_on_start=False)))
+    save_settings(
+        replace(
+            base,
+            sync=replace(base.sync, check_on_start=False),
+            images=replace(base.images, prefetch_decks=False),  # S10: no background downloads
+        )
+    )
 
 
 @pytest.fixture

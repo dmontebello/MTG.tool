@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtCore import QModelIndex, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QResizeEvent
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -37,6 +37,7 @@ from PySide6.QtWidgets import (
 )
 
 from mtgtool.domain.models import Card
+from mtgtool.gui.image_fetch import HoverImages
 from mtgtool.gui.labels import card_tip, it_error, reason_text
 from mtgtool.gui.status_panel import PILLARS, PanelDelta, make_label, panel_delta
 from mtgtool.gui.theme import delta_text, tones
@@ -230,6 +231,14 @@ class SuggestionTable(QTableWidget):
         """Card text (cost, type, Oracle text) and cached image in the tooltips of Esce/Entra."""
         self.found, self.images = data
         self.refresh_tips()
+
+    def card_name_at(self, index: QModelIndex) -> str | None:
+        """The card of a name cell (the one that enters or leaves), for the image hover."""
+        if not index.isValid() or index.column() not in NAME_COLUMNS:
+            return None
+        item = self.item(index.row(), index.column())
+        name = item.data(Qt.ItemDataRole.UserRole) if item else None
+        return str(name) if name else None
 
     def image_ready(self, name: str, path: Path) -> None:
         """A selected card's image arrived: only its tooltips change."""
@@ -501,6 +510,7 @@ class SuggestionsArea(QWidget):
         self.table = SuggestionTable()
         self.table.card_selected.connect(window.fetcher.request)
         window.fetcher.fetched.connect(self.table.image_ready)
+        HoverImages(window.fetcher, self.table, self.table.card_name_at)
         self.table.picked.connect(self.schedule_pick)
         table_row.addWidget(self.table)
         centre.addLayout(table_row, 1)

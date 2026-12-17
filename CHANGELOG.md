@@ -3,6 +3,15 @@
 Le versioni più recenti sono in alto. Per aggiornare installa il nuovo MSI sopra il vecchio:
 i tuoi mazzi e i dati restano.
 
+## Non rilasciato
+
+- **Immagini già al passaggio del mouse**: fermando il mouse su una carta l'immagine si scarica e compare
+  nel tooltip da sola (una alla volta, massimo 60 download al minuto).
+- **Immagini dei tuoi mazzi in anticipo**: le carte dei mazzi non archiviati si scaricano in background
+  (disattivabile) e restano sempre in cartella.
+- **Altre immagini a spazio limitato**: ruotano in una cache da 300 MB (impostabile in
+  Impostazioni › Dati): oltre il limite si cancellano le meno usate.
+
 ## 0.5.1 — 16/12/2026
 
 - Impostazioni: la riga «Immagini: N file, X MB» si aggiorna ogni volta che apri la finestra.

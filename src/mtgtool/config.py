@@ -443,6 +443,8 @@ class SimSettings:
 @dataclass(frozen=True, slots=True)
 class ImageSettings:
     enabled: bool
+    max_cache_mb: int
+    prefetch_decks: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -484,6 +486,9 @@ class Gui:
     default_budget_eur: float
     tooltip_image_width: int
     image_fetch_delay_ms: int
+    image_hover_delay_ms: int
+    image_downloads_per_minute: int
+    image_prefetch_gap_ms: int
     image_set_types: tuple[str, ...]
 
 
