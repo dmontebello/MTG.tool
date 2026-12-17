@@ -99,6 +99,7 @@ lowest_castability = 10
 detail_listings = 5
 heartbeat_ms = 25
 default_budget_eur = 150
+spend_bar_px = 18              # height per bar in the spend-by-role chart
 tooltip_image_width = 244      # card image in the tooltips (half of the "normal" size)
 image_fetch_delay_ms = 300     # a card selected for this long gets its image downloaded
 image_hover_delay_ms = 250     # the mouse resting on a card this long starts its image download

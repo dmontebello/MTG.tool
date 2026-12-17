@@ -484,6 +484,7 @@ class Gui:
     detail_listings: int
     heartbeat_ms: int
     default_budget_eur: float
+    spend_bar_px: int
     tooltip_image_width: int
     image_fetch_delay_ms: int
     image_hover_delay_ms: int

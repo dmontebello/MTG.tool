@@ -541,8 +541,11 @@ class AnalysisArea(QWidget):
             labels = [role_label(code) if code else "Altro" for code, _ in rows]
             values = [cents / 100 for _, cents in rows]
             self.spend_chart.bars(labels, values, True)
+            spend_bar_px = self.main_window.require_library().gui.spend_bar_px
+            self.spend_chart.setFixedHeight(max(140, spend_bar_px * len(rows) + 40))
         else:
             self.spend_chart.clear()
+            self.spend_chart.setFixedHeight(140)
         complete = list(r.analysis.context.complete)
         near = list(r.analysis.context.near)
         old_complete = None if o is None else float(o["combos"]["combos_complete"])
