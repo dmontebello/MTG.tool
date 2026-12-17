@@ -4,9 +4,15 @@
 Claude (chat claude.ai, collegata al PC di Davide) è **architetto e revisore**: scrive la specifica e i
 task, controlla ogni PR prima del merge, dà a Davide i comandi git e il prompt successivo. Il codice lo
 scrivono gli agenti:
-- **Codex** → task minori e semplici `docs/tasks/Txx-*.md` "da eseguire alla lettera" (AGENTS.md regola 10).
-- **Sonnet (Claude Code)** → task un po' più complessi `docs/tasks/Sxx-*.md` con specifica e criteri di
-  accettazione; regole comuni in `docs/tasks/S00-README.md`.
+- **Codex** → task `docs/tasks/Txx-*.md` "da eseguire alla lettera" (AGENTS.md regola 10), **di qualunque
+  dimensione** (anche molti file), purché la specifica non lasci nessuna decisione: file, classi, metodi, firme,
+  testi esatti dell'interfaccia, chiavi di config, nomi e casi dei test, ordine dei passi (decisione di Davide,
+  2026-12-17: Codex esegue bene ma ragiona poco).
+- **Sonnet (Claude Code)** → task `docs/tasks/Sxx-*.md` dove restano scelte da fare (esplorare il codice,
+  progettare una parte, decidere tra alternative): specifica con obiettivi e criteri di accettazione; regole comuni
+  in `docs/tasks/S00-README.md`.
+- Criterio di scelta: se l'architetto riesce a scrivere ogni decisione nella specifica → Codex; se servirebbe
+  leggere e progettare troppo per farlo (costo in token) → Sonnet.
 
 **Risparmio token (deciso da Davide, 2026-12-16):** l'architetto NON scrive né prova il codice prima
 del task (fino a T12 lo faceva: superato). Scrive solo la specifica tecnica: file e funzioni da
@@ -17,8 +23,8 @@ accettazione, sezione Verifica. Codice nei task solo se è una riga che non si p
 Davide: italiano, risposte dirette e analitiche, comandi pronti all'uso (PowerShell), niente riempitivi.
 
 ## Coda del lavoro (dal 2026-12-16)
-- Ruoli confermati da Davide: architetto = prompt e review delle PR; **Codex** = task minori e semplici
-  (`Txx`); **Sonnet** = task un po' più complessi (`Sxx`).
+- Ruoli confermati da Davide: architetto = prompt e review delle PR; **Codex** = task con specifica completa,
+  senza decisioni (`Txx`); **Sonnet** = task con scelte da fare (`Sxx`).
 - **Coda = `docs/CODA.md`** (deciso da Davide il 2026-12-16 al posto delle issue GitHub, che l'architetto non
   raggiunge). Una riga per voce: ID, agente (`codex`/`sonnet`/`davide`), stato (`pronto`, `in corso`, `PR #N`,
   `bloccato: <motivo>`), file di specifica. La aggiorna solo l'architetto; i file restano non committati e li
