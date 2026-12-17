@@ -3,14 +3,11 @@
 Le versioni più recenti sono in alto. Per aggiornare installa il nuovo MSI sopra il vecchio:
 i tuoi mazzi e i dati restano.
 
-## Non rilasciato
+## 0.6.0 — 17/12/2026
 
 - Analisi: nuovo riquadro **Spesa per ruolo**.
 - Barra di stato: avanzamento con numeri, percentuale e tempo stimato.
 - Analisi: la simulazione con partite o seed diversi dalle Impostazioni è segnata come **personalizzata**.
-
-## 0.6.0 — 17/12/2026
-
 - **Immagini già al passaggio del mouse**: fermando il mouse su una carta l'immagine si scarica e compare
   nel tooltip da sola (una alla volta, massimo 60 download al minuto).
 - **Immagini dei tuoi mazzi in anticipo**: le carte dei mazzi non archiviati si scaricano in background
