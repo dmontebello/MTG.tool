@@ -6,6 +6,7 @@ i tuoi mazzi e i dati restano.
 ## Non rilasciato
 
 - Analisi: nuovo riquadro **Spesa per ruolo**.
+- Barra di stato: avanzamento con numeri, percentuale e tempo stimato.
 
 ## 0.6.0 — 17/12/2026
 

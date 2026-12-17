@@ -20,6 +20,7 @@ from mtgtool.decks.pipeline import (
 from mtgtool.domain.models import DeckCard, DeckEntry
 from mtgtool.metrics.marginal import Marginal, efficiency_invariant, marginal_values
 from mtgtool.services.decks import DeckVersion, load_deck
+from mtgtool.services.progress import ProgressFn, no_progress
 from mtgtool.services.session import Session
 from mtgtool.services.settings import purchase_profile_label
 
@@ -109,7 +110,9 @@ def load_basics(session: Session) -> dict[str, DeckEntry]:
     return entries
 
 
-def marginal_report(session: Session, name: str, version: int | None) -> MarginalReport:
+def marginal_report(
+    session: Session, name: str, version: int | None, *, progress: ProgressFn = no_progress
+) -> MarginalReport:
     """Marginal value of each card: the least useful first (docs/04 §13)."""
     deck = load_deck(session, name, version)
     result = analyze(session.conn, session.cfg, deck.deck, deck.loaded, deck.entries)
@@ -125,6 +128,7 @@ def marginal_report(session: Session, name: str, version: int | None) -> Margina
         rules=result.context.rules,
         piece_prices=result.context.piece_prices,
         basics=load_basics(session),
+        progress=progress,
     )
     seconds = time.perf_counter() - started
     violations, checked = efficiency_invariant(result.entries, result.report, values)

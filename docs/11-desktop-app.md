@@ -79,6 +79,7 @@ nel keyring e cancellare il file.
 - Ogni worker apre una **propria** connessione SQLite (WAL). Le scritture sono serializzate da un
   lock globale in `services` (una scrittura alla volta).
 - Barra di stato: attività in corso, con pulsante Annulla.
+  Il testo mostra «fatti/totale (percentuale) · tempo stimato» quando il totale è noto e il tempo trascorso altrimenti.
 
 ## 5. GUI — schermate
 
