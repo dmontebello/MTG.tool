@@ -7,7 +7,7 @@ combos, theme and every other metric are recomputed.
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 
 from mtgtool.config import Config
@@ -102,6 +102,7 @@ def marginal_values(
     rules: Sequence[DriverRule],
     piece_prices: Mapping[str, int | None],
     basics: Mapping[str, DeckEntry],
+    progress: Callable[[str, int, int, str], None] | None = None,
 ) -> list[Marginal]:
     """Marginal value of every main-board card, least useful first.
 
@@ -112,7 +113,8 @@ def marginal_values(
     replacement = basics.get(color) if color else None
     on_theme = set(report.theme.on_theme)
     results: list[Marginal] = []
-    for target in main_entries(entries):
+    targets = list(main_entries(entries))
+    for i, target in enumerate(targets, start=1):
         used = replacement if target.card.is_land and not target.card.is_basic else None
         if target.card.is_basic and replacement is not None:
             used = replacement if target.card.oracle_id != replacement.card.oracle_id else None
@@ -147,6 +149,8 @@ def marginal_values(
                 replaced_by=used.card.name if used is not None else None,
             )
         )
+        if progress is not None:
+            progress("marginal", i, len(targets), "Valori marginali")
     results.sort(key=lambda m: (m.delta_base, sum(m.delta_pillars.values()), m.name))
     return results
 

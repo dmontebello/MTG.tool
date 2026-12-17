@@ -39,9 +39,8 @@ def _child(
                 name, version, games, seed = args
                 result = live.run(session, name, version, games, seed, progress, cancel, update)
             elif operation == "marginal":
-                result = {
-                    m.oracle_id: m.delta_base for m in stats.marginal_report(session, *args).values
-                }
+                report = stats.marginal_report(session, *args, progress=progress)
+                result = {m.oracle_id: m.delta_base for m in report.values}
             elif operation == "edit":
                 name, version, cards = args
                 plan = decks.EditPlan(decks.load_deck(session, name, version), new_cards=cards)

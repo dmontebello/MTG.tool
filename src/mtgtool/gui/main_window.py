@@ -121,6 +121,8 @@ class MainWindow(QMainWindow):
         self.profile_label = QLabel()
         self.progress = QProgressBar()
         self.progress.setFixedWidth(130)
+        self.progress.setTextVisible(True)
+        self.progress.setFormat("%p%")
         self.cancel_button = button("Annulla", self.jobs.cancel)
         self.cancel_button.setToolTip("Interrompe l'operazione in corso")
         self.cancel_button.hide()  # only while an operation runs, next to its progress bar

@@ -98,12 +98,13 @@ def library(session: Session, progress: ProgressFn, cancel: CancelToken) -> Libr
     path = data_dir(session.cfg)
     cards.refresh_classification(session, progress, cancel)
     rows = []
-    for summary in decks.list_decks(session):
+    summaries = list(decks.list_decks(session))
+    for i, summary in enumerate(summaries, start=1):
         cancel.check()
-        progress("library", 0, 0, summary.name)
         deck = decks.load_deck(session, summary.name, summary.version)
         commanders = ", ".join(e.card.name for e in deck.entries if e.board == "commander")
         rows.append((summary, commanders))
+        progress("library", i, len(summaries), f"Mazzo {summary.name}")
     sync = session.conn.execute(
         "SELECT source, MAX(finished_at) FROM sync_run GROUP BY source ORDER BY source"
     )
