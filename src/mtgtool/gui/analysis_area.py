@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 from mtgtool.gui.analysis import DeckPage, Mana, Overview
 from mtgtool.gui.charts import Chart
 from mtgtool.gui.edhrec_page import EdhrecPage
+from mtgtool.gui.labels import role_label
 from mtgtool.gui.market import Combos
 from mtgtool.gui.simulation import Drain, Simulation
 from mtgtool.gui.status_panel import PILLARS, comma, make_label, span
@@ -255,6 +256,15 @@ class AnalysisArea(QWidget):
         self.drain_sources.setObjectName("muted")
         self.drain_tile.body.addWidget(self.drain_sources)
 
+        self.spend_tile = Tile("Spesa per ruolo", None)
+        self.spend_chart = Chart("")
+        self.spend_chart.setFixedHeight(140)
+        self.spend_chart.setToolTip(
+            "Spesa delle carte del mazzo per ruolo principale (quello con intensità maggiore). "
+            "Carte senza prezzo escluse."
+        )
+        self.spend_tile.body.addWidget(self.spend_chart)
+
         self.combo_tile = Tile("Combo", lambda: self.open(self.combos))
         self.combo_numbers = rich()
         self.combo_tile.body.addWidget(self.combo_numbers)
@@ -300,6 +310,7 @@ class AnalysisArea(QWidget):
             self.mana_tile,
             self.sim_tile,
             self.drain_tile,
+            self.spend_tile,
             self.combo_tile,
             self.edhrec_tile,
             self.history_tile,
@@ -524,6 +535,14 @@ class AnalysisArea(QWidget):
         )
         self.drain_chart.bars([f"T{t}" for t in d.drain_round], list(d.drain_round.values()))
         self.drain_sources.setText("Fonti principali: " + ", ".join(n for n, _ in d.sources[:4]))
+        rows = stats.spend_by_role(r)
+        if rows:
+            rows.reverse()
+            labels = [role_label(code) if code else "Altro" for code, _ in rows]
+            values = [cents / 100 for _, cents in rows]
+            self.spend_chart.bars(labels, values, True)
+        else:
+            self.spend_chart.clear()
         complete = list(r.analysis.context.complete)
         near = list(r.analysis.context.near)
         old_complete = None if o is None else float(o["combos"]["combos_complete"])

@@ -76,6 +76,20 @@ def deck_report(
     )
 
 
+def spend_by_role(report: DeckReport) -> list[tuple[str, int]]:
+    """Sum known prices in cents by each deck card's strongest role."""
+    totals: dict[str, int] = {}
+    for entry in report.analysis.entries:
+        if entry.board == "maybe":
+            continue
+        cents = report.analysis.price_info[entry.card.oracle_id].cents
+        if cents is None:
+            continue
+        role = min(entry.roles, key=lambda code: (-entry.roles[code], code), default="")
+        totals[role] = totals.get(role, 0) + cents * entry.qty
+    return sorted(totals.items(), key=lambda row: (-row[1], row[0]))
+
+
 def stats_json(report: DeckReport) -> dict[str, Any]:
     """The payload of ``deck stats --json``."""
     return {
@@ -117,4 +131,11 @@ def marginal_report(session: Session, name: str, version: int | None) -> Margina
     return MarginalReport(deck, values, seconds, list(violations), checked, result.entries)
 
 
-__all__ = ["DeckReport", "MarginalReport", "deck_report", "marginal_report", "stats_json"]
+__all__ = [
+    "DeckReport",
+    "MarginalReport",
+    "deck_report",
+    "marginal_report",
+    "spend_by_role",
+    "stats_json",
+]
