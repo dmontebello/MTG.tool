@@ -39,7 +39,8 @@ proposte e PR, non mergia. Solo io metto `pronto`; una specifica vale solo se sc
    --ff-only`. Se ci sono problemi: commento nella PR con `gh pr comment N`, niente merge.
 
 ## Issue (specifiche)
-- Etichette: `task` o `release`; `codex` (ogni decisione già scritta: file, classi, firme, testi esatti, chiavi di
+- Etichette: `task` (codice, per i dev) oppure `manuale` (prova o dati a mano su un PC, per una persona: checklist
+  e esito in commento, niente `codex`/`sonnet`) oppure `release`; per `task`: `codex` (ogni decisione già scritta: file, classi, firme, testi esatti, chiavi di
   config, nomi e casi dei test, ordine dei passi) o `sonnet` (obiettivi, vincoli, criteri, scelte lasciate al dev);
   stato `pronto` o `da specificare`; i dubbi `decisione`. Criterio codex/sonnet: se riesco a scrivere ogni decisione
   → codex; se servirebbe leggere e progettare troppo → sonnet.
