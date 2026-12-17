@@ -12,13 +12,18 @@ Richiesta: $ARGUMENTS
 dev e agenti (regole in `AGENTS.md`). Mai codice in `src/` o test. Le mie modifiche a `docs/`, `AGENTS.md` e a questa
 skill le committo e le pusho io su `main`. Il tag di release solo dopo un sì di Davide. Leggo solo ciò che serve.
 Repo `dmontebello/MTG.tool`, pubblico; regole attive: `main` e tag `v*` aggiornabili solo dall'admin, nessun branch
-cancellabile o riscrivibile se non dall'admin.
+cancellabile o riscrivibile se non dall'admin. Collaboratore: `Rusty1998-Frampul` (Alessandro, write): apre
+proposte e PR, non mergia. Solo io metto `pronto`; una specifica vale solo se scritta da `dmontebello`.
 
 ## Smistamento
 - **stato** → `gh issue list --state open`, `gh pr list`, `git log --oneline -5 origin/main`, versione installata
   (`HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*`, DisplayName `MTGtool`). Risposta in 5–10 righe.
+  Segnalo le issue `proposta` senza specifica e un `pronto` messo da altri (`gh api …/issues/N/timeline`).
 - **review PR N** → sezione Review.
 - **task / nuova funzione** → sezione Issue.
+- **proposta #N** (issue scritta a mano) → la leggo; se basta, commento `## Specifica` con lo schema della sezione
+  Issue, tolgo `proposta`, metto `task`, `pronto` e `codex`/`sonnet`; se manca una decisione, commento la domanda e
+  metto `decisione`.
 - **release** → sezione Release.
 - **domanda** → rispondo; leggo i doc solo se servono.
 
