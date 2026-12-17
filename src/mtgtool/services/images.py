@@ -37,14 +37,19 @@ def images_dir(session: Session) -> Path:
     return data_dir(session.cfg) / "images"
 
 
-def _printing(session: Session, oracle_id: str) -> tuple[str, str] | None:
-    """``(scryfall_id, image url)`` of the chosen printing: English, then a preferred set type."""
-    types = list(session.cfg.gui.image_set_types)
+def _printing_order(session: Session) -> tuple[str, tuple[str, ...]]:
+    types = session.cfg.gui.image_set_types
     rank = " ".join(f"WHEN set_type = ? THEN {i}" for i in range(len(types)))
     order = f"CASE {rank} ELSE {len(types)} END" if types else "0"
+    return f"(lang = 'en') DESC, {order}, scryfall_id", types
+
+
+def _printing(session: Session, oracle_id: str) -> tuple[str, str] | None:
+    """``(scryfall_id, image url)`` of the chosen printing: English, then a preferred set type."""
+    order, types = _printing_order(session)
     row = session.conn.execute(
         "SELECT scryfall_id, image_normal FROM printing WHERE oracle_id = ? "
-        f"AND image_normal IS NOT NULL ORDER BY (lang = 'en') DESC, {order}, scryfall_id LIMIT 1",
+        f"AND image_normal IS NOT NULL ORDER BY {order} LIMIT 1",
         (oracle_id, *types),
     ).fetchone()
     return (row[0], row[1]) if row else None
@@ -120,14 +125,22 @@ def touch(path: Path) -> None:
 
 def deck_image_files(session: Session) -> set[Path]:
     """Cache files (existing or not) of the cards of every non-archived deck, current version."""
+    order, types = _printing_order(session)
     rows = session.conn.execute(
+        "WITH deck_cards AS ("
         "SELECT DISTINCT c.oracle_id FROM deck d "
         "JOIN deck_version_card c ON c.deck_id = d.deck_id AND c.version = "
         "(SELECT MAX(version) FROM deck_version v WHERE v.deck_id = d.deck_id) "
         "WHERE d.archived = 0"
-    ).fetchall()
-    files = (image_file(session, r[0]) for r in rows)
-    return {f for f in files if f is not None}
+        "), ranked AS ("
+        "SELECT p.scryfall_id, "
+        f"ROW_NUMBER() OVER (PARTITION BY p.oracle_id ORDER BY {order}) AS n "
+        "FROM printing p JOIN deck_cards d ON d.oracle_id = p.oracle_id "
+        "WHERE p.image_normal IS NOT NULL"
+        ") SELECT scryfall_id FROM ranked WHERE n = 1",
+        types,
+    )
+    return {_path(session, row[0]) for row in rows}
 
 
 def trim_cache(session: Session, max_bytes: int, keep: Collection[Path] = ()) -> int:

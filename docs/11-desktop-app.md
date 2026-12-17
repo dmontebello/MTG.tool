@@ -324,6 +324,8 @@ niente `clip.exe`) e salva file `.txt`.
   atomica) e le immagini si scaricano **a un gesto dell'utente**: apertura del Dettaglio o carta
   selezionata e ferma per `image_fetch_delay_ms` (300 ms); dal S10 anche mouse fermo su una carta
   (`image_hover_delay_ms`) e prefetch dei mazzi dell'utente. Mai in blocco il catalogo.
+  Ogni immagine del prefetch è un job a sé: tra un download e l'altro il database è libero, così le
+  altre operazioni non aspettano la fine del prefetch.
 - Ricerca carte: tabella virtuale `card_fts` (SQLite FTS5) su `name`, `type_line`, `oracle_text`,
   aggiornata a fine sync. Ricerca per prefisso, risultati in < 50 ms.
 
