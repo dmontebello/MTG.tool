@@ -3,7 +3,7 @@
 Le versioni più recenti sono in alto. Per aggiornare installa il nuovo MSI sopra il vecchio:
 i tuoi mazzi e i dati restano.
 
-## Non rilasciato
+## 0.6.0 — 17/12/2026
 
 - **Immagini già al passaggio del mouse**: fermando il mouse su una carta l'immagine si scarica e compare
   nel tooltip da sola (una alla volta, massimo 60 download al minuto).
@@ -11,7 +11,11 @@ i tuoi mazzi e i dati restano.
   (disattivabile) e restano sempre in cartella.
 - **Altre immagini a spazio limitato**: ruotano in una cache da 300 MB (impostabile in
   Impostazioni › Dati): oltre il limite si cancellano le meno usate.
-
+- **Scheda carta dai risultati**: nell'area Mazzo, nei risultati della ricerca e in «Idee da EDHREC» il doppio clic
+  o il tasto destro › «Apri scheda carta» apre la scheda; la carta entra nel mazzo solo con «Aggiungi selezionata»
+  o dal menu.
+- Pulsanti delle finestre in italiano («Sì», «No», «Annulla» invece di «Yes», «No», «Cancel»).
+- Impostazioni › Dati: dimensioni in MB con la virgola (es. «7.549,5 MB»).
 ## 0.5.1 — 16/12/2026
 
 - Impostazioni: la riga «Immagini: N file, X MB» si aggiorna ogni volta che apri la finestra.
