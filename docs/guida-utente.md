@@ -76,8 +76,11 @@ Il programma ha **tre aree di lavoro**, che scegli dalla barra in alto (o con `C
 | Area | Cosa fai |
 |---|---|
 | **Mazzo** | Vedi la lista con ruoli, prezzo e **valore nel mazzo** (quanto perdi se togli la carta), aggiungi e togli carte, salvi una nuova versione (§6) |
-| **Analisi** | Una sola pagina di riquadri: pilastri e power, mana, simulazione, drain, combo, storia delle versioni. In alto scegli con quale versione **confrontare**; ogni riquadro ha *Dettagli* per la pagina completa |
+| **Analisi** | Una sola pagina di riquadri: pilastri e power, mana, simulazione, drain, combo, storia delle versioni. In alto scegli con quale versione **confrontare** e *Dettagli*, dove presente, apre la pagina completa |
 | **Suggerimenti** | Dici cosa vuoi ottenere (budget) e scegli tu le carte da cambiare (§7) |
+
+Il riquadro **Spesa per ruolo** mostra quanto costano le carte del mazzo per ruolo principale,
+escludendo quelle senza prezzo.
 
 A destra, nelle aree Mazzo e Suggerimenti, il pannello **Stato del mazzo** mostra sempre power, i
 quattro pilastri, prezzo e curva di mana. Quando hai modifiche in sospeso (o suggerimenti scelti)

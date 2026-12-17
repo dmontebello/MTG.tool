@@ -3,6 +3,10 @@
 Le versioni più recenti sono in alto. Per aggiornare installa il nuovo MSI sopra il vecchio:
 i tuoi mazzi e i dati restano.
 
+## Non rilasciato
+
+- Analisi: nuovo riquadro **Spesa per ruolo**.
+
 ## 0.6.0 — 17/12/2026
 
 - **Immagini già al passaggio del mouse**: fermando il mouse su una carta l'immagine si scarica e compare

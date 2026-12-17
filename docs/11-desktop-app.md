@@ -120,6 +120,7 @@ Dove sono finite le vecchie schede:
 | Mana | Analisi › riquadro "Mana" (Dettagli = §5.3); curva anche nello StatusPanel |
 | Simulazione | Analisi › riquadro "Simulazione" con il pulsante (Dettagli = §5.4) |
 | Drain | Analisi › riquadro "Drain" (Dettagli = §5.5) |
+| Spesa per ruolo | Analisi › riquadro "Spesa per ruolo" (nessuna pagina Dettagli) |
 | Combo | Analisi › riquadro "Combo" (Dettagli = §5.6; "Prova nel mazzo" aggiunge la carta alle modifiche in sospeso) |
 | Versioni | Analisi › riquadro "Storia delle versioni" (Dettagli = §5.7) |
 | EDHREC | Analisi › riquadro "EDHREC" (Dettagli = §5.16) |
