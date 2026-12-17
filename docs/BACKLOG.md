@@ -1,5 +1,7 @@
 # Backlog (dopo la 0.3.0, feedback del 2026-12-15)
 
+> **Storico, non più usato.** La coda è `docs/CODA.md`.
+
 Ordine proposto. T = Codex (task piccolo, codice provato dall'architetto); S = Sonnet (specifica + criteri).
 
 ## 1. T09 — Bug (prima di tutto)

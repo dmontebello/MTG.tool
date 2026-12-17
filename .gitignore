@@ -22,4 +22,5 @@ htmlcov/
 .venv-build/
 
 # Claude Code local state
-.claude/
+.claude/*
+!.claude/skills/

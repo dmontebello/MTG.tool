@@ -1,17 +1,14 @@
 # Coda dei task di MTG.tool
 
-La aggiorna solo l'architetto. Gli agenti eseguono il task che il prompt di Davide indica (o il primo `pronto`)
-secondo `AGENTS.md` «Workflow git». Agente: `codex` = qualunque task con specifica completa e senza decisioni (eseguito alla lettera), `sonnet` = task con scelte
-da fare,
-`davide` = serve lui (dati, hardware, decisione).
+La aggiorna solo l'architetto. Agente: `codex` = specifica completa senza decisioni (eseguita alla lettera),
+`sonnet` = task con scelte da fare, `davide` = serve lui (dati, hardware, decisione).
+Stati: `da specificare`, `pronto`, `in corso`, `PR #N`, `fatto (PR #N)`, `bloccato: <motivo>`.
 
 | ID | Titolo | Agente | Stato | Specifica |
 |---|---|---|---|---|
-| R06 | Release 0.5.1 (T11 + T12), MSI ARM64 provato sopra la 0.5.0 | codex | fatto (PR #44) | — |
-| T13 | Verifica dell'MSI x64 prodotto dalla GitHub Action | codex | fatto (PR #45): run verdi, MSI x64 estratto, `--version` 0.5.1 | — |
-| T14 | Pulsanti standard di Qt in italiano («Sì» invece di «Yes») e riga «Dimensione» in MB con la virgola («7.549,5 MB») | codex | fatto (PR #46) | — |
-| T15 | Area Mazzo, risultati e «Idee da EDHREC»: doppio clic e tasto destro → «Apri scheda carta»; si aggiunge solo con «Aggiungi selezionata» o dal menu; la selezione scarica l'immagine | codex | fatto (PR #48) | — |
-| S10 | Immagine nel tooltip già al passaggio del mouse (download singolo al mouse fermo, tooltip aggiornato da solo), immagini dei propri mazzi sempre in cartella (prefetch), le altre in rotazione con limite in MB, tetto di download al minuto | sonnet | pronto | `docs/tasks/S10-immagini-al-passaggio.md` |
+| S10 | Immagini al passaggio del mouse, prefetch dei mazzi, cache con limite | sonnet | fatto (PR #49) | — |
+| R07 | Release 0.6.0 (T14, T15, S10): CHANGELOG con le voci mancanti di T14 e T15, MSI ARM64 sopra la 0.5.1, prova a mano del criterio 1 di S10 | codex | pronto | `docs/tasks/R07-release-0.6.0.md` |
+| T16 | Rifiniture della cache immagini (review S10): `deck_image_files` con una sola query invece di una per carta; `cache_split` protetto da `OSError`; passaggio del mouse e prefetch che scaricano la stessa carta sullo stesso `.part` | codex | da specificare | — |
 | S11 | Colori e distinzione grafica dell'interfaccia: prima le tavole, poi il task | sonnet | da specificare | — |
 | D1 | Collaudo dell'MSI x64 su un PC x64 (installazione sopra la precedente, dati intatti) | davide | serve un PC x64 | — |
 | D2 | G2: taratura con almeno 15 mazzi vari e valori Commandersalt (`calibration/`) | davide → sonnet | servono i dati | doc 04 §15 |
