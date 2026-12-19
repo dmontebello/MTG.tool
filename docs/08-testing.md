@@ -1,5 +1,7 @@
 # 08 — Testing
 
+Per la futura validazione dei suggerimenti, il [paper, §15](../motore-deckbuilder/algoritmo/src/mdPaper.md#falsificazione), definisce il confronto fra strategie. Le [appendici B.6–B.7](../motore-deckbuilder/algoritmo/src/mdPaper.md#replica-interazioni) raccolgono prove replicabili e casi attesi per difesa e continuità.
+
 Comando: `uv run pytest -q`. Copertura minima 85% su `classify/`, `metrics/`, `sim/`, `optimize/`,
 `decks/` (`pytest-cov ≥ 5`). Nessun test fa richieste di rete: i test di `sync/` usano
 risposte salvate in `tests/fixtures/http/` con `respx ≥ 0.21` per mockare httpx.

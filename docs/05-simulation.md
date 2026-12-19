@@ -3,6 +3,8 @@
 Obiettivo: misurare "come gira" il mazzo giocando da solo, senza avversari.
 Deterministica dato il seed. Parametri in `[sim]`.
 
+Per il futuro confronto con avversari, il [paper, §12.6](../motore-deckbuilder/algoritmo/src/mdPaper.md#finestre), descrive finestre di risposta e valore dell’attesa. I [§§14.7–14.8](../motore-deckbuilder/algoritmo/src/mdPaper.md#tremazzi) forniscono casi di controllo distinti dai risultati della simulazione in solitario.
+
 ## 1. Parametri
 
 | chiave | default | significato |

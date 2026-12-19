@@ -1,5 +1,7 @@
 # 00 — Overview e architettura
 
+Per l’evoluzione dell’algoritmo di suggerimento si veda il [modello matematico di riferimento](../motore-deckbuilder/algoritmo/src/mdPaper.md). Il [§17.2](../motore-deckbuilder/algoritmo/src/mdPaper.md#motore-attuale) distingue il comportamento attuale dalle ipotesi di sviluppo. Le specifiche operative restano nei documenti 03–06 e nelle issue approvate.
+
 ## 1. Obiettivo
 
 Tool locale per mazzi Commander che:
