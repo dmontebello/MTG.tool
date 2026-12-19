@@ -18,6 +18,8 @@ Dati da Scryfall, EDHREC, Commander Spellbook, CardTrader, Cardmarket (solo dura
 
 Per sviluppatori e agenti: leggere `AGENTS.md` e la specifica in `docs/`.
 
+Il [paper sul modello matematico per i mazzi Commander](motore-deckbuilder/algoritmo/src/mdPaper.md) è il riferimento per lo sviluppo futuro dei suggerimenti. L’[indice A0–A9](motore-deckbuilder/algoritmo/src/index.md) raccoglie le specifiche proposte per componente. Il [confronto con il motore attuale](motore-deckbuilder/algoritmo/src/mdPaper.md#motore-attuale) spiega quali calcoli sono già disponibili e quali richiedono ancora una verifica.
+
 ## Il tool suggerisce, non costruisce
 Nessuna funzione (CLI, GUI) crea o salva una versione di un mazzo senza una tua scelta esplicita, carta per
 carta (regola 9 di `AGENTS.md`). L'ottimizzatore produce un insieme di **suggerimenti numerati**, ciascuno con

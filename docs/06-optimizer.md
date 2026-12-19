@@ -1,5 +1,7 @@
 # 06 — Ottimizzatore a budget (optimize/)
 
+Il [paper, §§11.1–11.2](../motore-deckbuilder/algoritmo/src/mdPaper.md#raccomandazioni), è il riferimento per le future modalità di ricerca e la verifica dei consigli individuali e di gruppo. Il [§17.2](../motore-deckbuilder/algoritmo/src/mdPaper.md#motore-attuale) documenta la differenza rispetto ai delta attuali.
+
 Comando: `mtgtool optimize <deck> --budget 200 [--max-changes 15] [--keep-theme] [--from-version N]`.
 Output: una **proposta** (nuova DeckVersion non ancora salvata) + report dei delta. L'utente
 conferma con `--apply` o `mtgtool deck accept <deck> <proposal_id>`.

@@ -78,6 +78,7 @@ Se `uv` non è nel PATH: `.venv\Scripts\ruff.exe`, `.venv\Scripts\mypy.exe`, `.v
 | `docs/08-testing.md` | Strategia di test, fixture, casi obbligatori |
 | `docs/11-desktop-app.md` | App desktop: services/CLI/GUI, schermate, percorsi, immagini, MSI |
 | `docs/12-purchase-preferences.md` | Profili d'acquisto e prezzi CardTrader |
+| [Motore deckbuilder · A0–A9](motore-deckbuilder/algoritmo/src/index.md) | Indice delle specifiche proposte e [paper di riferimento](motore-deckbuilder/algoritmo/src/mdPaper.md). Il §17.2 descrive il motore attuale. Le proposte richiedono una specifica dedicata. |
 | `docs/ui-tavole/` | Tavole UI di riferimento |
 | Issue GitHub | Codice (`task`), prove a mano (`manuale`), release (`release`), dubbi (`decisione`), idee (`proposta`); stato `pronto` / `da specificare` |
 | `.claude/skills/architetto/SKILL.md` | Ruolo dell'architetto (`/architetto`), non per il dev |

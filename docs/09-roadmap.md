@@ -1,5 +1,7 @@
 # 09 — Roadmap (ordine di sviluppo "fast track")
 
+Il [paper sul modello matematico](../motore-deckbuilder/algoritmo/src/mdPaper.md) raccoglie le ipotesi per il futuro algoritmo di suggerimento. L’[indice A0–A9](../motore-deckbuilder/algoritmo/src/index.md) collega ogni fase alla sua specifica. La [sequenza di validazione del §17.3](../motore-deckbuilder/algoritmo/src/mdPaper.md#sviluppo) orienta la stesura delle prossime specifiche. Le attività di sviluppo restano definite nelle issue.
+
 Modalità attuale: **sviluppo veloce, test alla fine (fase F)**. Ogni task = una PR.
 "Fatto" in questa fase = il comando indicato gira su dati reali senza errori + `ruff check` pulito.
 pytest e mypy non bloccano fino alla fase F, MA restano obbligatori fin da subito:

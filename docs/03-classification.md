@@ -1,5 +1,7 @@
 # 03 — Classificazione: ruoli, feature, meccaniche, tema
 
+Per gli sviluppi futuri, il [paper, §§3.7–3.8](../motore-deckbuilder/algoritmo/src/mdPaper.md#difesa), tratta bersagli e priorità. Il [§6.2](../motore-deckbuilder/algoritmo/src/mdPaper.md#vettori) collega le abilità alle viste vettoriali e distingue i tag delle carte dai temi dei mazzi.
+
 La classificazione è un passo batch eseguito a fine `sync` (e con `mtgtool classify`).
 Scrive `card_role`, `card_feature`, `card_mechanic`. È deterministica e idempotente
 (DELETE + INSERT per `oracle_id`).

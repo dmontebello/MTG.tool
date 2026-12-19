@@ -1,5 +1,7 @@
 # 04 — Metriche e formule
 
+Il [paper, §17.2](../motore-deckbuilder/algoritmo/src/mdPaper.md#motore-attuale), riassume i calcoli attuali. I [§§8.9–8.10](../motore-deckbuilder/algoritmo/src/mdPaper.md#continuita) propongono metriche future per la dipendenza dai permanenti e la continuità di gioco.
+
 Tutte le funzioni di questo documento sono **pure**: input = carte del mazzo (già classificate)
 + dati DB letti prima; output = numeri. Nessuna rete, nessuno stato globale.
 Le costanti tra `⟨⟩` sono chiavi di `config/default.toml` sezione `[metrics]` con il valore
